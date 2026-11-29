@@ -39,78 +39,9 @@ public final class LcaModeABlockSection {
     private static final VarHandle INT_LE_VIEW =
             MethodHandles.byteArrayViewVarHandle(int[].class, ByteOrder.LITTLE_ENDIAN);
 
-    private static final ThreadLocal<ReadCache> READ_CACHE = ThreadLocal.withInitial(ReadCache::new);
-
-    /** Releases the current thread's L1 Mode A read cache (including strong section refs). */
+    /** No-op retained for API compatibility; per-thread {@code ReadCache} has been removed. */
     public static void clearThreadLocalScratch() {
-        READ_CACHE.remove();
-    }
-
-    /**
-     * Fixed 4-slot per-thread L1 ordinal cache for immutable {@code DELTA_ROARING} sections
-     * ({@code 16 KiB} of reusable {@code byte[4096]} buffers per worker thread, zero per-chunk
-     * heap overhead). Uses a 2-slot recent-miss tracker so alternating section-pair sweeps
-     * (e.g. Starlight {@code checkChunkEdge}) promote on their 2nd hit while 1-off queries never
-     * pay materialization cost.
-     */
-    private static final class ReadCache {
-        LcaModeABlockSection s0;
-        LcaModeABlockSection s1;
-        LcaModeABlockSection s2;
-        LcaModeABlockSection s3;
-        final byte[] b0 = new byte[SECTION_VOXELS];
-        final byte[] b1 = new byte[SECTION_VOXELS];
-        final byte[] b2 = new byte[SECTION_VOXELS];
-        final byte[] b3 = new byte[SECTION_VOXELS];
-        int nextEvict;
-        LcaModeABlockSection recent0;
-        LcaModeABlockSection recent1;
-        final int[] scratchInt4096 = new int[SECTION_VOXELS];
-
-        @SuppressWarnings("java:S1168")
-        byte[] lookup(LcaModeABlockSection target) {
-            if (s0 == target) return b0;
-            if (s1 == target) return b1;
-            if (s2 == target) return b2;
-            if (s3 == target) return b3;
-            return null;
-        }
-
-        @SuppressWarnings("java:S1168")
-        byte[] tryPromote(LcaModeABlockSection target) {
-            if (recent0 == target || recent1 == target) {
-                if (recent0 == target) {
-                    recent0 = null;
-                } else {
-                    recent1 = null;
-                }
-                int slot = nextEvict;
-                nextEvict = (slot + 1) & 3;
-                byte[] dst;
-                if (slot == 0) {
-                    s0 = target;
-                    dst = b0;
-                } else if (slot == 1) {
-                    s1 = target;
-                    dst = b1;
-                } else if (slot == 2) {
-                    s2 = target;
-                    dst = b2;
-                } else {
-                    s3 = target;
-                    dst = b3;
-                }
-                int[] tmp = scratchInt4096;
-                target.materializeOrdinals(tmp);
-                for (int i = 0; i < SECTION_VOXELS; i++) {
-                    dst[i] = (byte) tmp[i];
-                }
-                return dst;
-            }
-            recent1 = recent0;
-            recent0 = target;
-            return null;
-        }
+        // ReadCache removed
     }
 
     private final byte curveId;
@@ -723,17 +654,6 @@ public final class LcaModeABlockSection {
         // O(1) majority rejection via octreeMask64 (valid across all 4 curves per CBIT T6b)
         if (((this.octreeMask64 >>> LcaSectionCodec.YZX_TO_OCTANT6[pos12]) & 1L) == 0L) {
             return 0;
-        }
-        if (this.paletteRuntimeIds.length <= 256) {
-            ReadCache cache = READ_CACHE.get();
-            byte[] cached = cache.lookup(this);
-            if (cached != null) {
-                return cached[pos12] & 0xFF;
-            }
-            byte[] promoted = cache.tryPromote(this);
-            if (promoted != null) {
-                return promoted[pos12] & 0xFF;
-            }
         }
         int activeIdx = mapYzxToActiveCurveIdx(pos12);
         if (activeIdx < 0) {

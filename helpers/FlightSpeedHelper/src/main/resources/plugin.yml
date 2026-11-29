@@ -16,6 +16,12 @@ commands:
     description: Toggle flight allowance for yourself or a target player.
     usage: "/<command> [on|off|toggle] [player]"
     permission: flightspeedhelper.use
+  flycruise:
+    description: Drive smooth server-side velocity flight along +Z without teleportation.
+    usage: "/<command> <speed_bps|stop|status> [duration_s] [targetY] [player|@a] [stopZ]"
+    aliases:
+      - cruise
+    permission: flightspeedhelper.use
 permissions:
   flightspeedhelper.use:
     description: Allows adjusting own flight speed and flight state.

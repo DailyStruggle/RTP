@@ -3,6 +3,7 @@ package io.github.dailystruggle.helpers.flightspeed;
 import io.papermc.paper.event.player.PlayerFailMoveEvent;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -12,11 +13,13 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
+import org.bukkit.Location;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -29,6 +32,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.util.Vector;
 
 /**
  * Standalone Paper and Folia helper plugin providing unclamped flight speed multipliers
@@ -49,20 +53,38 @@ public final class FlightSpeedHelperPlugin extends JavaPlugin
     private static final List<String> SPEED_SUGGESTIONS =
             List.of("reset", "1", "2", "5", "10", "15", "20", "30", "50");
     private static final List<String> FLY_SUGGESTIONS = List.of("toggle", "on", "off");
+    private static final List<String> CRUISE_SUGGESTIONS =
+            List.of("stop", "status", "64", "128", "180", "200", "240", "300");
+
+    static final double MAX_CRUISE_SPEED_BPS = 1000.0d;
+    static final double MAX_CRUISE_DURATION_S = 3600.0d;
+    static final double MAX_WORLD_COORD = 30_000_000.0d;
+    static final double STOP_Z_ARRIVAL_EPSILON = 0.5d;
+
+    private static final class CruiseSession {
+        final AtomicBoolean cancelled = new AtomicBoolean(false);
+        volatile Object taskHandle;
+    }
 
     private final Set<UUID> boostedPlayers = ConcurrentHashMap.newKeySet();
+    private final Map<UUID, CruiseSession> activeCruises = new ConcurrentHashMap<>();
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
         bindCommand("flyspeed");
         bindCommand("fly");
+        bindCommand("flycruise");
         Bukkit.getPluginManager().registerEvents(this, this);
         getLogger().info("FlightSpeedHelper enabled (max-multiplier=" + resolveMaxMultiplier(getConfig()) + ").");
     }
 
     @Override
     public void onDisable() {
+        for (UUID uuid : new ArrayList<>(activeCruises.keySet())) {
+            cancelCruiseTask(uuid);
+        }
+        activeCruises.clear();
         boostedPlayers.clear();
     }
 
@@ -87,6 +109,9 @@ public final class FlightSpeedHelperPlugin extends JavaPlugin
         String cmdName = command.getName().toLowerCase(Locale.ROOT);
         if ("fly".equals(cmdName)) {
             return handleFlyCommand(sender, cfg, label, args);
+        }
+        if ("flycruise".equals(cmdName)) {
+            return handleFlyCruiseCommand(sender, cfg, label, args);
         }
         return handleFlySpeedCommand(sender, cfg, label, args);
     }
@@ -225,6 +250,324 @@ public final class FlightSpeedHelperPlugin extends JavaPlugin
                             Map.of("%player%", target.getName()));
                 });
         return true;
+    }
+
+    boolean handleFlyCruiseCommand(
+            CommandSender sender, FileConfiguration cfg, String label, String[] args) {
+        if (args.length < 1 || args.length > 5) {
+            String usage = "/" + label + " <speed_bps|stop|status> [duration_s] [targetY] [player|@a] [stopZ]";
+            getLogger().log(Level.WARNING, "Invalid /" + label + " invocation by " + sender.getName());
+            sendConfigured(sender, cfg, "messages.invalid-command", "&cUsage: %usage%", Map.of("%usage%", usage));
+            return true;
+        }
+
+        String rawMode = args[0].trim();
+        if ("status".equalsIgnoreCase(rawMode)) {
+            sender.sendMessage(ChatColor.AQUA + "Active velocity cruises: " + activeCruises.size());
+            return true;
+        }
+        if ("stop".equalsIgnoreCase(rawMode) || "off".equalsIgnoreCase(rawMode) || "0".equals(rawMode)) {
+            String targetSpec = args.length >= 2 ? args[1] : null;
+            List<Player> targets = resolveTargets(sender, cfg, targetSpec);
+            if (targets == null) {
+                return true;
+            }
+            for (Player target : targets) {
+                stopCruise(target);
+            }
+            sender.sendMessage(ChatColor.GREEN + "Stopped velocity cruise for " + targets.size() + " player(s).");
+            return true;
+        }
+
+        Double speedBps = parseFiniteBounded(rawMode, 1.0d, MAX_CRUISE_SPEED_BPS);
+        if (speedBps == null) {
+            String usage = "/" + label + " <speed_bps|stop|status> [duration_s] [targetY] [player|@a] [stopZ]";
+            sendConfigured(sender, cfg, "messages.invalid-command", "&cUsage: %usage%", Map.of("%usage%", usage));
+            return true;
+        }
+        double durationS = 45.0d;
+        if (args.length >= 2) {
+            Double parsedDur = parseFiniteBounded(args[1].trim(), 1.0d, MAX_CRUISE_DURATION_S);
+            if (parsedDur == null) {
+                sender.sendMessage(ChatColor.RED + "Invalid duration: " + args[1]);
+                return true;
+            }
+            durationS = parsedDur;
+        }
+        Double targetY = null;
+        if (args.length >= 3 && !"-".equals(args[2].trim())) {
+            Double parsedY = parseFiniteBounded(args[2].trim(), -64.0d, 1024.0d);
+            if (parsedY == null) {
+                sender.sendMessage(ChatColor.RED + "Invalid targetY: " + args[2]);
+                return true;
+            }
+            targetY = parsedY;
+        }
+        String targetSpec = args.length >= 4 ? args[3] : null;
+        Double stopZ = null;
+        if (args.length >= 5 && !"-".equals(args[4].trim())) {
+            Double parsedStopZ = parseFiniteBounded(args[4].trim(), -MAX_WORLD_COORD, MAX_WORLD_COORD);
+            if (parsedStopZ == null) {
+                sender.sendMessage(ChatColor.RED + "Invalid stopZ: " + args[4]);
+                return true;
+            }
+            stopZ = parsedStopZ;
+        }
+        List<Player> targets = resolveTargets(sender, cfg, targetSpec);
+        if (targets == null) {
+            return true;
+        }
+        long durationNanos = Math.max(1_000_000L, Math.round(durationS * 1_000_000_000.0d));
+        for (Player target : targets) {
+            startCruise(target, speedBps, durationNanos, targetY, stopZ);
+        }
+        String stopSuffix = stopZ != null ? String.format(Locale.ROOT, " stopZ=%.1f", stopZ) : "";
+        sender.sendMessage(
+                ChatColor.GREEN
+                        + String.format(
+                                Locale.ROOT,
+                                "Started velocity cruise at %.1f b/s (%.2f b/tick) for max %.1fs%s on %d player(s).",
+                                speedBps,
+                                speedBps / 20.0d,
+                                durationS,
+                                stopSuffix,
+                                targets.size()));
+        return true;
+    }
+
+    private List<Player> resolveTargets(
+            CommandSender sender, FileConfiguration cfg, String targetSpec) {
+        if ("@a".equalsIgnoreCase(targetSpec) || "*".equals(targetSpec)) {
+            if (!sender.hasPermission("flightspeedhelper.others")) {
+                sendConfigured(sender, cfg, "messages.no-permission", "&cNo permission.", Map.of());
+                return null;
+            }
+            return new ArrayList<>(Bukkit.getOnlinePlayers());
+        }
+        Player single = resolveTarget(sender, cfg, targetSpec);
+        if (single == null) {
+            return null;
+        }
+        return List.of(single);
+    }
+
+    static Double parseFiniteBounded(String raw, double min, double max) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        final double val;
+        try {
+            val = Double.parseDouble(raw.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+        if (!Double.isFinite(val) || val < min || val > max) {
+            return null;
+        }
+        return val;
+    }
+
+    static Vector computeCruiseVelocity(double speedBps, double currentY, double targetY) {
+        return computeCruiseVelocity(speedBps, currentY, targetY, 0.0d, null);
+    }
+
+    static Vector computeCruiseVelocity(
+            double speedBps, double currentY, double targetY, double currentZ, Double stopZ) {
+        double vz = speedBps / 20.0d;
+        if (stopZ != null) {
+            double remZ = stopZ - currentZ;
+            if (remZ <= STOP_Z_ARRIVAL_EPSILON) {
+                return null;
+            }
+            if (remZ < vz * 1.5d) {
+                vz = Math.max(0.25d, Math.min(vz, remZ * 0.5d));
+            }
+        }
+        double dy = targetY - currentY;
+        double vy = Math.max(-1.5d, Math.min(1.5d, dy * 0.25d));
+        return new Vector(0.0d, vy, vz);
+    }
+
+    private void startCruise(
+            Player target, double speedBps, long durationNanos, Double explicitTargetY, Double stopZ) {
+        UUID uuid = target.getUniqueId();
+        cancelCruiseTask(uuid);
+        boostedPlayers.add(uuid);
+        CruiseSession session = new CruiseSession();
+        activeCruises.put(uuid, session);
+        long deadlineNanos = System.nanoTime() + durationNanos;
+        double[] targetYRef = new double[] {explicitTargetY != null ? explicitTargetY : Double.NaN};
+
+        Runnable tickStep =
+                () -> {
+                    if (session.cancelled.get()) {
+                        cancelHandle(session.taskHandle, uuid);
+                        return;
+                    }
+                    if (!target.isOnline()) {
+                        cancelSession(uuid, session);
+                        return;
+                    }
+                    if (System.nanoTime() >= deadlineNanos) {
+                        stopCruiseOnEntityThread(target, session);
+                        return;
+                    }
+                    if (!target.getAllowFlight()) {
+                        target.setAllowFlight(true);
+                    }
+                    if (!target.isFlying()) {
+                        target.setFlying(true);
+                    }
+                    target.setGravity(false);
+                    Location loc = target.getLocation();
+                    if (Double.isNaN(targetYRef[0])) {
+                        targetYRef[0] = loc.getY();
+                    }
+                    Vector velocity =
+                            computeCruiseVelocity(speedBps, loc.getY(), targetYRef[0], loc.getZ(), stopZ);
+                    if (velocity == null) {
+                        stopCruiseOnEntityThread(target, session);
+                        return;
+                    }
+                    target.setVelocity(velocity);
+                };
+
+        Object handle =
+                scheduleEntityRepeating(
+                        target,
+                        tickStep,
+                        () -> {
+                            session.cancelled.set(true);
+                            activeCruises.remove(uuid, session);
+                        });
+        if (handle != null) {
+            session.taskHandle = handle;
+            if (session.cancelled.get()) {
+                cancelHandle(handle, uuid);
+            }
+        } else {
+            session.cancelled.set(true);
+            activeCruises.remove(uuid, session);
+        }
+    }
+
+    private void stopCruise(Player target) {
+        UUID uuid = target.getUniqueId();
+        cancelCruiseTask(uuid);
+        runOnEntity(target, () -> stopCruiseOnEntityThread(target, null));
+    }
+
+    private void stopCruiseOnEntityThread(Player target, CruiseSession expectedSession) {
+        UUID uuid = target.getUniqueId();
+        if (expectedSession != null) {
+            if (!expectedSession.cancelled.compareAndSet(false, true)) {
+                return;
+            }
+            activeCruises.remove(uuid, expectedSession);
+            cancelHandle(expectedSession.taskHandle, uuid);
+        } else {
+            cancelCruiseTask(uuid);
+        }
+        if (target.isOnline()) {
+            target.setVelocity(new Vector(0.0d, 0.0d, 0.0d));
+            target.setGravity(true);
+        }
+    }
+
+    private void cancelCruiseTask(UUID uuid) {
+        CruiseSession session = activeCruises.remove(uuid);
+        if (session == null) {
+            return;
+        }
+        session.cancelled.set(true);
+        cancelHandle(session.taskHandle, uuid);
+    }
+
+    private void cancelSession(UUID uuid, CruiseSession session) {
+        session.cancelled.set(true);
+        activeCruises.remove(uuid, session);
+        cancelHandle(session.taskHandle, uuid);
+    }
+
+    static Method resolvePublicMethod(Class<?> type, String methodName) {
+        for (Class<?> cur = type; cur != null; cur = cur.getSuperclass()) {
+            if (Modifier.isPublic(cur.getModifiers())) {
+                try {
+                    return cur.getMethod(methodName);
+                } catch (NoSuchMethodException ignored) {
+                    // Continue searching interfaces and superclasses.
+                }
+            }
+            Method fromIface = resolvePublicInterfaceMethod(cur.getInterfaces(), methodName);
+            if (fromIface != null) {
+                return fromIface;
+            }
+        }
+        return null;
+    }
+
+    private static Method resolvePublicInterfaceMethod(Class<?>[] interfaces, String methodName) {
+        for (Class<?> iface : interfaces) {
+            if (Modifier.isPublic(iface.getModifiers())) {
+                try {
+                    return iface.getMethod(methodName);
+                } catch (NoSuchMethodException ignored) {
+                    // Check super-interfaces.
+                }
+            }
+            Method nested = resolvePublicInterfaceMethod(iface.getInterfaces(), methodName);
+            if (nested != null) {
+                return nested;
+            }
+        }
+        return null;
+    }
+
+    private void cancelHandle(Object handle, UUID uuid) {
+        if (handle == null) {
+            return;
+        }
+        try {
+            Method cancel = resolvePublicMethod(handle.getClass(), "cancel");
+            if (cancel == null) {
+                cancel = handle.getClass().getMethod("cancel");
+                cancel.setAccessible(true);
+            }
+            cancel.invoke(handle);
+        } catch (ReflectiveOperationException e) {
+            getLogger().log(Level.WARNING, "Failed to cancel cruise task for " + uuid, e);
+        }
+    }
+
+    private Object scheduleEntityRepeating(Player target, Runnable tickAction, Runnable retired) {
+        Consumer<Object> consumer = ignoredTask -> tickAction.run();
+        try {
+            Object scheduler = Player.class.getMethod("getScheduler").invoke(target);
+            Method runAtFixedRate =
+                    scheduler
+                            .getClass()
+                            .getMethod(
+                                    "runAtFixedRate",
+                                    org.bukkit.plugin.Plugin.class,
+                                    Consumer.class,
+                                    Runnable.class,
+                                    long.class,
+                                    long.class);
+            Object scheduled = runAtFixedRate.invoke(scheduler, this, consumer, retired, 1L, 1L);
+            if (scheduled == null) {
+                getLogger().log(
+                        Level.WARNING,
+                        "Failed to schedule velocity cruise for retired player " + target.getName());
+            }
+            return scheduled;
+        } catch (ReflectiveOperationException e) {
+            getLogger().log(
+                    Level.WARNING,
+                    "EntityScheduler#runAtFixedRate unavailable; falling back to BukkitScheduler for "
+                            + target.getName(),
+                    e);
+            return Bukkit.getScheduler().runTaskTimer(this, tickAction, 1L, 1L);
+        }
     }
 
     private Player resolveTarget(CommandSender sender, FileConfiguration cfg, String targetName) {
@@ -480,15 +823,21 @@ public final class FlightSpeedHelperPlugin extends JavaPlugin
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onPlayerFailMove(PlayerFailMoveEvent event) {
-        if (event.getFailReason() != PlayerFailMoveEvent.FailReason.MOVED_TOO_QUICKLY) {
+        PlayerFailMoveEvent.FailReason reason = event.getFailReason();
+        if (reason != PlayerFailMoveEvent.FailReason.MOVED_TOO_QUICKLY
+                && reason != PlayerFailMoveEvent.FailReason.MOVED_WRONGLY) {
             return;
         }
         if (!getConfig().getBoolean("suppress-moved-too-quickly", true)) {
             return;
         }
         Player player = event.getPlayer();
-        if (boostedPlayers.contains(player.getUniqueId())
-                && (player.isFlying() || player.getAllowFlight())) {
+        UUID uuid = player.getUniqueId();
+        boolean cruising = activeCruises.containsKey(uuid);
+        if (cruising
+                || (reason == PlayerFailMoveEvent.FailReason.MOVED_TOO_QUICKLY
+                        && boostedPlayers.contains(uuid)
+                        && (player.isFlying() || player.getAllowFlight()))) {
             event.setAllowed(true);
             event.setLogWarning(false);
         }
@@ -496,7 +845,9 @@ public final class FlightSpeedHelperPlugin extends JavaPlugin
 
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
-        boostedPlayers.remove(event.getPlayer().getUniqueId());
+        UUID uuid = event.getPlayer().getUniqueId();
+        cancelCruiseTask(uuid);
+        boostedPlayers.remove(uuid);
     }
 
     @Override
@@ -507,7 +858,10 @@ public final class FlightSpeedHelperPlugin extends JavaPlugin
         }
         String cmdName = command.getName().toLowerCase(Locale.ROOT);
         if (args.length == 1) {
-            List<String> base = "fly".equals(cmdName) ? FLY_SUGGESTIONS : SPEED_SUGGESTIONS;
+            List<String> base =
+                    "fly".equals(cmdName)
+                            ? FLY_SUGGESTIONS
+                            : ("flycruise".equals(cmdName) ? CRUISE_SUGGESTIONS : SPEED_SUGGESTIONS);
             return filterPrefix(base, args[0]);
         }
         if (args.length == 2 && sender.hasPermission("flightspeedhelper.others")) {

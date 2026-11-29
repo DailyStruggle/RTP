@@ -30,8 +30,8 @@ if [ "$SKIP_BUILD" -eq 0 ]; then
   (cd "$REPO_ROOT" && ./gradlew :resource:LeafAnvil:leafanvil-plugin:assemble :resource:LeafAnvil:leafanvil-net:shadowJar --console=plain -q)
 fi
 
-ANVIL_JAR="$REPO_ROOT/resource/LeafAnvil/leafanvil-plugin/build/libs/LeafAnvil-0.2.1.jar"
-ANVIL_NET_JAR="$REPO_ROOT/resource/LeafAnvil/leafanvil-net/build/libs/LeafAnvil-Net-0.2.1.jar"
+ANVIL_JAR="$REPO_ROOT/resource/LeafAnvil/leafanvil-plugin/build/libs/LeafAnvil-0.3.0.jar"
+ANVIL_NET_JAR="$REPO_ROOT/resource/LeafAnvil/leafanvil-net/build/libs/LeafAnvil-Net-0.3.0.jar"
 
 if [ ! -f "$ANVIL_JAR" ] || [ ! -f "$ANVIL_NET_JAR" ]; then
   echo "[leafanvil-net-devstack] ERROR: Missing built jars ($ANVIL_JAR or $ANVIL_NET_JAR)" >&2
@@ -99,7 +99,7 @@ if not shared_cache.is_dir():
 shared_cache.mkdir(parents=True, exist_ok=True)
 work_dir.mkdir(parents=True, exist_ok=True)
 
-# Compile a tiny Java verifier that loads LeafAnvil-Net-0.2.1.jar to decode live server wire frames
+# Compile a tiny Java verifier that loads LeafAnvil-Net-0.3.0.jar to decode live server wire frames
 # through LcaClientWireReceiver, LcaOrderlessDictTable, and LcaMultiTargetConsolidator.
 verifier_dir = work_dir / "client-verifier"
 if verifier_dir.exists():
@@ -127,7 +127,6 @@ public final class LiveWireClientVerifier {
     public static void main(String[] args) throws Exception {
         String loaderName = args[0];
         byte[] ackBytes = Files.readAllBytes(Path.of(args[1]));
-        byte[] batchBytes = Files.readAllBytes(Path.of(args[2]));
         long parityHash = 0xCBF29CE484222325L;
 
         LcaClientWireReceiver.resetGlobalClientRegistrationForTests();
@@ -141,28 +140,35 @@ public final class LiveWireClientVerifier {
         boolean proxySafeZlib = true;
         AtomicInteger hydratedColumns = new AtomicInteger();
         AtomicInteger hydratedSections = new AtomicInteger();
-        int committed = receiver.onChunkBatchPayloadReceived(
-                "minecraft:overworld",
-                batchBytes,
-                proxySafeZlib,
-                parityHash,
-                commit -> {
-                    hydratedColumns.incrementAndGet();
-                    hydratedSections.addAndGet(commit.sectionBackings().length);
-                }
-        );
+        int committed = 0;
+        int totalWireBytes = 0;
+        for (int i = 2; i < args.length; i++) {
+            byte[] batchBytes = Files.readAllBytes(Path.of(args[i]));
+            totalWireBytes += batchBytes.length;
+            committed += receiver.onChunkBatchPayloadReceived(
+                    "minecraft:overworld",
+                    batchBytes,
+                    proxySafeZlib,
+                    parityHash,
+                    commit -> {
+                        hydratedColumns.incrementAndGet();
+                        hydratedSections.addAndGet(commit.sectionBackings().length);
+                    }
+            );
+        }
         byte[] revisitDigest = receiver.buildRegionRevisitDigestBytes("minecraft:overworld", 0, 0);
 
         System.out.printf(
                 Locale.ROOT,
                 "{\"loader\":\"%s\",\"lcaActive\":%s,\"capabilities\":%d,\"proxySafeZlib\":%s,"
-                        + "\"batchWireBytes\":%d,\"committedChunks\":%d,\"hydratedSections\":%d,"
+                        + "\"batchWireBytes\":%d,\"batchCount\":%d,\"committedChunks\":%d,\"hydratedSections\":%d,"
                         + "\"revisitDigestBytes\":%d,\"cleanRevisitAckBytesPerChunk\":2}%n",
                 loaderName,
                 session.isLcaStreamActive(),
                 session.activeCapabilities(),
                 proxySafeZlib,
-                batchBytes.length,
+                totalWireBytes,
+                args.length - 2,
                 committed,
                 hydratedSections.get(),
                 revisitDigest.length
@@ -250,6 +256,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   let gotChunkBatch = false;
   let ackBytesLen = 0;
   let batchBytesLen = 0;
+  let batchCount = 0;
 
   const bot = mineflayer.createBot({{
     host: '127.0.0.1',
@@ -282,8 +289,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         fs.writeFileSync(ackPath, rawBuf);
       }} else if (ch === 'leafanvil:lca_chunk_batch') {{
         gotChunkBatch = true;
-        batchBytesLen = rawBuf.length;
-        fs.writeFileSync(batchPath, rawBuf);
+        batchBytesLen += rawBuf.length;
+        fs.writeFileSync(batchPath + '.' + batchCount, rawBuf);
+        if (batchCount === 0) {{
+          fs.writeFileSync(batchPath, rawBuf);
+        }}
+        batchCount += 1;
       }}
     }}
     const bucket = classifyPacket(name);
@@ -358,6 +369,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     gotChunkBatch,
     ackBytesLen,
     batchBytesLen,
+    batchCount,
     buckets,
   }}));
   process.exit(0);
@@ -384,6 +396,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
     if is_modded and probe_json.get("gotHandshakeAck") and probe_json.get("gotChunkBatch"):
         loader_label = "Fabric" if client_arm == "fabric-client" else "NeoForge"
+        batch_files = [
+            str(arm_dir / f"batch.bin.{idx}")
+            for idx in range(int(probe_json.get("batchCount", 0)))
+            if (arm_dir / f"batch.bin.{idx}").is_file()
+        ]
+        if not batch_files:
+            batch_files = [str(batch_path)]
         v_proc = subprocess.run(
             [
                 "java",
@@ -392,7 +411,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
                 "LiveWireClientVerifier",
                 loader_label,
                 str(ack_path),
-                str(batch_path),
+                *batch_files,
             ],
             capture_output=True,
             text=True,

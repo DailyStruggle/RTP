@@ -3563,6 +3563,24 @@ public final class LcaRegionReader implements RegionFileReader, BuiltInTestable 
         }
 
         /**
+         * Copies only the residual metadata tail ({@code [residualRelStart, chunkLength)}) from
+         * the backing off-heap buffer for zero-copy gather write-back (`anvil-api-ADR-007`),
+         * returning {@code null} when no residual tail is present. Does not copy section payloads
+         * or increment {@link #totalHeapChunkStagingCopies()}.
+         */
+        @SuppressWarnings("java:S1168")
+        public byte[] copyResidualMetadataTailBytes() {
+            ensureDecodedUnchecked();
+            if ((chunkFlags & 1) == 0 || residualRelStart >= chunkLength) {
+                return null;
+            }
+            int len = chunkLength - residualRelStart;
+            byte[] tail = new byte[len];
+            slabBuf.get(chunkOffset + residualRelStart, tail, 0, len);
+            return tail;
+        }
+
+        /**
          * Materializes a legacy heap {@link RawChunkFrameSnapshot} only when a caller hits an
          * unsupported section encoding or explicit fallback path.
          */

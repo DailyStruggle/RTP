@@ -1,6 +1,5 @@
 package io.github.dailystruggle.anvil;
 
-import java.lang.ref.WeakReference;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Arrays;
@@ -13,9 +12,8 @@ import java.util.function.IntPredicate;
  * validated {@link LcaModeABlockSection.OffHeapModeASlice} (`anvil-api-ADR-007`).
  *
  * <p>Provides zero-copy random queries, O(paletteSize) counts and predicates via single-pass
- * {@code paletteVoxelCounts}, a 16-slot 2-way set-associative {@link WeakReference} per-thread
- * {@code ReadCache} with a 4-entry recent-owner probe (`REQ-RTP-S-002`), and direct vanilla wire
- * serialization without ever copying the Mode A section payload into heap {@code byte[]}.</p>
+ * {@code paletteVoxelCounts}, and direct vanilla wire serialization without ever copying the
+ * Mode A section payload into heap {@code byte[]} or per-thread decoded read caches.</p>
  *
  * @governedBy anvil-api-ADR-003
  * @governedBy anvil-api-ADR-007
@@ -27,90 +25,9 @@ import java.util.function.IntPredicate;
 final class LcaOffHeapModeAView {
 
     private static final int SECTION_VOXELS = LcaSectionCodec.SECTION_VOXELS;
-    private static final int MAX_CACHED_PALETTE = 256;
-
-    /**
-     * 16-slot 2-way set-associative per-thread L1 ordinal cache (`64 KiB` of reusable
-     * {@code byte[4096]} grids per worker thread) keyed by {@link WeakReference} so unloaded
-     * off-heap slabs reclaim cleanly (`REQ-RTP-S-002`). Uses a 4-entry recent-owner probe so
-     * alternating neighbor boundary sweeps promote both sections after 2 hits without thrashing.
-     */
-    private static final class ReadCache {
-        private static final int SETS = 8;
-        private static final int SLOTS = SETS << 1; // 16
-        private static final int RECENT_SLOTS = 4;
-
-        @SuppressWarnings("unchecked")
-        private final WeakReference<LcaOffHeapModeAView>[] owners = new WeakReference[SLOTS];
-        private final byte[][] grids = new byte[SLOTS][];
-        private int evictToggleBits;
-
-        @SuppressWarnings("unchecked")
-        private final WeakReference<LcaOffHeapModeAView>[] recentOwners = new WeakReference[RECENT_SLOTS];
-        private final byte[] recentHits = new byte[RECENT_SLOTS];
-        private int recentNext;
-
-        @SuppressWarnings("java:S1168")
-        byte[] lookup(LcaOffHeapModeAView owner) {
-            int set = (System.identityHashCode(owner) >>> 4) & (SETS - 1);
-            int base = set << 1;
-            WeakReference<LcaOffHeapModeAView> r0 = this.owners[base];
-            if (r0 != null && r0.refersTo(owner)) {
-                return this.grids[base];
-            }
-            WeakReference<LcaOffHeapModeAView> r1 = this.owners[base + 1];
-            if (r1 != null && r1.refersTo(owner)) {
-                return this.grids[base + 1];
-            }
-            return null;
-        }
-
-        @SuppressWarnings("java:S1168")
-        byte[] tryPromote(LcaOffHeapModeAView owner) {
-            for (int i = 0; i < RECENT_SLOTS; i++) {
-                WeakReference<LcaOffHeapModeAView> ref = this.recentOwners[i];
-                if (ref != null && ref.refersTo(owner)) {
-                    if (++this.recentHits[i] < 2) {
-                        return null;
-                    }
-                    this.recentOwners[i] = null;
-                    this.recentHits[i] = 0;
-                    int set = (System.identityHashCode(owner) >>> 4) & (SETS - 1);
-                    int base = set << 1;
-                    WeakReference<LcaOffHeapModeAView> w0 = this.owners[base];
-                    WeakReference<LcaOffHeapModeAView> w1 = this.owners[base + 1];
-                    int slot;
-                    if (w0 == null || w0.get() == null) {
-                        slot = base;
-                    } else if (w1 == null || w1.get() == null) {
-                        slot = base + 1;
-                    } else {
-                        int way = (this.evictToggleBits >>> set) & 1;
-                        this.evictToggleBits ^= (1 << set);
-                        slot = base + way;
-                    }
-                    byte[] grid = this.grids[slot];
-                    if (grid == null) {
-                        grid = new byte[SECTION_VOXELS];
-                        this.grids[slot] = grid;
-                    }
-                    owner.materializeOrdinalBytes(grid);
-                    this.owners[slot] = new WeakReference<>(owner);
-                    return grid;
-                }
-            }
-            int idx = this.recentNext;
-            this.recentNext = (idx + 1) & (RECENT_SLOTS - 1);
-            this.recentOwners[idx] = new WeakReference<>(owner);
-            this.recentHits[idx] = 1;
-            return null;
-        }
-    }
-
-    private static final ThreadLocal<ReadCache> READ_CACHE = ThreadLocal.withInitial(ReadCache::new);
 
     static void clearThreadLocalScratch() {
-        READ_CACHE.remove();
+        // ReadCache removed
     }
 
     private final LcaModeABlockSection.OffHeapModeASlice slice;
@@ -133,6 +50,7 @@ final class LcaOffHeapModeAView {
     private final int[] yzxToCurve;
     private final int[] curveToYzx;
     private volatile byte[] lazyCompactBaseFrame;
+    private volatile LcaDeltaRoaringReadIndex readIndex;
 
     LcaOffHeapModeAView(LcaModeABlockSection.OffHeapModeASlice slice) {
         this.slice = Objects.requireNonNull(slice, "slice");
@@ -218,10 +136,20 @@ final class LcaOffHeapModeAView {
         return this.payloadLength;
     }
 
+    boolean hasReadIndex() {
+        return this.readIndex != null;
+    }
+
+    void clearReadIndex() {
+        this.readIndex = null;
+    }
+
     int estimatedFootprintBytes() {
-        // Off-heap payload is referenced zero-copy; heap footprint is palette/offset arrays only.
+        // Off-heap payload is referenced zero-copy; heap footprint is palette/offset arrays plus optional lazy R5b index.
+        LcaDeltaRoaringReadIndex idx = this.readIndex;
         return 64 + (this.paletteRuntimeIds.length << 3)
-                + (this.containerOffsets != null ? (this.containerOffsets.length << 1) : 0);
+                + (this.containerOffsets != null ? (this.containerOffsets.length << 1) : 0)
+                + (idx != null ? idx.estimatedHeapBytes() : 0);
     }
 
     LcaModeABlockSection.DirectModeASectionRef toDirectModeASectionRef() {
@@ -244,17 +172,6 @@ final class LcaOffHeapModeAView {
         }
         if (((this.octreeMask64 >>> LcaSectionCodec.YZX_TO_OCTANT6[yzx]) & 1L) == 0L) {
             return this.paletteRuntimeIds[0];
-        }
-        if (this.paletteRuntimeIds.length <= MAX_CACHED_PALETTE) {
-            ReadCache cache = READ_CACHE.get();
-            byte[] grid = cache.lookup(this);
-            if (grid != null) {
-                return this.paletteRuntimeIds[grid[yzx] & 0xFF];
-            }
-            byte[] promoted = cache.tryPromote(this);
-            if (promoted != null) {
-                return this.paletteRuntimeIds[promoted[yzx] & 0xFF];
-            }
         }
         return this.paletteRuntimeIds[queryDeltaRoaringOrdinal(yzx)];
     }
@@ -567,181 +484,22 @@ final class LcaOffHeapModeAView {
         if (targetActive < 0 || targetActive >= this.activeVoxels) {
             return 0;
         }
-        int endLimit = this.payloadOffset + this.payloadLength;
-        int minorityCount = this.paletteRuntimeIds.length - 1;
-        for (int m = 0; m < minorityCount; m++) {
-            int cStart = this.payloadOffset + (this.containerOffsets[m] & 0xFFFF);
-            int cEnd = (m + 1 < minorityCount)
-                    ? (this.payloadOffset + (this.containerOffsets[m + 1] & 0xFFFF))
-                    : endLimit;
-            if (containerContains(cStart, cEnd, targetActive)) {
-                return m + 1;
-            }
+        LcaDeltaRoaringReadIndex idx = this.readIndex;
+        if (idx == null) {
+            idx = LcaDeltaRoaringReadIndex.build(
+                    this.slabBuf,
+                    this.payloadOffset,
+                    this.payloadLength,
+                    this.containerOffsets,
+                    (this.activeVoxels + 63) >>> 6);
+            this.readIndex = idx;
         }
-        return 0;
-    }
-
-    private boolean containerContains(int pos, int limit, int target) {
-        if (pos + 2 > limit) {
-            return false;
-        }
-        ByteBuffer buf = this.slabBuf;
-        int hdr = ((buf.get(pos) & 0xFF) << 8) | (buf.get(pos + 1) & 0xFF);
-        pos += 2;
-        int tag = (hdr >>> 14) & 3;
-        int countOrIdx = hdr & 0x3FFF;
-        return switch (tag) {
-            case LcaSectionCodec.TAG_SINGLETON -> singletonContains(buf, pos, limit, countOrIdx, target);
-            case LcaSectionCodec.TAG_BITMAP -> bitmapContains(buf, pos, limit, countOrIdx, target);
-            case LcaSectionCodec.TAG_DELTA_ARRAY -> deltaArrayContains(buf, pos, limit, countOrIdx, target);
-            default -> deltaRunContains(buf, pos, limit, countOrIdx, target);
-        };
-    }
-
-    private static boolean singletonContains(ByteBuffer buf, int pos, int limit, int countOrIdx, int target) {
-        int subTag = (countOrIdx >>> 12) & 3;
-        int idx12 = countOrIdx & 0x0FFF;
-        if (subTag == 0) {
-            return idx12 == target;
-        }
-        if (subTag == 1) {
-            if (pos >= limit) {
-                return false;
-            }
-            int runLen = (buf.get(pos) & 0xFF) + 2;
-            return target >= idx12 && target < idx12 + runLen;
-        }
-        if (subTag == 2) {
-            if (pos + 2 > limit) {
-                return false;
-            }
-            int runLen = (((buf.get(pos) & 0xFF) << 8) | (buf.get(pos + 1) & 0xFF)) + 2;
-            return target >= idx12 && target < idx12 + runLen;
-        }
-        if (pos + 2 > limit) {
-            return false;
-        }
-        int lens = buf.get(pos++) & 0xFF;
-        int runLen0 = (lens >>> 4) + 1;
-        int runLen1 = (lens & 0x0F) + 1;
-        if (target >= idx12 && target < idx12 + runLen0) {
-            return true;
-        }
-        int adjGap = buf.get(pos++) & 0xFF;
-        if (adjGap >= 240) {
-            if (pos >= limit) {
-                return false;
-            }
-            adjGap = ((adjGap & 0x0F) << 8) | (buf.get(pos) & 0xFF);
-        }
-        int start1 = idx12 + runLen0 + 1 + adjGap;
-        return target >= start1 && target < start1 + runLen1;
-    }
-
-    private boolean bitmapContains(ByteBuffer buf, int pos, int limit, int countOrIdx, int target) {
-        int w = target >>> 6;
-        int bit = target & 63;
-        if (countOrIdx == 512 || (countOrIdx & 0x1000) != 0) {
-            int byteLen = (countOrIdx == 512) ? 512 : (countOrIdx & 0x0FFF);
-            int wordOff = w << 3;
-            if (wordOff + 8 > byteLen || pos + wordOff + 8 > limit) {
-                return false;
-            }
-            long bits64 = readLongBE(buf, this.littleEndianBuf, pos + wordOff);
-            return ((bits64 >>> bit) & 1L) != 0L;
-        }
-        if (pos + 8 > limit) {
-            return false;
-        }
-        long wordMask64 = readLongBE(buf, this.littleEndianBuf, pos);
-        if (((wordMask64 >>> w) & 1L) == 0L) {
-            return false;
-        }
-        long belowMask = (w == 0) ? 0L : ((1L << w) - 1L);
-        int wordIdx = Long.bitCount(wordMask64 & belowMask);
-        int wordOff = pos + 8 + (wordIdx << 3);
-        if (wordOff + 8 > limit) {
-            return false;
-        }
-        long bits64 = readLongBE(buf, this.littleEndianBuf, wordOff);
-        return ((bits64 >>> bit) & 1L) != 0L;
-    }
-
-    private static boolean deltaArrayContains(ByteBuffer buf, int pos, int limit, int countOrIdx, int target) {
-        int cursor = 0;
-        for (int r = 0; r < countOrIdx && pos < limit; r++) {
-            int adjGap = buf.get(pos++) & 0xFF;
-            if (adjGap >= 240) {
-                if (pos >= limit) {
-                    return false;
-                }
-                adjGap = ((adjGap & 0x0F) << 8) | (buf.get(pos++) & 0xFF);
-            }
-            cursor += (r == 0) ? adjGap : (adjGap + 1);
-            if (cursor == target) {
-                return true;
-            }
-            if (cursor > target) {
-                return false;
-            }
-            cursor++;
-        }
-        return false;
-    }
-
-    private static boolean deltaRunContains(ByteBuffer buf, int pos, int limit, int countOrIdx, int target) {
-        int subMode = (countOrIdx >>> 12) & 3;
-        int runCount = countOrIdx & 0x0FFF;
-        int lBits = 4 - subMode;
-        int gMax = (1 << (4 + subMode)) - 1;
-        int lMax = (1 << lBits) - 1;
-        int cursor = 0;
-        for (int r = 0; r < runCount && pos < limit; r++) {
-            int tok = buf.get(pos++) & 0xFF;
-            int adjGap = (tok >>> lBits) & gMax;
-            int lenM1 = tok & lMax;
-            if (adjGap == gMax) {
-                if (pos >= limit) {
-                    return false;
-                }
-                int b0 = buf.get(pos++) & 0xFF;
-                if (b0 < 240) {
-                    adjGap += b0;
-                } else {
-                    if (pos >= limit) {
-                        return false;
-                    }
-                    adjGap += ((b0 & 0x0F) << 8) | (buf.get(pos++) & 0xFF);
-                }
-            }
-            if (lenM1 == lMax) {
-                if (pos < limit && buf.get(pos) >= 0) {
-                    lenM1 += buf.get(pos++);
-                } else {
-                    int val = 0;
-                    int shift = 0;
-                    while (pos < limit) {
-                        int b = buf.get(pos++) & 0xFF;
-                        val |= (b & 0x7F) << shift;
-                        if ((b & 0x80) == 0) {
-                            break;
-                        }
-                        shift += 7;
-                    }
-                    lenM1 += val;
-                }
-            }
-            cursor += (r == 0) ? adjGap : (adjGap + 1);
-            int runEnd = cursor + lenM1 + 1;
-            if (target < cursor) {
-                return false;
-            }
-            if (target < runEnd) {
-                return true;
-            }
-            cursor = runEnd;
-        }
-        return false;
+        return idx.queryOrdinal(
+                this.slabBuf,
+                this.payloadOffset,
+                this.payloadLength,
+                this.containerOffsets,
+                targetActive);
     }
 
     private void emitContainerCoordinates(int pos, int limit, IntConsumer consumer) {

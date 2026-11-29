@@ -4426,8 +4426,12 @@ public final class LcaRegionWriter {
             try {
                 if (headerOnlyChannelMode && channel != null && channel.isOpen()) {
                     for (int s = 0; s < dictSegments.size(); s++) {
-                        flushDictSegment(dictSegments.get(s));
+                        DictSegmentMeta seg = dictSegments.get(s);
+                        byte[] staged = stageDictSegmentInBuffer(seg);
+                        writeChannelRange(seg.byteOffset(), staged, 0, seg.capacityBytes());
+                        seg.channelDirty = false;
                     }
+                    this.dictModifiedSinceSync = false;
                     int chunkStartSlab = cursorSlab;
                     int chunkStartByteOff = chunkStartSlab << LcaRegionReader.SLAB_SHIFT;
                     int totalChunkPoolBytes = (totalLiveSlabCount << LcaRegionReader.SLAB_SHIFT) + LcaRegionReader.FOOTER_SIZE;
@@ -4520,6 +4524,24 @@ public final class LcaRegionWriter {
             }
         }
 
+        private synchronized void flushDirtyDictSegmentsToChannelLocked() throws IOException {
+            if (!this.dictModifiedSinceSync || channel == null || !channel.isOpen()) {
+                return;
+            }
+            for (int s = 0; s < dictSegments.size(); s++) {
+                DictSegmentMeta seg = dictSegments.get(s);
+                if (seg.channelDirty) {
+                    byte[] staged = (seg.stagedScratch != null && seg.stagedScratch.length == seg.capacityBytes())
+                            ? seg.stagedScratch
+                            : stageDictSegmentInBuffer(seg);
+                    writeChannelRange(seg.byteOffset(), staged, 0, seg.capacityBytes());
+                    seg.channelDirty = false;
+                }
+            }
+            this.dictModifiedSinceSync = false;
+            this.dirty = true;
+        }
+
         /**
          * Off-thread region archive flush (`REQ-RTP-S-005`, `@scheduler_dispatch`).
          * Flushes any pending writes to the underlying {@link FileChannel} (and issues a hardware
@@ -4529,6 +4551,7 @@ public final class LcaRegionWriter {
             if (pendingWriteCount > 0) {
                 flushPendingWrites();
             }
+            flushDirtyDictSegmentsToChannelLocked();
             if (!dirty) {
                 return;
             }
@@ -4556,6 +4579,7 @@ public final class LcaRegionWriter {
                 if (pendingWriteCount > 0) {
                     flushPendingWrites();
                 }
+                flushDirtyDictSegmentsToChannelLocked();
                 if (dirty) {
                     writeFooterCanary();
                     if (backingFile != null) {
@@ -4586,7 +4610,7 @@ public final class LcaRegionWriter {
         @Override
         public synchronized void close() throws IOException {
             try {
-                boolean wasDirty = dirty || pendingWriteCount > 0;
+                boolean wasDirty = dirty || pendingWriteCount > 0 || dictModifiedSinceSync;
                 if (wasDirty) {
                     flush();
                 }
@@ -8229,14 +8253,22 @@ public final class LcaRegionWriter {
          * Off-thread dictionary segment channel flush (`REQ-RTP-S-005`, `@scheduler_dispatch`).
          */
         private synchronized void flushDictSegment(DictSegmentMeta seg) {
+            boolean prevSegDirty = seg.channelDirty;
+            boolean prevDictMod = this.dictModifiedSinceSync;
             byte[] staged = stageDictSegmentInBuffer(seg);
             if (bufferedWritesEnabled && headerOnlyChannelMode) {
                 return;
             }
-            writeFooterCanary();
-            writeChannelRangeUnchecked(seg.byteOffset(), staged, 0, seg.capacityBytes());
-            if (channel != null && channel.isOpen()) {
-                seg.channelDirty = false;
+            try {
+                writeFooterCanary();
+                writeChannelRangeUnchecked(seg.byteOffset(), staged, 0, seg.capacityBytes());
+                if (channel != null && channel.isOpen()) {
+                    seg.channelDirty = false;
+                }
+            } catch (RuntimeException | Error e) {
+                seg.channelDirty = prevSegDirty;
+                this.dictModifiedSinceSync = prevDictMod;
+                throw e;
             }
         }
 
