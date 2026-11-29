@@ -2257,15 +2257,37 @@ public final class LcaRegionWriter {
         }
 
         private volatile boolean directFlatBitPack;
-        private String[] boundWorldgenCanonicalPalette;
-        private int[] boundWorldgenDictIds;
-        private boolean worldgenDictDirectMatch;
-        private String[] boundBiomeCanonicalPalette;
-        private int[] boundBiomeDictIds;
-        private boolean biomeDictDirectMatch;
+        private volatile String[] boundWorldgenCanonicalPalette;
+        private volatile int[] boundWorldgenDictIds;
+        private volatile boolean worldgenDictDirectMatch;
+        private volatile String[] boundBiomeCanonicalPalette;
+        private volatile int[] boundBiomeDictIds;
+        private volatile boolean biomeDictDirectMatch;
 
         public boolean isSequentialReadAheadEnabled() {
             return readAheadEnabled;
+        }
+
+        public int boundWorldgenDictLength() {
+            int[] ids = this.boundWorldgenDictIds;
+            return ids != null ? ids.length : 0;
+        }
+
+        public int boundBiomeDictLength() {
+            int[] ids = this.boundBiomeDictIds;
+            return ids != null ? ids.length : 0;
+        }
+
+        private static boolean isStrictPrefix(String[] candidate, String[] current) {
+            if (candidate == null || current == null || candidate.length >= current.length) {
+                return false;
+            }
+            for (int i = 0; i < candidate.length; i++) {
+                if (!java.util.Objects.equals(candidate[i], current[i])) {
+                    return false;
+                }
+            }
+            return true;
         }
 
         /**
@@ -2274,16 +2296,19 @@ public final class LcaRegionWriter {
          */
         public synchronized int[] bindWorldgenBlockDictionary(String[] canonicalStates) {
             if (canonicalStates == null || canonicalStates.length == 0) {
+                this.worldgenDictDirectMatch = false;
                 this.boundWorldgenCanonicalPalette = null;
                 this.boundWorldgenDictIds = null;
-                this.worldgenDictDirectMatch = false;
                 return new int[0];
             }
-            if (this.boundWorldgenCanonicalPalette != null
-                    && this.boundWorldgenCanonicalPalette.length == canonicalStates.length
-                    && Arrays.equals(this.boundWorldgenCanonicalPalette, canonicalStates)
-                    && this.boundWorldgenDictIds != null) {
-                return this.boundWorldgenDictIds.clone();
+            if (this.boundWorldgenCanonicalPalette != null && this.boundWorldgenDictIds != null) {
+                if (this.boundWorldgenCanonicalPalette.length == canonicalStates.length
+                        && Arrays.equals(this.boundWorldgenCanonicalPalette, canonicalStates)) {
+                    return this.boundWorldgenDictIds.clone();
+                }
+                if (isStrictPrefix(canonicalStates, this.boundWorldgenCanonicalPalette)) {
+                    return Arrays.copyOf(this.boundWorldgenDictIds, canonicalStates.length);
+                }
             }
             int[] ids = preRegisterBlockStates(canonicalStates);
             boolean direct = true;
@@ -2293,9 +2318,10 @@ public final class LcaRegionWriter {
                     break;
                 }
             }
+            // Publish canonical palette and directMatch before dictIds (release/acquire order).
             this.boundWorldgenCanonicalPalette = canonicalStates.clone();
-            this.boundWorldgenDictIds = ids;
             this.worldgenDictDirectMatch = direct;
+            this.boundWorldgenDictIds = ids;
             return ids.clone();
         }
 
@@ -2326,16 +2352,19 @@ public final class LcaRegionWriter {
          */
         public synchronized int[] bindPrioritizedBiomeDictionary(String[] canonicalBiomes) {
             if (canonicalBiomes == null || canonicalBiomes.length == 0) {
+                this.biomeDictDirectMatch = false;
                 this.boundBiomeCanonicalPalette = null;
                 this.boundBiomeDictIds = null;
-                this.biomeDictDirectMatch = false;
                 return new int[0];
             }
-            if (this.boundBiomeCanonicalPalette != null
-                    && this.boundBiomeCanonicalPalette.length == canonicalBiomes.length
-                    && Arrays.equals(this.boundBiomeCanonicalPalette, canonicalBiomes)
-                    && this.boundBiomeDictIds != null) {
-                return this.boundBiomeDictIds.clone();
+            if (this.boundBiomeCanonicalPalette != null && this.boundBiomeDictIds != null) {
+                if (this.boundBiomeCanonicalPalette.length == canonicalBiomes.length
+                        && Arrays.equals(this.boundBiomeCanonicalPalette, canonicalBiomes)) {
+                    return this.boundBiomeDictIds.clone();
+                }
+                if (isStrictPrefix(canonicalBiomes, this.boundBiomeCanonicalPalette)) {
+                    return Arrays.copyOf(this.boundBiomeDictIds, canonicalBiomes.length);
+                }
             }
             int[] ids = preRegisterBiomes(canonicalBiomes);
             boolean direct = true;
@@ -2345,9 +2374,10 @@ public final class LcaRegionWriter {
                     break;
                 }
             }
+            // Publish canonical palette and directMatch before dictIds (release/acquire order).
             this.boundBiomeCanonicalPalette = canonicalBiomes.clone();
-            this.boundBiomeDictIds = ids;
             this.biomeDictDirectMatch = direct;
+            this.boundBiomeDictIds = ids;
             return ids.clone();
         }
 
@@ -5057,6 +5087,12 @@ public final class LcaRegionWriter {
                             System.arraycopy(preIds, 0, blockIds, 0, preIds.length);
                         }
                     } else {
+                        if (bp == null || bp.length == 0) {
+                            throw new IllegalStateException(
+                                    "Cannot encode section " + i + " without canonical block palette (bp=null); "
+                                            + "preResolvedDictIds failed fast-path validation (boundDictLen="
+                                            + boundDictLen + ", factoredV3=" + factoredV3 + ")");
+                        }
                         blockIds = new int[bp.length];
                         for (int p = 0; p < bp.length; p++) {
                             String canon = bp[p] != null ? bp[p] : "minecraft:air";
@@ -5499,6 +5535,12 @@ public final class LcaRegionWriter {
                             }
                         }
                     } else {
+                        if (bp == null || bp.length == 0) {
+                            throw new IllegalStateException(
+                                    "Cannot encode section " + i + " without canonical block palette (bp=null); "
+                                            + "preResolvedDictIds failed fast-path validation (blkBoundLen="
+                                            + blkBoundLen + ", factoredV3=" + factoredV3 + ")");
+                        }
                         blockIds = new int[bp.length];
                         for (int p = 0; p < bp.length; p++) {
                             String canon = bp[p] != null ? bp[p] : "minecraft:air";
@@ -5607,6 +5649,11 @@ public final class LcaRegionWriter {
                                 bIds[b] = registerOrGetBiomeId(bName);
                             }
                         }
+                    } else if (preBiomeIds != null && preBiomeIds.length > 0) {
+                        throw new IllegalStateException(
+                                "Cannot encode section " + i + " without canonical biome palette (biomeNames=null); "
+                                        + "preResolvedBiomeDictIds failed fast-path validation (bioBoundLen="
+                                        + bioBoundLen + ", factoredV3=" + factoredV3 + ")");
                     }
                     long[] bData = (sectionBiomeData != null && i < sectionBiomeData.length) ? sectionBiomeData[i] : null;
                     sectionBiomeIds[i] = bIds;
