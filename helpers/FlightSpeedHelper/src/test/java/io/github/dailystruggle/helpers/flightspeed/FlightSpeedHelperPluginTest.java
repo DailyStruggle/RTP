@@ -145,4 +145,49 @@ class FlightSpeedHelperPluginTest {
                 PlayerFailMoveEvent.FailReason.MOVED_TOO_QUICKLY, movedQuickly.getFailReason());
         verify(player, never()).setFlying(false);
     }
+
+    @Test
+    void cruiseHelpersValidateBoundsAndComputeVelocity() {
+        assertEquals(200.0d, FlightSpeedHelperPlugin.parseFiniteBounded("200", 1.0d, 1000.0d));
+        assertNull(FlightSpeedHelperPlugin.parseFiniteBounded("0", 1.0d, 1000.0d));
+        assertNull(FlightSpeedHelperPlugin.parseFiniteBounded("1001", 1.0d, 1000.0d));
+        assertNull(FlightSpeedHelperPlugin.parseFiniteBounded("NaN", 1.0d, 1000.0d));
+
+        var vFlat = FlightSpeedHelperPlugin.computeCruiseVelocity(200.0d, 140.0d, 140.0d);
+        assertEquals(0.0d, vFlat.getX(), 1e-6);
+        assertEquals(0.0d, vFlat.getY(), 1e-6);
+        assertEquals(10.0d, vFlat.getZ(), 1e-6);
+
+        var vClimb = FlightSpeedHelperPlugin.computeCruiseVelocity(100.0d, 120.0d, 140.0d);
+        assertEquals(1.5d, vClimb.getY(), 1e-6);
+        assertEquals(5.0d, vClimb.getZ(), 1e-6);
+
+        // Smooth deceleration near stopZ and exact stop at arrival epsilon.
+        var vApproach = FlightSpeedHelperPlugin.computeCruiseVelocity(200.0d, 140.0d, 140.0d, 9506.0d, 9512.0d);
+        assertEquals(3.0d, vApproach.getZ(), 1e-6);
+        assertNull(FlightSpeedHelperPlugin.computeCruiseVelocity(200.0d, 140.0d, 140.0d, 9511.6d, 9512.0d));
+        assertNull(FlightSpeedHelperPlugin.computeCruiseVelocity(200.0d, 140.0d, 140.0d, 9515.0d, 9512.0d));
+    }
+
+    public interface PublicCancelable {
+        void cancel();
+    }
+
+    private static final class PrivateTaskImpl implements PublicCancelable {
+        boolean cancelled;
+
+        @Override
+        public void cancel() {
+            this.cancelled = true;
+        }
+    }
+
+    @Test
+    void resolvePublicMethodFindsInterfaceCancelOnPrivateImplementation() throws Exception {
+        PrivateTaskImpl task = new PrivateTaskImpl();
+        var method = FlightSpeedHelperPlugin.resolvePublicMethod(task.getClass(), "cancel");
+        assertEquals(PublicCancelable.class, method.getDeclaringClass());
+        method.invoke(task);
+        assertTrue(task.cancelled);
+    }
 }

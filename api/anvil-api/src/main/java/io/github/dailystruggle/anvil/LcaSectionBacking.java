@@ -30,13 +30,16 @@ public final class LcaSectionBacking {
 
     public static final int STAGE_EMPTY = 0;
     public static final int STAGE_LINEAR_16 = 1;
+    public static final int STAGE_LINEAR_8 = STAGE_LINEAR_16;
     public static final int STAGE_HASH_64 = 2;
     public static final int STAGE_SPARSE_HASH_EXT = 3;
     /** @deprecated Use {@link #STAGE_SPARSE_HASH_EXT}. */
     @Deprecated(since = "3.3.3", forRemoval = false)
     public static final int STAGE_BULK_4096 = STAGE_SPARSE_HASH_EXT;
 
+    public static final int LINEAR_8_CAPACITY = 8;
     public static final int LINEAR_16_CAPACITY = 16;
+    public static final int HASH_32_CAPACITY = 32;
     public static final int HASH_64_CAPACITY = 64;
     public static final int HASH_64_MAX_LOAD = 48;
     public static final int BULK_4096_CAPACITY = 4096;
@@ -4008,8 +4011,9 @@ public final class LcaSectionBacking {
 
     /**
      * Flat resizable power-of-two open-addressed primitive {@code (pos12 -> runtimeStateId19)} table
-     * ({@code 0 -> 16 -> 64 -> 256 -> 1024 -> 8192} slots, never allocating {@code int[4096]} dense slabs).
+     * ({@code 0 -> 8 -> 32 -> 64 -> 256 -> 1024 -> 8192} slots, never allocating {@code int[4096]} dense slabs).
      * Packed entry word: {@code ((pos12 + 1) << 19) | (runtimeStateId19 & 0x7FFFF)}, {@code 0 == empty}.
+     * Mutations are guarded by the owning {@link OverlayTable}'s monitor.
      */
     static final class SparseDirtyCellMap {
         private static final int[] EMPTY_TABLE = new int[0];
@@ -4040,8 +4044,8 @@ public final class LcaSectionBacking {
             if (cap == 0 || this.size == 0) {
                 return STAGE_EMPTY;
             }
-            if (cap <= LINEAR_16_CAPACITY) {
-                return STAGE_LINEAR_16;
+            if (cap <= LINEAR_8_CAPACITY) {
+                return STAGE_LINEAR_8;
             }
             if (cap <= HASH_64_CAPACITY) {
                 return STAGE_HASH_64;
@@ -4055,8 +4059,8 @@ public final class LcaSectionBacking {
         }
 
         private static int maxLoadForCapacity(int cap) {
-            if (cap == LINEAR_16_CAPACITY) {
-                return LINEAR_16_CAPACITY;
+            if (cap == LINEAR_8_CAPACITY) {
+                return LINEAR_8_CAPACITY;
             }
             if (cap >= 8192) {
                 return BULK_4096_CAPACITY;
@@ -4065,9 +4069,10 @@ public final class LcaSectionBacking {
         }
 
         private static int nextCapacity(int currentCap) {
-            if (currentCap == 0) return 16;
-            if (currentCap == 16) return 64;
-            if (currentCap == 64) return 256;
+            if (currentCap == 0) return LINEAR_8_CAPACITY;
+            if (currentCap == LINEAR_8_CAPACITY) return HASH_32_CAPACITY;
+            if (currentCap == HASH_32_CAPACITY) return HASH_64_CAPACITY;
+            if (currentCap == HASH_64_CAPACITY) return 256;
             if (currentCap == 256) return 1024;
             return 8192;
         }
@@ -4079,8 +4084,8 @@ public final class LcaSectionBacking {
             if (cap == 0 || this.size == 0) {
                 return -1;
             }
-            if (cap == LINEAR_16_CAPACITY) {
-                int limit = Math.min(this.size, LINEAR_16_CAPACITY);
+            if (cap == LINEAR_8_CAPACITY) {
+                int limit = Math.min(this.size, LINEAR_8_CAPACITY);
                 for (int i = 0; i < limit; i++) {
                     int entry = tab[i];
                     if (entry != 0 && unpackPos12(entry) == maskedPos) {
@@ -4104,21 +4109,21 @@ public final class LcaSectionBacking {
             return -1;
         }
 
-        synchronized int put(int pos12, int runtimeStateId19) {
+        int put(int pos12, int runtimeStateId19) {
             int maskedPos = pos12 & MAX_POS_12;
             int packed = packEntry32(maskedPos, runtimeStateId19);
             int[] tab = this.table;
             int cap = tab.length;
 
             if (cap == 0) {
-                int[] next = new int[LINEAR_16_CAPACITY];
+                int[] next = new int[LINEAR_8_CAPACITY];
                 next[0] = packed;
                 this.table = next;
                 this.size = 1;
                 return -1;
             }
 
-            if (cap == LINEAR_16_CAPACITY) {
+            if (cap == LINEAR_8_CAPACITY) {
                 int count = this.size;
                 for (int i = 0; i < count; i++) {
                     int existing = tab[i];
@@ -4128,7 +4133,7 @@ public final class LcaSectionBacking {
                         return prevState;
                     }
                 }
-                if (count < LINEAR_16_CAPACITY) {
+                if (count < LINEAR_8_CAPACITY) {
                     tab[count] = packed;
                     this.size = count + 1;
                     return -1;
@@ -4201,7 +4206,7 @@ public final class LcaSectionBacking {
             if (cap == 0 || count == 0) {
                 return 0;
             }
-            if (cap == LINEAR_16_CAPACITY) {
+            if (cap == LINEAR_8_CAPACITY) {
                 return count;
             }
             int mask = cap - 1;
@@ -4226,8 +4231,8 @@ public final class LcaSectionBacking {
             if (cap == 0 || count == 0) {
                 return new int[0];
             }
-            if (cap == LINEAR_16_CAPACITY) {
-                int limit = Math.min(count, LINEAR_16_CAPACITY);
+            if (cap == LINEAR_8_CAPACITY) {
+                int limit = Math.min(count, LINEAR_8_CAPACITY);
                 return Arrays.copyOf(tab, limit);
             }
             int[] dense = new int[count];
@@ -4249,8 +4254,8 @@ public final class LcaSectionBacking {
             if (cap == 0 || this.size == 0) {
                 return;
             }
-            if (cap == LINEAR_16_CAPACITY) {
-                int limit = Math.min(this.size, LINEAR_16_CAPACITY);
+            if (cap == LINEAR_8_CAPACITY) {
+                int limit = Math.min(this.size, LINEAR_8_CAPACITY);
                 for (int i = 0; i < limit; i++) {
                     int entry = tab[i];
                     if (entry != 0) {
@@ -4266,7 +4271,7 @@ public final class LcaSectionBacking {
             }
         }
 
-        synchronized SparseDirtyCellMap copy() {
+        SparseDirtyCellMap copy() {
             if (this.size == 0 || this.table.length == 0) {
                 return new SparseDirtyCellMap();
             }
@@ -4275,7 +4280,7 @@ public final class LcaSectionBacking {
     }
 
     /**
-     * Sparse dirty cell modifier wrapper backed by {@link SparseDirtyCellMap} (`16 -> 64 -> 256 -> 1024 -> 8192`
+     * Sparse dirty cell modifier wrapper backed by {@link SparseDirtyCellMap} (`8 -> 32 -> 64 -> 256 -> 1024 -> 8192`
      * open-addressed primitive slots, zero `int[4096]` full-slab inflation).
      */
     public static final class OverlayTable {
@@ -4329,7 +4334,7 @@ public final class LcaSectionBacking {
             return this.sparseMap.toCompactPackedArray();
         }
 
-        SparseDirtyCellMap copySparseMap() {
+        synchronized SparseDirtyCellMap copySparseMap() {
             return this.sparseMap.copy();
         }
 
@@ -4340,7 +4345,7 @@ public final class LcaSectionBacking {
             return this.sparseMap.maxProbeLength();
         }
 
-        OverlayTable freezeCopy() {
+        synchronized OverlayTable freezeCopy() {
             if (this.sparseMap.size() == 0) {
                 return new OverlayTable();
             }

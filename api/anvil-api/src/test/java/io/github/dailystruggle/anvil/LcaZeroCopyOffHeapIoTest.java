@@ -978,4 +978,77 @@ class LcaZeroCopyOffHeapIoTest {
             assertEquals(1, pinReleases.get(), "Pin callback must still execute once on fail-closed error (S-002)");
         }
     }
+
+    @Test
+    @DisplayName("Compacting a buffered header-only archive with multi-segment dictionary persists all relocated dictSegments to disk")
+    void compactingBufferedHeaderOnlyArchivePersistsMultiSegmentDictionary(@TempDir Path tempDir) throws Exception {
+        // Generate enough distinct canonical block states to overflow the 1 KiB root dictionary into >= 2 segments
+        String[] largeDict = new String[96];
+        largeDict[0] = "minecraft:air";
+        for (int i = 1; i < largeDict.length; i++) {
+            largeDict[i] = "minecraft:waxed_weathered_cut_copper_stairs[facing=north,half=bottom,shape=straight,waterlogged=false,variant=" + i + "]";
+        }
+        String[] biomes = new String[] {"minecraft:plains", "minecraft:forest"};
+
+        int[] pattern = new int[4096];
+        for (int v = 0; v < 4096; v++) {
+            pattern[v] = (v & 3) == 0 ? 1 : 0;
+        }
+        LcaModeABlockSection.DirectModeASectionRef ref = buildDirectDeltaRoaringRef(pattern, 2);
+
+        String[][] palettes = new String[24][];
+        int[][] preIds = new int[24][];
+        LcaModeABlockSection.DirectModeASectionRef[] refs = new LcaModeABlockSection.DirectModeASectionRef[24];
+        int[][] preBiomes = new int[24][];
+        palettes[0] = new String[] {largeDict[0], largeDict[largeDict.length - 1]};
+        preIds[0] = new int[] {0, largeDict.length - 1};
+        refs[0] = ref;
+        preBiomes[0] = new int[] {0};
+
+        // Pass 1: create archive, write initial chunk, and close so Pass 2 reopens in headerOnlyChannelMode
+        try (LcaRegionFileStorage seed = new LcaRegionFileStorage(tempDir, false)) {
+            seed.configureBufferedIo(true, 16, 4 * 1024 * 1024, false, 1);
+            seed.writeFreshChunkDirectOffHeapModeA(
+                    0, 0, 4325, 1L, 0L, "minecraft:full",
+                    new String[][] {{"minecraft:air"}, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null},
+                    null, null, null, null, null, null, null,
+                    null, null, null, null, null, null, null,
+                    null
+            );
+            seed.flush();
+        }
+
+        // Pass 2: reopen in headerOnlyChannelMode with bufferedWritesEnabled, grow dictionary into continuation
+        // segments, overwrite chunks to create fragmentation, and compact while bufferedWritesEnabled is true
+        try (LcaRegionFileStorage storage = new LcaRegionFileStorage(tempDir, false)) {
+            storage.configureBufferedIo(true, 16, 4 * 1024 * 1024, false, 1);
+            storage.bindPrioritizedDictionary(largeDict, biomes);
+            for (int round = 0; round < 6; round++) {
+                storage.writeFreshChunkDirectOffHeapModeA(
+                        0, 0, 4325, 10L + round, 0L, "minecraft:full",
+                        palettes, refs, null, null, null, preIds, null, null,
+                        null, null, preBiomes, null, null, null, null,
+                        null
+                );
+                storage.flush();
+            }
+            int compacted = storage.compactOpenRegions(0.0);
+            assertEquals(1, compacted, "Region should have been compacted");
+        }
+
+        // Pass 3: reopen with BOTH LcaRegionReader (channel) and LcaRegionWriter.openLiveArchive — must not throw CBIT T5
+        Path regionFile = tempDir.resolve("r.0.0.lca");
+        LcaRegionReader.invalidateFileCache(regionFile);
+        try (LcaRegionFileStorage verify = new LcaRegionFileStorage(tempDir, false)) {
+            LcaRegionReader.DirectOffHeapChunkView view = verify.readDirectOffHeapChunkView(
+                    0, 0, s -> largeDict[largeDict.length - 1].equals(s) ? 1 : 0);
+            assertNotNull(view, "Compacted archive must decode cleanly on reopen");
+            view.decode();
+            assertNotNull(view.trySliceOffHeapModeASection(0));
+        }
+        try (LcaRegionWriter.LcaLiveArchive reopened = LcaRegionWriter.openLiveArchive(regionFile)) {
+            assertTrue(reopened.dictionarySegmentCount() >= 2,
+                    "Archive should have overflowed into >= 2 dictionary segments");
+        }
+    }
 }

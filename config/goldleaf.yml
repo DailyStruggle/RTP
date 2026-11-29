@@ -7,6 +7,7 @@ threading:
   auto-tune-workstation: true
   min-auto-threads: 1
   max-auto-threads: -1
+  max-chunk-task-drain-ms: 12
 diagnostics:
   log-hardware-envelope-on-startup: true
   chunk-telemetry-spi: true
@@ -48,6 +49,7 @@ storage:
   cold-chunk-min-revisits: 2
   cold-chunk-ignore-natural-ticks: false
   region-file-idle-timeout-seconds: 0
+  offheap-read-cache-slots: -1
 network:
   lca-net-v1-enabled: false
   require-lca-client: false
@@ -61,6 +63,7 @@ network:
   entity-tracker-shared-broadcast-threshold: 8
   anti-xray-off-tick-encoding: false
   anti-xray-lca-fast-path: true
+  off-tick-chunk-packet-encoding: true
 worldgen:
   opencl-gpu-enabled: false
   section-batched-do-fill: true
@@ -86,6 +89,14 @@ worldgen:
     velocity-bias: 0.75
     inner-radial-radius: 2
     yaw-reprioritize-degrees: 25.0
+  native-cpu-enabled: true
+  gpu-min-wave-size: 4
+  igpu-min-wave-size: 2
+  hybrid-cpu-spillover: false
+  native-cpu-aot-compile: false
+  native-cpu-aot-timeout-sec: 30
+  native-cpu-aot-max-mem-mb: 512
+  native-cpu-aot-max-loaded-libs: 8
 protocols:
   servux-enabled: false
   servux-max-structure-radius: 128
@@ -107,6 +118,8 @@ anti-exploit:
   max-book-pages: 100
   max-book-page-utf8-bytes: 1024
   max-malformed-packets-per-second: 5
+  chunk-gen-heap-soft-ratio: 0.75
+  chunk-gen-heap-hard-ratio: 0.85
 bots:
   enabled: false
   max-total: 16
@@ -122,3 +135,33 @@ compute:
   max-total-vram-bytes: 268435456
   max-gpu-budget-ms-per-tick: 6
   worker-threads: 2
+  arbiter:
+    enabled: true
+    worldgen-quiet-window-ms: 250
+    steady-state-max-vram-share-pct: 60
+    p2-max-dispatch-ms: 2
+    pacer-max-lend-pct: 50
+    autosave-lca-pack-enabled: true
+    autosave-lca-pack-min-sections: 16
+    autosave-lca-pack-direct-slab: true
+    autosave-lca-pack-coalesce-disk-saves: true
+    wire-unpack-gpu-enabled: false
+    wire-unpack-min-sections: 32
+    wire-unpack-igpu-min-sections: 8
+    anti-xray-enabled: false
+    anti-xray-min-sections: 16
+    dynamic-light-enabled: false
+    dynamic-light-min-chunks: 4
+    mass-explosion-enabled: false
+    mass-explosion-min-batch: 4
+    tracker-broadphase-enabled: false
+    tracker-broadphase-min-pairs: 10000
+native-accel:
+  enabled: true
+  offheap-slab-max-mb: 64
+  lca-codec: true
+  anti-xray: true
+  starlight-stencil: true
+  pathtype-bake: true
+  tracker-sweep: true
+  explosion-raycast: true
