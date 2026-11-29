@@ -341,8 +341,21 @@ public final class LcaRegionFileStorage implements Closeable, AutoCloseable {
     }
 
     private volatile boolean directFlatBitPack;
+    private final Object dictUpdateLock = new Object();
     private volatile String[] worldgenBlockDictionary;
     private volatile String[] prioritizedBiomeDictionary;
+
+    private static boolean isStrictPrefix(String[] candidate, String[] current) {
+        if (candidate == null || current == null || candidate.length >= current.length) {
+            return false;
+        }
+        for (int i = 0; i < candidate.length; i++) {
+            if (!java.util.Objects.equals(candidate[i], current[i])) {
+                return false;
+            }
+        }
+        return true;
+    }
 
     /**
      * Registers a world-level canonical block-state palette (matching the GPU worldgen palette)
@@ -353,10 +366,15 @@ public final class LcaRegionFileStorage implements Closeable, AutoCloseable {
         String[] copy = (canonicalBlockStates != null && canonicalBlockStates.length > 0)
                 ? canonicalBlockStates.clone()
                 : null;
-        this.worldgenBlockDictionary = copy;
-        if (copy != null && storageKind == LcaRegionReader.STORAGE_KIND_REGION_VOXEL) {
-            for (LcaRegionWriter.LcaLiveArchive archive : regionCache.values()) {
-                archive.bindWorldgenBlockDictionary(copy);
+        synchronized (this.dictUpdateLock) {
+            if (isStrictPrefix(copy, this.worldgenBlockDictionary)) {
+                return;
+            }
+            this.worldgenBlockDictionary = copy;
+            if (copy != null && storageKind == LcaRegionReader.STORAGE_KIND_REGION_VOXEL) {
+                for (LcaRegionWriter.LcaLiveArchive archive : regionCache.values()) {
+                    archive.bindWorldgenBlockDictionary(copy);
+                }
             }
         }
     }
@@ -367,15 +385,45 @@ public final class LcaRegionFileStorage implements Closeable, AutoCloseable {
      * outside these arrays dynamically append to region {@code dictSegments}.
      */
     public void bindPrioritizedDictionary(String[] canonicalBlockStates, String[] canonicalBiomes) {
-        setWorldgenBlockDictionary(canonicalBlockStates);
+        String[] blockCopy = (canonicalBlockStates != null && canonicalBlockStates.length > 0)
+                ? canonicalBlockStates.clone()
+                : null;
         String[] biomeCopy = (canonicalBiomes != null && canonicalBiomes.length > 0)
                 ? canonicalBiomes.clone()
                 : null;
-        this.prioritizedBiomeDictionary = biomeCopy;
-        if (biomeCopy != null && storageKind == LcaRegionReader.STORAGE_KIND_REGION_VOXEL) {
-            for (LcaRegionWriter.LcaLiveArchive archive : regionCache.values()) {
-                archive.bindPrioritizedBiomeDictionary(biomeCopy);
+        synchronized (this.dictUpdateLock) {
+            if (!isStrictPrefix(blockCopy, this.worldgenBlockDictionary)) {
+                this.worldgenBlockDictionary = blockCopy;
             }
+            if (!isStrictPrefix(biomeCopy, this.prioritizedBiomeDictionary)) {
+                this.prioritizedBiomeDictionary = biomeCopy;
+            }
+            String[] effectiveBlocks = this.worldgenBlockDictionary;
+            String[] effectiveBiomes = this.prioritizedBiomeDictionary;
+            if (storageKind == LcaRegionReader.STORAGE_KIND_REGION_VOXEL) {
+                for (LcaRegionWriter.LcaLiveArchive archive : regionCache.values()) {
+                    if (effectiveBlocks != null) {
+                        archive.bindWorldgenBlockDictionary(effectiveBlocks);
+                    }
+                    if (effectiveBiomes != null) {
+                        archive.bindPrioritizedBiomeDictionary(effectiveBiomes);
+                    }
+                }
+            }
+        }
+    }
+
+    private void ensureArchiveDictionariesBoundLocked(LcaRegionWriter.LcaLiveArchive archive) {
+        if (storageKind != LcaRegionReader.STORAGE_KIND_REGION_VOXEL) {
+            return;
+        }
+        String[] wgDict = this.worldgenBlockDictionary;
+        if (wgDict != null && archive.boundWorldgenDictLength() < wgDict.length) {
+            archive.bindWorldgenBlockDictionary(wgDict);
+        }
+        String[] bioDict = this.prioritizedBiomeDictionary;
+        if (bioDict != null && archive.boundBiomeDictLength() < bioDict.length) {
+            archive.bindPrioritizedBiomeDictionary(bioDict);
         }
     }
 
@@ -1524,6 +1572,7 @@ public final class LcaRegionFileStorage implements Closeable, AutoCloseable {
         int written;
         synchronized (regionLock(key)) {
             LcaRegionWriter.LcaLiveArchive archive = getOrOpenRegionLocked(regionX, regionZ, true);
+            ensureArchiveDictionariesBoundLocked(archive);
             written = archive.saveFreshChunkDirectModeA(
                     chunkX & 31,
                     chunkZ & 31,
@@ -1587,6 +1636,7 @@ public final class LcaRegionFileStorage implements Closeable, AutoCloseable {
         try {
             synchronized (regionLock(key)) {
                 LcaRegionWriter.LcaLiveArchive archive = getOrOpenRegionLocked(regionX, regionZ, true);
+                ensureArchiveDictionariesBoundLocked(archive);
                 delegated = true;
                 written = archive.saveFreshChunkDirectOffHeapModeA(
                         chunkX & 31,

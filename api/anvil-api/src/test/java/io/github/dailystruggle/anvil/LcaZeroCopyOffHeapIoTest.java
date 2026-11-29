@@ -887,4 +887,95 @@ class LcaZeroCopyOffHeapIoTest {
             assertEquals(456, slice.paletteVoxelCounts()[1]);
         }
     }
+
+    @Test
+    @DisplayName("Concurrent prioritized dictionary growth across newly opened regions never throws NPE on null bp palettes")
+    void concurrentPrioritizedDictionaryGrowthAcrossNewRegionsNeverThrowsNpe(@TempDir Path tempDir) throws Exception {
+        final int threads = 4;
+        final int regionsPerThread = 12;
+        final java.util.List<String> dictList = new java.util.ArrayList<>(java.util.Arrays.asList(PRIORITIZED_BLOCKS));
+        final java.util.List<String> biomeList = new java.util.ArrayList<>(java.util.Arrays.asList(PRIORITIZED_BIOMES));
+        final Object dictLock = new Object();
+
+        try (LcaRegionFileStorage storage = new LcaRegionFileStorage(tempDir, false)) {
+            storage.configureBufferedIo(true, 64, 4 * 1024 * 1024, true, 1);
+            storage.bindPrioritizedDictionary(PRIORITIZED_BLOCKS, PRIORITIZED_BIOMES);
+
+            ExecutorService pool = Executors.newFixedThreadPool(threads);
+            try {
+                java.util.List<Future<?>> futures = new java.util.ArrayList<>();
+                for (int t = 0; t < threads; t++) {
+                    final int tid = t;
+                    futures.add(pool.submit((Callable<Void>) () -> {
+                        for (int r = 0; r < regionsPerThread; r++) {
+                            int newBlockId;
+                            int newBiomeId;
+                            String[] blockSnap;
+                            String[] biomeSnap;
+                            synchronized (dictLock) {
+                                newBlockId = dictList.size();
+                                dictList.add("minecraft:stone_bricks[goldleaf_t=" + tid + ",r=" + r + "]");
+                                newBiomeId = biomeList.size();
+                                biomeList.add("minecraft:custom_biome_" + tid + "_" + r);
+                                blockSnap = dictList.toArray(new String[0]);
+                                biomeSnap = biomeList.toArray(new String[0]);
+                            }
+                            storage.bindPrioritizedDictionary(blockSnap, biomeSnap);
+
+                            int cx = (tid * regionsPerThread + r) * 32;
+                            int cz = (r & 3) * 32;
+                            String[][] nullBlockPalettes = new String[24][];
+                            int[][] preIds = new int[24][];
+                            int[][] preBiomes = new int[24][];
+                            preIds[0] = new int[] {newBlockId};
+                            preBiomes[0] = new int[] {newBiomeId};
+                            for (int s = 1; s < 24; s++) {
+                                preIds[s] = new int[] {0};
+                                preBiomes[s] = new int[] {0};
+                            }
+                            AtomicInteger pinReleases = new AtomicInteger();
+                            int written = storage.writeFreshChunkDirectOffHeapModeA(
+                                    cx, cz, 4325, 100L, 0L, "minecraft:full",
+                                    nullBlockPalettes, null, null, null, null, preIds, null, null,
+                                    null, null, preBiomes, null, null, null, null,
+                                    pinReleases::incrementAndGet
+                            );
+                            assertTrue(written > 0);
+                        }
+                        return null;
+                    }));
+                }
+                for (Future<?> f : futures) {
+                    f.get();
+                }
+            } finally {
+                pool.shutdownNow();
+            }
+            storage.flush();
+        }
+    }
+
+    @Test
+    @DisplayName("Out-of-range pre-resolved dict ID with null canonical palette fails closed with IllegalStateException and releases pin")
+    void outOfRangePreResolvedDictIdWithoutCanonicalPaletteFailsClosedAndReleasesPin(@TempDir Path tempDir) throws Exception {
+        AtomicInteger pinReleases = new AtomicInteger();
+        try (LcaRegionFileStorage storage = new LcaRegionFileStorage(tempDir, false)) {
+            storage.bindPrioritizedDictionary(PRIORITIZED_BLOCKS, PRIORITIZED_BIOMES);
+            String[][] nullBlockPalettes = new String[24][];
+            int[][] preIds = new int[24][];
+            int[][] preBiomes = new int[24][];
+            preIds[0] = new int[] {PRIORITIZED_BLOCKS.length + 7};
+            preBiomes[0] = new int[] {0};
+            IllegalStateException ex = assertThrows(IllegalStateException.class, () ->
+                    storage.writeFreshChunkDirectOffHeapModeA(
+                            0, 0, 4325, 100L, 0L, "minecraft:full",
+                            nullBlockPalettes, null, null, null, null, preIds, null, null,
+                            null, null, preBiomes, null, null, null, null,
+                            pinReleases::incrementAndGet
+                    )
+            );
+            assertTrue(ex.getMessage().contains("preResolvedDictIds") && ex.getMessage().contains("blkBoundLen"), ex.getMessage());
+            assertEquals(1, pinReleases.get(), "Pin callback must still execute once on fail-closed error (S-002)");
+        }
+    }
 }

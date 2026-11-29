@@ -571,7 +571,33 @@ public final class LcaModeABlockSection {
         }
 
         long octreeMask64 = 0L;
-        if (storageBits == 4 && flatBits == 4) {
+        boolean nativeHandled = false;
+        LcaNativeCodecSpi nativeSpi = LcaNativeCodecSpi.active();
+        if (nativeSpi != null) {
+            long[] maskOut = new long[1];
+            int status = nativeSpi.encodeFlatBitpackFromSimpleBitStorage(
+                    storageRaw,
+                    storageBits,
+                    flatBits,
+                    palLen,
+                    LcaSectionCodec.YZX_TO_OCTANT6,
+                    out,
+                    pos,
+                    maskOut
+            );
+            if (status == LcaNativeCodecSpi.STATUS_OK) {
+                octreeMask64 = maskOut[0];
+                nativeHandled = true;
+            } else if (status == LcaNativeCodecSpi.STATUS_INVALID_INPUT) {
+                return null;
+            } else {
+                // Provider declined or failed over; clear any partial writes before pure-Java fallback.
+                Arrays.fill(out, pos, out.length, (byte) 0);
+            }
+        }
+        if (nativeHandled) {
+            // Native provider populated flat payload and octreeMask64.
+        } else if (storageBits == 4 && flatBits == 4) {
             // Exact 1:1 little-endian layout (16 4-bit nibbles per long = 8 bytes per long, 256 longs = 2,048 B).
             int dst = pos;
             for (int w = 0; w < 256; w++) {
@@ -822,15 +848,33 @@ public final class LcaModeABlockSection {
         }
         if (this.blockMode == LcaSectionCodec.BLOCK_MODE_FLAT_BITPACK) {
             int palLen = this.paletteRuntimeIds.length;
+            LcaNativeCodecSpi nativeSpi = LcaNativeCodecSpi.active();
+            if (nativeSpi != null
+                    && nativeSpi.unpackFlatOrdinals(this.blockPayload, this.flatBits & 0xFF, palLen, outYzx4096)
+                            == LcaNativeCodecSpi.STATUS_OK) {
+                return;
+            }
             for (int i = 0; i < SECTION_VOXELS; i++) {
                 int ord = readFlatOrdinal(i);
                 outYzx4096[i] = ord < palLen ? ord : 0;
             }
             return;
         }
-        Arrays.fill(outYzx4096, 0, SECTION_VOXELS, 0);
         int cId = this.curveId & 3;
         int[] curveToYzx = LcaSectionCodec.CURVE_TO_YZX[cId];
+        LcaNativeCodecSpi nativeSpi = LcaNativeCodecSpi.active();
+        if (nativeSpi != null
+                && nativeSpi.unpackDeltaRoaringOrdinals(
+                        this.blockPayload,
+                        this.containerOffsets,
+                        cId,
+                        this.octreeMask64,
+                        curveToYzx,
+                        outYzx4096
+                ) == LcaNativeCodecSpi.STATUS_OK) {
+            return;
+        }
+        Arrays.fill(outYzx4096, 0, SECTION_VOXELS, 0);
         int[] chunkBase = buildChunkBase(cId, this.octreeMask64);
         int chunkShift = (cId == LcaSectionCodec.CURVE_H3) ? 6 : 10;
         int chunkMask = (1 << chunkShift) - 1;
