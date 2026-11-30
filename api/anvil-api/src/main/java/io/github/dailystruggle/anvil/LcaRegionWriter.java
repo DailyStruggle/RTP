@@ -7858,6 +7858,7 @@ public final class LcaRegionWriter {
                         activeSeg.baseBlockEntries.remove(activeSeg.baseBlockEntries.size() - 1);
                     }
                     activeSeg.usedPayloadBytes -= totalNewBytes;
+                    activeSeg.stagedScratch = null;
                     throw e;
                 }
                 if (needNewBase) {
@@ -7893,6 +7894,7 @@ public final class LcaRegionWriter {
             } catch (RuntimeException | Error e) {
                 activeSeg.stateEntries.remove(activeSeg.stateEntries.size() - 1);
                 activeSeg.usedPayloadBytes -= rawEntry.length;
+                activeSeg.stagedScratch = null;
                 throw e;
             }
             int newId = idToBlockState.size();
@@ -7934,6 +7936,7 @@ public final class LcaRegionWriter {
             } catch (RuntimeException | Error e) {
                 activeSeg.biomeEntries.remove(activeSeg.biomeEntries.size() - 1);
                 activeSeg.usedPayloadBytes -= rawEntry.length;
+                activeSeg.stagedScratch = null;
                 throw e;
             }
             int newId = idToBiome.size();
@@ -8253,8 +8256,6 @@ public final class LcaRegionWriter {
          * Off-thread dictionary segment channel flush (`REQ-RTP-S-005`, `@scheduler_dispatch`).
          */
         private synchronized void flushDictSegment(DictSegmentMeta seg) {
-            boolean prevSegDirty = seg.channelDirty;
-            boolean prevDictMod = this.dictModifiedSinceSync;
             byte[] staged = stageDictSegmentInBuffer(seg);
             if (bufferedWritesEnabled && headerOnlyChannelMode) {
                 return;
@@ -8266,8 +8267,8 @@ public final class LcaRegionWriter {
                     seg.channelDirty = false;
                 }
             } catch (RuntimeException | Error e) {
-                seg.channelDirty = prevSegDirty;
-                this.dictModifiedSinceSync = prevDictMod;
+                seg.channelDirty = true;
+                this.dictModifiedSinceSync = true;
                 throw e;
             }
         }

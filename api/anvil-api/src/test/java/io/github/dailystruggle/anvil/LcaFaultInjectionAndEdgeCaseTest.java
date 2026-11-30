@@ -471,6 +471,7 @@ class LcaFaultInjectionAndEdgeCaseTest {
             assertThrows(IOException.class, () -> diskArc.saveChunkInitial(3, 0, biomeChunk));
             assertFalse(diskArc.hasChunk(3, 0));
             assertThrows(RuntimeException.class, () -> diskArc.registerOrGetBiomeId("minecraft:cherry_grove"));
+            quotaCh.setMaxQuotaBytes(Long.MAX_VALUE);
         }
 
         // 4. Streaming Zstd frame without content-size header (expectedSize == 0) + maxDecompressedBytes guard
@@ -807,6 +808,66 @@ class LcaFaultInjectionAndEdgeCaseTest {
             }
             byte[] finalRead = archive.readChunkNbtBytes(22, 2);
             assertNotNull(finalRead);
+        }
+    }
+
+    @Test
+    @DisplayName("Failed dict segment flush keeps segment dirty so subsequent flush persists entries to disk")
+    void failedDictSegmentFlushKeepsSegmentDirtyForSubsequentFlush(@TempDir Path tempDir) throws Exception {
+        Path lcaFile = tempDir.resolve("r.0.0.lca");
+        try (LcaRegionWriter.LcaLiveArchive seed = LcaRegionWriter.openOrCreateLiveArchive(
+                lcaFile, 0, 0, -4, 24, 4671, 0, LcaRegionReader.STORAGE_KIND_REGION_VOXEL)) {
+            seed.saveChunkCoW(0, 0, buildTestChunk(0, 0, "minecraft:stone", 2));
+            seed.flush();
+        }
+
+        long fileSize = Files.size(lcaFile);
+        try (FileChannel rawCh = FileChannel.open(lcaFile, StandardOpenOption.READ, StandardOpenOption.WRITE);
+             QuotaFaultInjectingFileChannel faultCh = new QuotaFaultInjectingFileChannel(rawCh, Long.MAX_VALUE);
+             LcaRegionWriter.LcaLiveArchive archive = new LcaRegionWriter.LcaLiveArchive(lcaFile, faultCh, (int) fileSize)) {
+            java.lang.reflect.Field dictSegmentsField =
+                    LcaRegionWriter.LcaLiveArchive.class.getDeclaredField("dictSegments");
+            dictSegmentsField.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            List<?> dictSegments = (List<?>) dictSegmentsField.get(archive);
+            assertFalse(dictSegments.isEmpty(), "Seeded archive must have at least one dict segment");
+            Object seg = dictSegments.get(0);
+
+            java.lang.reflect.Field segDirtyField = seg.getClass().getDeclaredField("channelDirty");
+            segDirtyField.setAccessible(true);
+            java.lang.reflect.Field dictModField =
+                    LcaRegionWriter.LcaLiveArchive.class.getDeclaredField("dictModifiedSinceSync");
+            dictModField.setAccessible(true);
+
+            // Segment starts clean after open.
+            assertFalse(segDirtyField.getBoolean(seg));
+            assertFalse(dictModField.getBoolean(archive));
+
+            java.lang.reflect.Method flushDictSegment =
+                    LcaRegionWriter.LcaLiveArchive.class.getDeclaredMethod("flushDictSegment", seg.getClass());
+            flushDictSegment.setAccessible(true);
+
+            // Inject ENOSPC so flushDictSegment stages the segment and then throws during channel write.
+            faultCh.setMaxQuotaBytes(0L);
+            java.lang.reflect.InvocationTargetException ite = assertThrows(
+                    java.lang.reflect.InvocationTargetException.class,
+                    () -> flushDictSegment.invoke(archive, seg),
+                    "Injected ENOSPC must cause flushDictSegment to throw");
+            assertInstanceOf(RuntimeException.class, ite.getCause());
+
+            // Segment and archive must remain marked dirty so subsequent flush/close retries the write.
+            assertTrue(segDirtyField.getBoolean(seg),
+                    "seg.channelDirty must remain true after failed flushDictSegment");
+            assertTrue(dictModField.getBoolean(archive),
+                    "dictModifiedSinceSync must remain true after failed flushDictSegment");
+
+            // Restore disk quota and verify flush() retries and clears both dirty flags.
+            faultCh.setMaxQuotaBytes(Long.MAX_VALUE);
+            archive.flush();
+            assertFalse(segDirtyField.getBoolean(seg),
+                    "seg.channelDirty must be cleared once subsequent flush() succeeds");
+            assertFalse(dictModField.getBoolean(archive),
+                    "dictModifiedSinceSync must be cleared once subsequent flush() succeeds");
         }
     }
 }
