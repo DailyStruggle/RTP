@@ -5,19 +5,30 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.papermc.paper.event.player.PlayerFailMoveEvent;
+import io.papermc.paper.threadedregions.scheduler.EntityScheduler;
+import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import java.util.logging.Logger;
 import org.bukkit.Location;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.junit.jupiter.api.Test;
 
 class FlightSpeedHelperPluginTest {
@@ -189,5 +200,119 @@ class FlightSpeedHelperPluginTest {
         assertEquals(PublicCancelable.class, method.getDeclaringClass());
         method.invoke(task);
         assertTrue(task.cancelled);
+    }
+
+    private static FlightSpeedHelperPlugin newPluginInstanceForUnitTest() throws Exception {
+        FlightSpeedHelperPlugin plugin = mock(FlightSpeedHelperPlugin.class, CALLS_REAL_METHODS);
+        Field boostedField = FlightSpeedHelperPlugin.class.getDeclaredField("boostedPlayers");
+        boostedField.setAccessible(true);
+        boostedField.set(plugin, ConcurrentHashMap.newKeySet());
+        Field cruisesField = FlightSpeedHelperPlugin.class.getDeclaredField("activeCruises");
+        cruisesField.setAccessible(true);
+        cruisesField.set(plugin, new ConcurrentHashMap<>());
+        return plugin;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void startMockCruise(
+            FlightSpeedHelperPlugin plugin,
+            Player player,
+            ScheduledTask taskHandle,
+            AtomicReference<Consumer<ScheduledTask>> tickOut,
+            AtomicReference<Runnable> retiredOut)
+            throws Exception {
+        EntityScheduler scheduler = mock(EntityScheduler.class);
+        when(player.getScheduler()).thenReturn(scheduler);
+        when(scheduler.runAtFixedRate(any(), any(), any(), anyLong(), anyLong()))
+                .thenAnswer(
+                        inv -> {
+                            tickOut.set(inv.getArgument(1));
+                            retiredOut.set(inv.getArgument(2));
+                            return taskHandle;
+                        });
+        Method startCruise =
+                FlightSpeedHelperPlugin.class.getDeclaredMethod(
+                        "startCruise", Player.class, double.class, long.class, Double.class, Double.class);
+        startCruise.setAccessible(true);
+        startCruise.invoke(plugin, player, 100.0d, 60_000_000_000L, 140.0d, null);
+    }
+
+    @Test
+    void onPlayerQuitRestoresGravityForActiveCruiseOnly() throws Exception {
+        FlightSpeedHelperPlugin plugin = newPluginInstanceForUnitTest();
+        Player cruisingPlayer = mock(Player.class);
+        UUID cruisingId = UUID.randomUUID();
+        when(cruisingPlayer.getUniqueId()).thenReturn(cruisingId);
+        ScheduledTask task = mock(ScheduledTask.class);
+        AtomicReference<Consumer<ScheduledTask>> tickRef = new AtomicReference<>();
+        AtomicReference<Runnable> retiredRef = new AtomicReference<>();
+        startMockCruise(plugin, cruisingPlayer, task, tickRef, retiredRef);
+
+        plugin.onPlayerQuit(
+                new PlayerQuitEvent(
+                        cruisingPlayer,
+                        (net.kyori.adventure.text.Component) null,
+                        PlayerQuitEvent.QuitReason.DISCONNECTED));
+
+        verify(cruisingPlayer).setGravity(true);
+        verify(task).cancel();
+
+        Player idlePlayer = mock(Player.class);
+        when(idlePlayer.getUniqueId()).thenReturn(UUID.randomUUID());
+        plugin.onPlayerQuit(
+                new PlayerQuitEvent(
+                        idlePlayer,
+                        (net.kyori.adventure.text.Component) null,
+                        PlayerQuitEvent.QuitReason.DISCONNECTED));
+        verify(idlePlayer, never()).setGravity(true);
+    }
+
+    @Test
+    void onDisableRestoresGravityForAllActiveCruises() throws Exception {
+        FlightSpeedHelperPlugin plugin = newPluginInstanceForUnitTest();
+        Player player = mock(Player.class);
+        when(player.getUniqueId()).thenReturn(UUID.randomUUID());
+        ScheduledTask task = mock(ScheduledTask.class);
+        AtomicReference<Consumer<ScheduledTask>> tickRef = new AtomicReference<>();
+        AtomicReference<Runnable> retiredRef = new AtomicReference<>();
+        startMockCruise(plugin, player, task, tickRef, retiredRef);
+
+        plugin.onDisable();
+
+        verify(player).setGravity(true);
+        verify(task).cancel();
+    }
+
+    @Test
+    void cruiseOfflineTickAndRetiredPathsRestoreGravity() throws Exception {
+        FlightSpeedHelperPlugin plugin = newPluginInstanceForUnitTest();
+
+        // Offline branch in tickStep
+        Player offlinePlayer = mock(Player.class);
+        when(offlinePlayer.getUniqueId()).thenReturn(UUID.randomUUID());
+        when(offlinePlayer.isOnline()).thenReturn(false);
+        ScheduledTask offlineTask = mock(ScheduledTask.class);
+        AtomicReference<Consumer<ScheduledTask>> tickRef = new AtomicReference<>();
+        AtomicReference<Runnable> retiredRef = new AtomicReference<>();
+        startMockCruise(plugin, offlinePlayer, offlineTask, tickRef, retiredRef);
+
+        assertNotNull(tickRef.get());
+        tickRef.get().accept(offlineTask);
+
+        verify(offlinePlayer).setGravity(true);
+        verify(offlineTask).cancel();
+
+        // Retired callback path
+        Player retiredPlayer = mock(Player.class);
+        when(retiredPlayer.getUniqueId()).thenReturn(UUID.randomUUID());
+        ScheduledTask retiredTask = mock(ScheduledTask.class);
+        AtomicReference<Consumer<ScheduledTask>> tickRef2 = new AtomicReference<>();
+        AtomicReference<Runnable> retiredRef2 = new AtomicReference<>();
+        startMockCruise(plugin, retiredPlayer, retiredTask, tickRef2, retiredRef2);
+
+        assertNotNull(retiredRef2.get());
+        retiredRef2.get().run();
+
+        verify(retiredPlayer).setGravity(true);
     }
 }

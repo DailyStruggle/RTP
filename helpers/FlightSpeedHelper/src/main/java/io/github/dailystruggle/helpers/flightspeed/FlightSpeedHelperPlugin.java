@@ -62,8 +62,13 @@ public final class FlightSpeedHelperPlugin extends JavaPlugin
     static final double STOP_Z_ARRIVAL_EPSILON = 0.5d;
 
     private static final class CruiseSession {
+        final Player player;
         final AtomicBoolean cancelled = new AtomicBoolean(false);
         volatile Object taskHandle;
+
+        CruiseSession(Player player) {
+            this.player = player;
+        }
     }
 
     private final Set<UUID> boostedPlayers = ConcurrentHashMap.newKeySet();
@@ -82,6 +87,10 @@ public final class FlightSpeedHelperPlugin extends JavaPlugin
     @Override
     public void onDisable() {
         for (UUID uuid : new ArrayList<>(activeCruises.keySet())) {
+            CruiseSession session = activeCruises.get(uuid);
+            if (session != null && session.player != null) {
+                session.player.setGravity(true);
+            }
             cancelCruiseTask(uuid);
         }
         activeCruises.clear();
@@ -393,7 +402,7 @@ public final class FlightSpeedHelperPlugin extends JavaPlugin
         UUID uuid = target.getUniqueId();
         cancelCruiseTask(uuid);
         boostedPlayers.add(uuid);
-        CruiseSession session = new CruiseSession();
+        CruiseSession session = new CruiseSession(target);
         activeCruises.put(uuid, session);
         long deadlineNanos = System.nanoTime() + durationNanos;
         double[] targetYRef = new double[] {explicitTargetY != null ? explicitTargetY : Double.NaN};
@@ -405,6 +414,7 @@ public final class FlightSpeedHelperPlugin extends JavaPlugin
                         return;
                     }
                     if (!target.isOnline()) {
+                        target.setGravity(true);
                         cancelSession(uuid, session);
                         return;
                     }
@@ -437,6 +447,7 @@ public final class FlightSpeedHelperPlugin extends JavaPlugin
                         target,
                         tickStep,
                         () -> {
+                            target.setGravity(true);
                             session.cancelled.set(true);
                             activeCruises.remove(uuid, session);
                         });
@@ -470,8 +481,8 @@ public final class FlightSpeedHelperPlugin extends JavaPlugin
         }
         if (target.isOnline()) {
             target.setVelocity(new Vector(0.0d, 0.0d, 0.0d));
-            target.setGravity(true);
         }
+        target.setGravity(true);
     }
 
     private void cancelCruiseTask(UUID uuid) {
@@ -845,7 +856,11 @@ public final class FlightSpeedHelperPlugin extends JavaPlugin
 
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
-        UUID uuid = event.getPlayer().getUniqueId();
+        Player player = event.getPlayer();
+        UUID uuid = player.getUniqueId();
+        if (activeCruises.containsKey(uuid)) {
+            player.setGravity(true);
+        }
         cancelCruiseTask(uuid);
         boostedPlayers.remove(uuid);
     }
