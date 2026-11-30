@@ -870,4 +870,75 @@ class LcaFaultInjectionAndEdgeCaseTest {
                     "dictModifiedSinceSync must be cleared once subsequent flush() succeeds");
         }
     }
+
+    @Test
+    @DisplayName("Failed block-state registration clears stagedScratch and rolls back for both V3 and V2 dicts")
+    void failedBlockStateRegistrationClearsStagedScratchForV3AndV2(@TempDir Path tempDir) throws Exception {
+        // 1. V3 (factored dictionary) ENOSPC rollback
+        Path v3File = tempDir.resolve("r.0.0.v3.lca");
+        try (LcaRegionWriter.LcaLiveArchive seed = LcaRegionWriter.openOrCreateLiveArchive(
+                v3File, 0, 0, -4, 24, 4671, 0, LcaRegionReader.STORAGE_KIND_REGION_VOXEL)) {
+            seed.saveChunkCoW(0, 0, buildTestChunk(0, 0, "minecraft:stone", 2));
+            seed.flush();
+        }
+        long v3Size = Files.size(v3File);
+        try (FileChannel rawCh = FileChannel.open(v3File, StandardOpenOption.READ, StandardOpenOption.WRITE);
+             QuotaFaultInjectingFileChannel faultCh = new QuotaFaultInjectingFileChannel(rawCh, Long.MAX_VALUE);
+             LcaRegionWriter.LcaLiveArchive v3Archive =
+                     new LcaRegionWriter.LcaLiveArchive(v3File, faultCh, (int) v3Size)) {
+            java.lang.reflect.Field dictSegmentsField =
+                    LcaRegionWriter.LcaLiveArchive.class.getDeclaredField("dictSegments");
+            dictSegmentsField.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            List<?> segs = (List<?>) dictSegmentsField.get(v3Archive);
+            Object seg = segs.get(segs.size() - 1);
+            java.lang.reflect.Field stagedScratchField = seg.getClass().getDeclaredField("stagedScratch");
+            stagedScratchField.setAccessible(true);
+
+            faultCh.setMaxQuotaBytes(0L);
+            assertThrows(RuntimeException.class,
+                    () -> v3Archive.registerOrGetBlockStateId("minecraft:copper_bulb[lit=true]"));
+            assertNull(stagedScratchField.get(seg),
+                    "V3 rollback must clear activeSeg.stagedScratch after failed flushDictSegment");
+
+            faultCh.setMaxQuotaBytes(Long.MAX_VALUE);
+            int id = v3Archive.registerOrGetBlockStateId("minecraft:copper_bulb[lit=true]");
+            assertTrue(id > 0);
+            assertEquals(id, v3Archive.registerOrGetBlockStateId("minecraft:copper_bulb[lit=true]"));
+        }
+
+        // 2. V2 (non-factored dictionary) ENOSPC rollback
+        Path v2File = tempDir.resolve("r.0.0.v2.lca");
+        LcaRegionWriter.LcaLiveArchive v2Seed = LcaRegionWriter.createEmptyLiveArchiveWithVersion(
+                0, 0, -4, 24, 4671, 0, LcaRegionReader.STORAGE_KIND_REGION_VOXEL,
+                LcaRegionWriter.DEFAULT_ROOT_DICT_CAPACITY_BYTES, LcaRegionReader.LCA_FORMAT_VERSION_V2);
+        v2Seed.saveChunkCoW(0, 0, buildTestChunk(0, 0, "minecraft:stone", 2));
+        byte[] v2Bytes = v2Seed.toByteArray();
+        Files.write(v2File, v2Bytes);
+
+        try (FileChannel rawCh = FileChannel.open(v2File, StandardOpenOption.READ, StandardOpenOption.WRITE);
+             QuotaFaultInjectingFileChannel faultCh = new QuotaFaultInjectingFileChannel(rawCh, Long.MAX_VALUE);
+             LcaRegionWriter.LcaLiveArchive v2Archive =
+                     new LcaRegionWriter.LcaLiveArchive(v2File, faultCh, v2Bytes.length)) {
+            java.lang.reflect.Field dictSegmentsField =
+                    LcaRegionWriter.LcaLiveArchive.class.getDeclaredField("dictSegments");
+            dictSegmentsField.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            List<?> segs = (List<?>) dictSegmentsField.get(v2Archive);
+            Object seg = segs.get(segs.size() - 1);
+            java.lang.reflect.Field stagedScratchField = seg.getClass().getDeclaredField("stagedScratch");
+            stagedScratchField.setAccessible(true);
+
+            faultCh.setMaxQuotaBytes(0L);
+            assertThrows(RuntimeException.class,
+                    () -> v2Archive.registerOrGetBlockStateId("minecraft:waxed_copper_bulb"));
+            assertNull(stagedScratchField.get(seg),
+                    "V2 rollback must clear activeSeg.stagedScratch after failed flushDictSegment");
+
+            faultCh.setMaxQuotaBytes(Long.MAX_VALUE);
+            int id = v2Archive.registerOrGetBlockStateId("minecraft:waxed_copper_bulb");
+            assertTrue(id > 0);
+            assertEquals(id, v2Archive.registerOrGetBlockStateId("minecraft:waxed_copper_bulb"));
+        }
+    }
 }
