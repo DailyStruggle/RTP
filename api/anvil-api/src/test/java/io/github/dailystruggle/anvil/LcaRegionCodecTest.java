@@ -15,6 +15,8 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.management.ManagementFactory;
+import java.lang.management.ThreadMXBean;
 import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -833,6 +835,33 @@ class LcaRegionCodecTest {
         }
     }
 
+    private static final ThreadMXBean BENCH_THREAD_MX = initBenchThreadMx();
+
+    private static ThreadMXBean initBenchThreadMx() {
+        ThreadMXBean mx = ManagementFactory.getThreadMXBean();
+        if (mx.isCurrentThreadCpuTimeSupported()) {
+            if (!mx.isThreadCpuTimeEnabled()) {
+                mx.setThreadCpuTimeEnabled(true);
+            }
+            return mx;
+        }
+        return null;
+    }
+
+    /**
+     * Per-thread CPU clock for single-threaded in-memory microbenchmarks so OS scheduler preemption
+     * from parallel CI workers does not inflate one format's latency relative to another.
+     */
+    private static long benchClockNs() {
+        if (BENCH_THREAD_MX != null) {
+            long cpuNs = BENCH_THREAD_MX.getCurrentThreadCpuTime();
+            if (cpuNs >= 0L) {
+                return cpuNs;
+            }
+        }
+        return System.nanoTime();
+    }
+
     private static void runEmpiricalBenchmarkOnRoots(
             String datasetLabel,
             List<int[]> coords,
@@ -914,13 +943,13 @@ class LcaRegionCodecTest {
         long[] batchNs = new long[batches];
 
         for (int b = 0; b < batches; b++) {
-            long start = System.nanoTime();
+            long start = benchClockNs();
             int base = b * batchRandomIters;
             for (int i = 0; i < batchRandomIters; i++) {
                 int[] c = coords.get(randomOrder[base + i]);
                 sink += AnvilReader.readChunkView(benchMca, c[0], c[1]).sections().size();
             }
-            batchNs[b] = System.nanoTime() - start;
+            batchNs[b] = benchClockNs() - start;
         }
         Arrays.sort(batchNs);
         double mcaFullReadUs = (batchNs[batches / 2] / 1000.0) / batchRandomIters;
@@ -929,72 +958,72 @@ class LcaRegionCodecTest {
         byte[] coldLinearBuf = Arrays.copyOf(benchLinear, benchLinear.length);
         ByteBuffer coldLinearBb = ByteBuffer.wrap(coldLinearBuf);
 
-        long tLinCold = System.nanoTime();
+        long tLinCold = benchClockNs();
         for (int i = 0; i < coldRandomIters; i++) {
             int[] c = coords.get(randomOrder[i]);
             coldLinearBb.putLong(9, 1700000000L + i);
             sink += AnvilReader.toView(LinearRegionReader.INSTANCE.readChunk(coldLinearBuf, c[0], c[1]).root).sections().size();
         }
-        double linearColdReadUs = (System.nanoTime() - tLinCold) / 1000.0 / coldRandomIters;
+        double linearColdReadUs = (benchClockNs() - tLinCold) / 1000.0 / coldRandomIters;
 
         for (int b = 0; b < batches; b++) {
-            long start = System.nanoTime();
+            long start = benchClockNs();
             int base = b * batchRandomIters;
             for (int i = 0; i < batchRandomIters; i++) {
                 int[] c = coords.get(randomOrder[base + i]);
                 LcaRegionReader.INSTANCE.invalidateFastDictCache();
                 sink += LcaRegionReader.readChunkView(benchLcaA, c[0], c[1]).sections().size();
             }
-            batchNs[b] = System.nanoTime() - start;
+            batchNs[b] = benchClockNs() - start;
         }
         Arrays.sort(batchNs);
         double lcaModeAColdRandomUs = (batchNs[batches / 2] / 1000.0) / batchRandomIters;
 
         for (int b = 0; b < batches; b++) {
-            long start = System.nanoTime();
+            long start = benchClockNs();
             int base = b * batchRandomIters;
             for (int i = 0; i < batchRandomIters; i++) {
                 int[] c = coords.get(randomOrder[base + i]);
                 LcaRegionReader.INSTANCE.invalidateFastDictCache();
                 sink += LcaRegionReader.readChunkView(benchLcaB, c[0], c[1]).sections().size();
             }
-            batchNs[b] = System.nanoTime() - start;
+            batchNs[b] = benchClockNs() - start;
         }
         Arrays.sort(batchNs);
         double lcaModeBColdRandomUs = (batchNs[batches / 2] / 1000.0) / batchRandomIters;
 
         for (int b = 0; b < batches; b++) {
-            long start = System.nanoTime();
+            long start = benchClockNs();
             int base = b * batchRandomIters;
             for (int i = 0; i < batchRandomIters; i++) {
                 int[] c = coords.get(randomOrder[base + i]);
                 sink += AnvilReader.toView(LinearRegionReader.INSTANCE.readChunk(benchLinear, c[0], c[1]).root).sections().size();
             }
-            batchNs[b] = System.nanoTime() - start;
+            batchNs[b] = benchClockNs() - start;
         }
         Arrays.sort(batchNs);
         double linearWarmReadUs = (batchNs[batches / 2] / 1000.0) / batchRandomIters;
 
         for (int b = 0; b < batches; b++) {
-            long start = System.nanoTime();
+            long start = benchClockNs();
             int base = b * batchRandomIters;
             for (int i = 0; i < batchRandomIters; i++) {
                 int[] c = coords.get(randomOrder[base + i]);
                 sink += LcaRegionReader.readChunkView(benchLcaA, c[0], c[1]).sections().size();
             }
-            batchNs[b] = System.nanoTime() - start;
+            batchNs[b] = benchClockNs() - start;
         }
         Arrays.sort(batchNs);
         double lcaModeAFullReadUs = (batchNs[batches / 2] / 1000.0) / batchRandomIters;
 
         for (int b = 0; b < batches; b++) {
-            long start = System.nanoTime();
+            long start = benchClockNs();
             int base = b * batchRandomIters;
             for (int i = 0; i < batchRandomIters; i++) {
                 int[] c = coords.get(randomOrder[base + i]);
                 sink += LcaRegionReader.readChunkView(benchLcaB, c[0], c[1]).sections().size();
             }
-            batchNs[b] = System.nanoTime() - start;
+            batchNs[b] = benchClockNs() - start;
         }
         Arrays.sort(batchNs);
         double lcaModeBFullReadUs = (batchNs[batches / 2] / 1000.0) / batchRandomIters;
@@ -1010,21 +1039,21 @@ class LcaRegionCodecTest {
 
         // 2a. Cold Whole-Region Sequential Sweep -> AnvilChunkView (all 64 chunks)
         for (int b = 0; b < batches; b++) {
-            long start = System.nanoTime();
+            long start = benchClockNs();
             for (int s = 0; s < seqSweepsPerBatch; s++) {
                 for (int i = 0; i < numChunks; i++) {
                     int[] c = coords.get(i);
                     sink += AnvilReader.readChunkView(benchMca, c[0], c[1]).sections().size();
                 }
             }
-            sweepBatchNs[b] = System.nanoTime() - start;
+            sweepBatchNs[b] = benchClockNs() - start;
         }
         Arrays.sort(sweepBatchNs);
         double seqMcaRegionMs = (sweepBatchNs[batches / 2] / 1_000_000.0) / seqSweepsPerBatch;
         double seqMcaPerChunkUs = (seqMcaRegionMs * 1000.0) / numChunks;
 
         for (int b = 0; b < batches; b++) {
-            long startLca = System.nanoTime();
+            long startLca = benchClockNs();
             for (int s = 0; s < seqSweepsPerBatch; s++) {
                 LcaRegionReader.INSTANCE.invalidateFastDictCache();
                 for (int i = 0; i < numChunks; i++) {
@@ -1032,9 +1061,9 @@ class LcaRegionCodecTest {
                     sink += LcaRegionReader.readChunkView(benchLcaA, c[0], c[1]).sections().size();
                 }
             }
-            sweepLcaAColdBatchNs[b] = System.nanoTime() - startLca;
+            sweepLcaAColdBatchNs[b] = benchClockNs() - startLca;
 
-            long startLin = System.nanoTime();
+            long startLin = benchClockNs();
             for (int s = 0; s < seqSweepsPerBatch; s++) {
                 coldLinearBb.putLong(9, 1800000000L + b * 100L + s);
                 for (int i = 0; i < numChunks; i++) {
@@ -1042,7 +1071,7 @@ class LcaRegionCodecTest {
                     sink += AnvilReader.toView(LinearRegionReader.INSTANCE.readChunk(coldLinearBuf, c[0], c[1]).root).sections().size();
                 }
             }
-            sweepBatchNs[b] = System.nanoTime() - startLin;
+            sweepBatchNs[b] = benchClockNs() - startLin;
         }
         Arrays.sort(sweepBatchNs);
         Arrays.sort(sweepLcaAColdBatchNs);
@@ -1052,35 +1081,35 @@ class LcaRegionCodecTest {
         double seqLcaAColdPerChunkUs = (seqLcaAColdRegionMs * 1000.0) / numChunks;
 
         for (int b = 0; b < batches; b++) {
-            long start = System.nanoTime();
+            long start = benchClockNs();
             for (int s = 0; s < seqSweepsPerBatch; s++) {
                 for (int i = 0; i < numChunks; i++) {
                     int[] c = coords.get(i);
                     sink += AnvilReader.toView(LinearRegionReader.INSTANCE.readChunk(benchLinear, c[0], c[1]).root).sections().size();
                 }
             }
-            sweepBatchNs[b] = System.nanoTime() - start;
+            sweepBatchNs[b] = benchClockNs() - start;
         }
         Arrays.sort(sweepBatchNs);
         double seqLinearWarmRegionMs = (sweepBatchNs[batches / 2] / 1_000_000.0) / seqSweepsPerBatch;
         double seqLinearWarmPerChunkUs = (seqLinearWarmRegionMs * 1000.0) / numChunks;
 
         for (int b = 0; b < batches; b++) {
-            long start = System.nanoTime();
+            long start = benchClockNs();
             for (int s = 0; s < seqSweepsPerBatch; s++) {
                 for (int i = 0; i < numChunks; i++) {
                     int[] c = coords.get(i);
                     sink += LcaRegionReader.readChunkView(benchLcaA, c[0], c[1]).sections().size();
                 }
             }
-            sweepBatchNs[b] = System.nanoTime() - start;
+            sweepBatchNs[b] = benchClockNs() - start;
         }
         Arrays.sort(sweepBatchNs);
         double seqLcaAWarmRegionMs = (sweepBatchNs[batches / 2] / 1_000_000.0) / seqSweepsPerBatch;
         double seqLcaAWarmPerChunkUs = (seqLcaAWarmRegionMs * 1000.0) / numChunks;
 
         for (int b = 0; b < batches; b++) {
-            long start = System.nanoTime();
+            long start = benchClockNs();
             for (int s = 0; s < seqSweepsPerBatch; s++) {
                 LcaRegionReader.INSTANCE.invalidateFastDictCache();
                 for (int i = 0; i < numChunks; i++) {
@@ -1088,7 +1117,7 @@ class LcaRegionCodecTest {
                     sink += LcaRegionReader.readChunkView(benchLcaB, c[0], c[1]).sections().size();
                 }
             }
-            sweepBatchNs[b] = System.nanoTime() - start;
+            sweepBatchNs[b] = benchClockNs() - start;
         }
         Arrays.sort(sweepBatchNs);
         double seqLcaBColdRegionMs = (sweepBatchNs[batches / 2] / 1_000_000.0) / seqSweepsPerBatch;
@@ -1096,20 +1125,20 @@ class LcaRegionCodecTest {
 
         // 2b. Cold Whole-Region Sequential Terrain Probe Sweep (Y=[48..112], all 64 chunks)
         for (int b = 0; b < batches; b++) {
-            long start = System.nanoTime();
+            long start = benchClockNs();
             for (int s = 0; s < seqSweepsPerBatch; s++) {
                 for (int i = 0; i < numChunks; i++) {
                     int[] c = coords.get(i);
                     sink += AnvilReader.readTerrainProbe(benchMca, benchMca.length, c[0], c[1], 48, 112).sections().size();
                 }
             }
-            sweepBatchNs[b] = System.nanoTime() - start;
+            sweepBatchNs[b] = benchClockNs() - start;
         }
         Arrays.sort(sweepBatchNs);
         double seqProbeMcaRegionMs = (sweepBatchNs[batches / 2] / 1_000_000.0) / seqSweepsPerBatch;
 
         for (int b = 0; b < batches; b++) {
-            long start = System.nanoTime();
+            long start = benchClockNs();
             for (int s = 0; s < seqSweepsPerBatch; s++) {
                 coldLinearBb.putLong(9, 1900000000L + b * 100L + s);
                 for (int i = 0; i < numChunks; i++) {
@@ -1117,13 +1146,13 @@ class LcaRegionCodecTest {
                     sink += AnvilReader.toView(LinearRegionReader.INSTANCE.readChunk(coldLinearBuf, c[0], c[1]).root).sections().size();
                 }
             }
-            sweepBatchNs[b] = System.nanoTime() - start;
+            sweepBatchNs[b] = benchClockNs() - start;
         }
         Arrays.sort(sweepBatchNs);
         double seqProbeLinearRegionMs = (sweepBatchNs[batches / 2] / 1_000_000.0) / seqSweepsPerBatch;
 
         for (int b = 0; b < batches; b++) {
-            long start = System.nanoTime();
+            long start = benchClockNs();
             for (int s = 0; s < seqSweepsPerBatch; s++) {
                 LcaRegionReader.INSTANCE.invalidateFastDictCache();
                 for (int i = 0; i < numChunks; i++) {
@@ -1131,7 +1160,7 @@ class LcaRegionCodecTest {
                     sink += LcaRegionReader.readTerrainProbe(benchLcaA, benchLcaA.length, c[0], c[1], 48, 112).sections().size();
                 }
             }
-            sweepBatchNs[b] = System.nanoTime() - start;
+            sweepBatchNs[b] = benchClockNs() - start;
         }
         Arrays.sort(sweepBatchNs);
         double seqProbeLcaARegionMs = (sweepBatchNs[batches / 2] / 1_000_000.0) / seqSweepsPerBatch;
@@ -1140,51 +1169,52 @@ class LcaRegionCodecTest {
         // 3. RTP Terrain Window Probe ([48..112]) & Single-Section Partial Read
         // =========================================================================
         for (int b = 0; b < batches; b++) {
-            long start = System.nanoTime();
+            long start = benchClockNs();
             int base = b * batchRandomIters;
             for (int i = 0; i < batchRandomIters; i++) {
                 int[] c = coords.get(randomOrder[base + i]);
                 sink += AnvilReader.readTerrainProbe(benchMca, benchMca.length, c[0], c[1], 48, 112).sections().size();
             }
-            batchNs[b] = System.nanoTime() - start;
+            batchNs[b] = benchClockNs() - start;
         }
         Arrays.sort(batchNs);
         double mcaTerrainProbeUs = (batchNs[batches / 2] / 1000.0) / batchRandomIters;
 
         for (int b = 0; b < batches; b++) {
-            long start = System.nanoTime();
+            long start = benchClockNs();
             int base = b * batchRandomIters;
             for (int i = 0; i < batchRandomIters; i++) {
                 int[] c = coords.get(randomOrder[base + i]);
                 sink += LcaRegionReader.readTerrainProbe(benchLcaA, benchLcaA.length, c[0], c[1], 48, 112).sections().size();
             }
-            batchNs[b] = System.nanoTime() - start;
+            batchNs[b] = benchClockNs() - start;
         }
         Arrays.sort(batchNs);
         double lcaTerrainProbeUs = (batchNs[batches / 2] / 1000.0) / batchRandomIters;
 
-        long tLcaSecNonUniform = System.nanoTime();
+        long tLcaSecNonUniform = benchClockNs();
         for (int i = 0; i < measureIters; i++) {
             int[] c = coords.get(randomOrder[i]);
             PaletteSection s = LcaRegionReader.readSection(benchLcaA, benchLcaA.length, c[0], c[1], 4);
             if (s != null) sink += s.palette().size();
         }
-        double lcaSingleSecNonUniformUs = (System.nanoTime() - tLcaSecNonUniform) / 1000.0 / measureIters;
+        double lcaSingleSecNonUniformUs = (benchClockNs() - tLcaSecNonUniform) / 1000.0 / measureIters;
 
-        long tLcaSecUniform = System.nanoTime();
+        long tLcaSecUniform = benchClockNs();
         for (int i = 0; i < measureIters * 4; i++) {
             int[] c = coords.get(i % coords.size());
             PaletteSection s = LcaRegionReader.readSection(benchLcaA, benchLcaA.length, c[0], c[1], 18);
             if (s != null) sink += s.palette().size();
         }
-        double lcaSingleSecUniformUs = (System.nanoTime() - tLcaSecUniform) / 1000.0 / (measureIters * 4);
+        double lcaSingleSecUniformUs = (benchClockNs() - tLcaSecUniform) / 1000.0 / (measureIters * 4);
 
         // 4. Single Dirty Chunk Save Latency (PaperMC-style autosave: .mca Zlib vs .lca CoW Mode A)
+        System.gc();
         int savePerBatch = 32;
         long[] mcaSaveBatchNs = new long[batches];
         long[] lcaSaveBatchNs = new long[batches];
         for (int b = 0; b < batches; b++) {
-            long startMca = System.nanoTime();
+            long startMca = benchClockNs();
             for (int i = 0; i < savePerBatch; i++) {
                 LinkedHashMap<String, Object> root = chunkRoots.get((b * savePerBatch + i) % chunkRoots.size());
                 byte[] nbt = Nbt.writeNamedRoot("", root);
@@ -1197,15 +1227,15 @@ class LcaRegionCodecTest {
                 }
                 sink += comp.size();
             }
-            mcaSaveBatchNs[b] = System.nanoTime() - startMca;
+            mcaSaveBatchNs[b] = benchClockNs() - startMca;
 
-            long startLca = System.nanoTime();
+            long startLca = benchClockNs();
             for (int i = 0; i < savePerBatch; i++) {
                 int idx = (b * savePerBatch + i) % coords.size();
                 int[] c = coords.get(idx);
                 sink += lcaModeAArchive.saveChunkCoW(c[0], c[1], chunkRoots.get(idx));
             }
-            lcaSaveBatchNs[b] = System.nanoTime() - startLca;
+            lcaSaveBatchNs[b] = benchClockNs() - startLca;
         }
         Arrays.sort(mcaSaveBatchNs);
         Arrays.sort(lcaSaveBatchNs);
