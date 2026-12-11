@@ -96,5 +96,5 @@ dependencies {
     // Java 21 bytecode and fully loadable from this Java 25 module's runtime.
     api project(':neoforge:neoforge-common')
     api "io.github.leafcraftdev:server-api:1.0.0"
-    api "io.github.leafcraftdev:commands-api:1.0.0"
+    api "io.github.leafcraftdev:commands-api:1.0.1"
 }

@@ -54,7 +54,7 @@ dependencies {
     // and is fully loadable from this Java 25 module's runtime.
     api project(':rtp-api')
     api project(':rtp-core')
-    api "io.github.leafcraftdev:commands-api:1.0.0"
+    api "io.github.leafcraftdev:commands-api:1.0.1"
     api project(':fabric:fabric-common')
     // ADR-009 step 4 -- unobf carrier of NM-typed common surfaces (FabricEffectsHandlerUnobf,
     // FabricRTP{World,Chunk,Player}Unobf). Edge is `api` because v26.x adapters call into

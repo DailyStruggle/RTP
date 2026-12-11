@@ -37,7 +37,7 @@ dependencies {
     // version-agnostic Fabric glue that defines FabricVersionAdapter.
     api project(':rtp-api')
     api project(':rtp-core')
-    api "io.github.leafcraftdev:commands-api:1.0.0"
+    api "io.github.leafcraftdev:commands-api:1.0.1"
     api project(':fabric:fabric-common')
     // See V1_20_R1FabricEffectDispatchers -- Loom-compiled effect dispatchers.
     compileOnly "io.github.leafcraftdev:effects-api:1.0.0"

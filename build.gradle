@@ -90,6 +90,8 @@ allprojects {
             content {
                 excludeGroupByRegex 'com\\.github\\.sirblobman.*'
                 excludeGroupByRegex 'com\\.sirblobman.*'
+                excludeGroup 'io.github.leafcraftdev'
+                excludeGroup 'io.github.dailystruggle'
             }
         }
         maven { url = 'https://repo.codemc.io/repository/maven-public/' }

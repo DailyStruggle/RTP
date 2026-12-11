@@ -39,6 +39,8 @@ repositories {
         content {
             excludeGroupByRegex 'com\\.github\\.sirblobman.*'
             excludeGroupByRegex 'com\\.sirblobman.*'
+            excludeGroup 'io.github.leafcraftdev'
+            excludeGroup 'io.github.dailystruggle'
         }
     }
     // PvPManager API (CodeMC); bundled PvP / combat-tag integrations (ADR-055).
@@ -274,7 +276,7 @@ dependencies {
     implementation project(':paper:paper-v26_1_R1')
     implementation project(':folia:folia-v26_1_R1')
     implementation project(':folia:folia-v1_21_R1')
-    implementation "io.github.leafcraftdev:commands-api:1.0.0"
+    implementation "io.github.leafcraftdev:commands-api:1.0.1"
     implementation "io.github.leafcraftdev:effects-api:1.0.0"
 
     // Unified single-JAR per MULTI_SERVER_PLAN.md > Intended Usage & Deployment
