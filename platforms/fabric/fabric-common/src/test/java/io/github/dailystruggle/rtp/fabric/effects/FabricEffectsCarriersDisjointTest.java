@@ -1,5 +1,6 @@
 package io.github.dailystruggle.rtp.fabric.effects;
 
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -50,8 +51,15 @@ class FabricEffectsCarriersDisjointTest {
     @Test
     @DisplayName("effectsapi.fabric_unobf.* sources do not import rtp.fabric.effects.*")
     void unobfDoesNotReferenceObf() throws IOException {
-        // Repo-relative path, resolved from the rtp-fabric-common working dir.
-        Path root = projectDir().resolve("../../../api/effects-api/effects-api-fabric-unobf/src/main/java/io/github/dailystruggle/effectsapi/fabric_unobf").normalize();
+        // Repo-relative path, resolved from the fabric-common working dir.
+        // In Maven-mode public product projections (ADR-126), api/* sources are absent
+        // and effects-api-fabric-unobf is consumed from Maven Central (verified in
+        // LeafCraftDev/MC and LeafCraftDev/LeafSDK). Fail closed whenever api/ exists.
+        Path apiRoot = projectDir().resolve("../../../api").normalize();
+        Assumptions.assumeTrue(
+                Files.isDirectory(apiRoot),
+                "Skipping local api/effects-api-fabric-unobf source scan: api/ is absent in Maven-mode export");
+        Path root = apiRoot.resolve("effects-api/effects-api-fabric-unobf/src/main/java/io/github/dailystruggle/effectsapi/fabric_unobf");
         assertTrue(Files.isDirectory(root), "unobf carrier root not found: " + root);
         List<String> offenders = scanForForbiddenImport(root, OBF_PKG);
         if (!offenders.isEmpty()) {

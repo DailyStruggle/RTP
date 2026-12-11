@@ -46,7 +46,7 @@ dependencies {
 
     api project(':rtp-api')
     api project(':rtp-core')
-    api "io.github.leafcraftdev:commands-api:1.0.0"
+    api "io.github.leafcraftdev:commands-api:1.0.1"
     api project(':fabric:fabric-common')
     // V1_21_R11FabricEffectDispatchers registers Loom-compiled Sound /
     // Particle / Potion dispatchers on rtp-fabric-common's

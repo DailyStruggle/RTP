@@ -23,13 +23,13 @@ dependencies {
     // so every non-Bukkit platform adapter can reference them generically
     // instead of carrying a per-carrier copy. The reverse edge stays forbidden:
     // anvil-api must not depend on any RTP module.
-    api "io.github.leafcraftdev:anvil-api:1.0.3"
+    api "io.github.leafcraftdev:anvil-api:1.0.4"
     // bit-api -- generic built-in test contract (ADR-121); action config findings use it.
     api "io.github.leafcraftdev:bit-api:1.0.0"
     // yaml-api -- in-house zero-dependency YAML substrate (ADR-025), extracted
     // from this module so rtp-api can host the configurable selection model.
     // 'api' so downstream consumers keep seeing the YAML types transitively.
-    api "io.github.leafcraftdev:yaml-api:1.0.0"
+    api "io.github.leafcraftdev:yaml-api:1.0.1"
 
     // Core logic dependencies (platform agnostic)
     // snakeyaml is provided at runtime by Spigot/Paper/Folia, but NOT by
@@ -43,7 +43,7 @@ dependencies {
     // Bukkit-side reflection probes -- never to ship the library.
     compileOnly 'org.yaml:snakeyaml:2.3'
     testRuntimeOnly 'org.yaml:snakeyaml:2.3'
-    api "io.github.leafcraftdev:commands-api:1.0.0"
+    api "io.github.leafcraftdev:commands-api:1.0.1"
     // effects-api is an in-tree module (api/effects-api). 'api' so downstream
     // platform adapters and addons keep seeing the effectsapi types transitively.
     api "io.github.leafcraftdev:effects-api:1.0.0"

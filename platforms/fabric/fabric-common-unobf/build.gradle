@@ -60,11 +60,11 @@ dependencies {
     compileOnly "me.lucko:fabric-permissions-api:${permissionsApiVersion}"
 
     api "io.github.leafcraftdev:server-api:1.0.0"
-    api "io.github.leafcraftdev:commands-api:1.0.0"
+    api "io.github.leafcraftdev:commands-api:1.0.1"
     if (hasRtpCore) {
         api project(':rtp-api')
         api project(':rtp-core')
-        api "io.github.leafcraftdev:anvil-api:1.0.3"
+        api "io.github.leafcraftdev:anvil-api:1.0.4"
     }
     // Compile-only against fabric-common so the unobf carrier can reuse
     // platform-neutral types (interfaces, base classes that don't name NM)

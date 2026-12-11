@@ -16,14 +16,14 @@ dependencies {
     // pure-Java and depend on nothing in this graph, so the DAG stays acyclic:
     // commands-api, yaml-api <- rtp-api <- rtp-core. 'api' so addon authors and
     // platform adapters see these types transitively.
-    api "io.github.leafcraftdev:commands-api:1.0.0"
-    api "io.github.leafcraftdev:yaml-api:1.0.0"
+    api "io.github.leafcraftdev:commands-api:1.0.1"
+    api "io.github.leafcraftdev:yaml-api:1.0.1"
     // units-api is the dependency-free shared unit/duration parser module.
     // Re-export it so core, proxy, and addon-facing consumers share one parser.
-    api "io.github.leafcraftdev:units-api:1.0.0"
+    api "io.github.leafcraftdev:units-api:1.0.1"
     api "io.github.leafcraftdev:tags-api:1.0.0"
     api "io.github.leafcraftdev:schematics-api:1.0.0"
-    api "io.github.leafcraftdev:anvil-api:1.0.3"
+    api "io.github.leafcraftdev:anvil-api:1.0.4"
     // metrics-api: the GUI-author SPI exposes runtime-health reads
     // (RTPAPI.getMetricsSnapshot / getRegionSamples) returning MetricsSnapshot
     // and FoliaRegionSample. metrics-api is a pure-Java, dependency-free SPI

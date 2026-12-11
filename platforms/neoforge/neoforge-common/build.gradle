@@ -91,11 +91,11 @@ dependencies {
     // commands-api-ADR-001 — Brigadier Bridge. The bridge classes live in
     // :commands-api; this module supplies the NeoForge-side registration
     // trampoline (RegisterCommandsEvent), see NeoForgeCommandRegistrar.
-    api "io.github.leafcraftdev:commands-api:1.0.0"
+    api "io.github.leafcraftdev:commands-api:1.0.1"
     // ADR-016 — anvil pre-filter. Platform-neutral .mca decoder; same .mca
     // substrate as Fabric (NEOFORGE_NOTES.md section 3), reused unchanged.
     if (hasRtpCore) {
-        api "io.github.leafcraftdev:anvil-api:1.0.3"
+        api "io.github.leafcraftdev:anvil-api:1.0.4"
     }
     testImplementation 'com.mojang:brigadier:1.2.9'
 }

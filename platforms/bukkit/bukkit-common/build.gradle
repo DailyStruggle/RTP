@@ -30,7 +30,7 @@ if (!hasRtpCore) {
 
 dependencies {
     api "io.github.leafcraftdev:server-api:1.0.0"
-    api "io.github.leafcraftdev:anvil-api:1.0.3"
+    api "io.github.leafcraftdev:anvil-api:1.0.4"
     api "io.github.leafcraftdev:schematics-api:1.0.0"
     if (hasRtpCore) {
         api project(':rtp-api')
@@ -49,7 +49,7 @@ dependencies {
     compileOnly 'net.kyori:adventure-api:4.17.0'
     compileOnly 'net.kyori:adventure-text-minimessage:4.17.0'
     compileOnly 'net.kyori:adventure-text-serializer-gson:4.17.0'
-    api "io.github.leafcraftdev:commands-api:1.0.0"
+    api "io.github.leafcraftdev:commands-api:1.0.1"
     api "io.github.leafcraftdev:effects-api:1.0.0"
     if (hasRtpCore) {
         testImplementation testFixtures(project(':rtp-core'))

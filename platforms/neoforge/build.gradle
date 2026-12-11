@@ -25,7 +25,7 @@ dependencies {
         api project(':rtp-api')
         api project(':rtp-core')
     }
-    api "io.github.leafcraftdev:commands-api:1.0.0"
+    api "io.github.leafcraftdev:commands-api:1.0.1"
     testImplementation 'com.mojang:brigadier:1.2.9'
 }
 

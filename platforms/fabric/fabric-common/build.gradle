@@ -56,10 +56,10 @@ dependencies {
     api project(':rtp-core')
     // commands-api-ADR-001 -- Brigadier Bridge. The bridge classes live in :commands-api;
     // this module supplies the Fabric-side registration shim (RTPCmdFabric).
-    api "io.github.leafcraftdev:commands-api:1.0.0"
+    api "io.github.leafcraftdev:commands-api:1.0.1"
     // ADR-016 -- anvil pre-filter. Platform-neutral .mca decoder used by
     // FabricRTPWorld#probeChunkColumn so the ScanTask refill loop can serve
     // most candidates without a synchronous tick-thread chunk generation.
     // See rtp-fabric-ADR-005-anvil-prefilter-parity.md.
-    api "io.github.leafcraftdev:anvil-api:1.0.3"
+    api "io.github.leafcraftdev:anvil-api:1.0.4"
 }

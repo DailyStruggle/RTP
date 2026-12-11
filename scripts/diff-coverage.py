@@ -49,12 +49,19 @@ SONAR_GLOBAL_EXCLUSIONS: list[str] = [
     "**/*Benchmark*.java",
     "**/testing/**",
     "**/mock/**",
+    "resource/*/*-bukkit/**",
+    "resource/*/*-paper/**",
+    "resource/*/*-folia/**",
+    "resource/*/*-fabric/**",
+    "resource/*/*-neoforge/**",
+    "resource/*/*-velocity/**",
 ]
 
 SONAR_PROJECT_DIR_EXCLUSIONS: list[str] = [
     "platforms/",
     "addons/",
     "helpers/",
+    "resource/LeafGen/",
     "resource/LeafTreeGen/",
     "resource/LeafSleep/sleep-bukkit/",
     "resource/LeafSleep/sleep-paper/",
