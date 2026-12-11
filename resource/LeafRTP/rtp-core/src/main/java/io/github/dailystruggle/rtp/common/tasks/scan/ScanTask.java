@@ -1722,6 +1722,10 @@ public class ScanTask extends RTPRunnable implements ScanProgressView {
                         finish.accept(false, null);
                         return;
                       }
+                      if (region != null && region.skipClaimChecks()) {
+                        finish.accept(true, GlobalRegionVerifiers.VerifierCheckResult.PASS);
+                        return;
+                      }
                       CompletableFuture<GlobalRegionVerifiers.VerifierCheckResult> verdict =
                           GlobalRegionVerifiers.checkGlobalRegionVerifiersDetailed(localCursor.toImmutable());
                       if (verdict == null) {

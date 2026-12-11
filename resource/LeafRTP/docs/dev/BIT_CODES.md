@@ -173,6 +173,7 @@ Generated from the registered BIT catalog. IDs and keys are stable; retired code
 | 1802 | `RTP_CBIT_PREFILTER_SECTION_UNPARSEABLE` | WARNING | CBIT | pipeline | - | Inspect the reported region file and chunk coordinate or update anvil-api for the new chunk NBT section layout. |
 | 1803 | `RTP_CBIT_STALE_CHUNK_GUARD_TRIPPED` | WARNING | CBIT | pipeline | - | Check region-thread backlog or tune staleChunkRetryLimit in safety.yml (ADR-015). |
 | 1804 | `RTP_CBIT_CHUNK_TICKET_HIGH_WATER` | WARNING | CBIT | pipeline | - | Inspect active chunk ticket counts and activeChunkCap / memory tracker diagnostics (S-002). |
+| 1805 | `RTP_CBIT_ASYNC_PULSE_STALLED` | WARNING | CBIT | pipeline | - | Inspect server logs for the stalled async pulse owner stack trace and check blocking hooks or plugins (REQ-RTP-S-004). |
 | 1811 | `RTP_CBIT_LIFECYCLE_CLEANUP_DEGRADED` | WARNING | CBIT | core | - | Inspect server logs for the first-trip stack trace during RTP startup, reload, migration, or shutdown. |
 | 1812 | `RTP_CBIT_ACTION_DISPATCH_DEGRADED` | WARNING | CBIT | action | - | Check action definition commands, reservation lifecycle, and hook bindings in server logs. |
 | 1813 | `RTP_CBIT_MENU_REDEEM_DEGRADED` | WARNING | CBIT | menu | - | Verify menu command tree synchronization and active configuration parsers. |

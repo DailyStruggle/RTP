@@ -4,6 +4,7 @@
 # Als dit bestand ontbreekt, genereert de plugin het opnieuw met identieke paren.
 world: "wereld"
 worldBorderOverride: "wereldgrensOverschrijving"
+skipClaimChecks: "claimControlesOverslaan"
 shape: "vorm"
 vert: "verticaal"
 requirePermission: "toestemmingVereist"

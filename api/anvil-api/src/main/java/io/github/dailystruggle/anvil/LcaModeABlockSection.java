@@ -1457,6 +1457,48 @@ public final class LcaModeABlockSection {
                                 + " len=" + payloadLength + " cap=" + slabBuf.capacity());
             }
         }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) {
+                return true;
+            }
+            if (!(o instanceof OffHeapModeASlice other)) {
+                return false;
+            }
+            return curveId == other.curveId
+                    && blockMode == other.blockMode
+                    && flatBits == other.flatBits
+                    && octreeMask64 == other.octreeMask64
+                    && payloadOffset == other.payloadOffset
+                    && payloadLength == other.payloadLength
+                    && Objects.equals(slabBuf, other.slabBuf)
+                    && Arrays.equals(paletteRuntimeIds, other.paletteRuntimeIds)
+                    && Arrays.equals(containerOffsets, other.containerOffsets)
+                    && Arrays.equals(paletteVoxelCounts, other.paletteVoxelCounts);
+        }
+
+        @Override
+        public int hashCode() {
+            int result = Objects.hash(curveId, blockMode, flatBits, octreeMask64, slabBuf, payloadOffset, payloadLength);
+            result = 31 * result + Arrays.hashCode(paletteRuntimeIds);
+            result = 31 * result + Arrays.hashCode(containerOffsets);
+            return 31 * result + Arrays.hashCode(paletteVoxelCounts);
+        }
+
+        @Override
+        public String toString() {
+            return "OffHeapModeASlice[curveId=" + curveId
+                    + ", blockMode=" + blockMode
+                    + ", flatBits=" + flatBits
+                    + ", octreeMask64=" + octreeMask64
+                    + ", paletteRuntimeIds=" + Arrays.toString(paletteRuntimeIds)
+                    + ", slabBuf=" + slabBuf
+                    + ", payloadOffset=" + payloadOffset
+                    + ", payloadLength=" + payloadLength
+                    + ", containerOffsets=" + Arrays.toString(containerOffsets)
+                    + ", paletteVoxelCounts=" + Arrays.toString(paletteVoxelCounts) + "]";
+        }
     }
 
     /**

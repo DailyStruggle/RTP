@@ -2684,4 +2684,52 @@ class LcaRegionFileStorageTest {
             }
         }
     }
+
+    @Test
+    @DisplayName("Non-blocking presence bitset reflects UNKNOWN_COLD_REGION, PRESENT, ABSENT across open/write/remove/close")
+    void nonBlockingPresenceBitsetLifecycle(@TempDir Path tempDir) throws Exception {
+        Path regionDir = tempDir.resolve("region-presence-bitset");
+        Files.createDirectories(regionDir);
+
+        try (LcaRegionFileStorage storage = new LcaRegionFileStorage(regionDir, false)) {
+            // Fresh empty directory is seeded at open so uncreated regions fail-fast as ABSENT without I/O
+            assertEquals(
+                    LcaRegionFileStorage.PresenceState.ABSENT,
+                    storage.tryCheckPresenceNonBlocking(3, 4));
+            assertEquals(0, storage.openRegionCount(), "Non-blocking probe must not open region files");
+
+            // Write updates bitset atomically
+            storage.writeChunkCompound(3, 4, buildChunkNbt(3, 4, "minecraft:stone"));
+            assertEquals(LcaRegionFileStorage.PresenceState.PRESENT, storage.tryCheckPresenceNonBlocking(3, 4));
+            assertEquals(LcaRegionFileStorage.PresenceState.ABSENT, storage.tryCheckPresenceNonBlocking(3, 5));
+
+            // Remove clears bitset bit
+            assertTrue(storage.removeChunk(3, 4));
+            assertEquals(LcaRegionFileStorage.PresenceState.ABSENT, storage.tryCheckPresenceNonBlocking(3, 4));
+
+            // Re-write and close region -> bitset evicted on closeRegion
+            storage.writeChunkCompound(7, 8, buildChunkNbt(7, 8, "minecraft:granite"));
+            assertEquals(LcaRegionFileStorage.PresenceState.PRESENT, storage.tryCheckPresenceNonBlocking(7, 8));
+            storage.closeRegion(0, 0);
+            LcaRegionReader.invalidateFileCache(regionDir.resolve("r.0.0.lca"));
+            assertEquals(
+                    LcaRegionFileStorage.PresenceState.UNKNOWN_COLD_REGION,
+                    storage.tryCheckPresenceNonBlocking(7, 8));
+        }
+
+        // Reopen on fresh storage: cold before any disk read, populated after header/read access
+        try (LcaRegionFileStorage cold = new LcaRegionFileStorage(regionDir, false)) {
+            LcaRegionReader.invalidateFileCache(regionDir.resolve("r.0.0.lca"));
+            assertEquals(
+                    LcaRegionFileStorage.PresenceState.UNKNOWN_COLD_REGION,
+                    cold.tryCheckPresenceNonBlocking(7, 8));
+            assertTrue(cold.doesChunkExist(7, 8));
+            assertEquals(LcaRegionFileStorage.PresenceState.PRESENT, cold.tryCheckPresenceNonBlocking(7, 8));
+            assertEquals(LcaRegionFileStorage.PresenceState.ABSENT, cold.tryCheckPresenceNonBlocking(3, 4));
+            // Missing region is immediately ABSENT from directory seed without disk I/O
+            assertEquals(LcaRegionFileStorage.PresenceState.ABSENT, cold.tryCheckPresenceNonBlocking(1024, 1024));
+            assertFalse(cold.doesChunkExist(1024, 1024));
+            assertEquals(LcaRegionFileStorage.PresenceState.ABSENT, cold.tryCheckPresenceNonBlocking(1024, 1024));
+        }
+    }
 }

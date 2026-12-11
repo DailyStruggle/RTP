@@ -1,5 +1,6 @@
 package io.github.dailystruggle.commandsapi.brigadier;
 
+import com.mojang.brigadier.arguments.ArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -13,6 +14,9 @@ import io.github.dailystruggle.commandsapi.common.CommandsAPICommand;
 import io.github.dailystruggle.commandsapi.common.localCommands.TreeCommand;
 import org.jetbrains.annotations.NotNull;
 
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -147,13 +151,13 @@ public final class BrigadierCommandAdapter {
                                                  @NotNull List<ArgSlot> pathSoFar) {
         try {
             RequiredArgumentBuilder<S, ?> argsNode =
-                    RequiredArgumentBuilder.argument("args", StringArgumentType.greedyString());
-            // Permissive: never strip via requires() at this level. Per-parameter
+                    RequiredArgumentBuilder.argument("args", Mc264CommandBridge.greedyStringArgumentType());
+            // Keep Brigadier's default requirement predicate (permissive) rather than
+            // overriding with a fresh lambda; MC 26.4's CommandBox rejects non-default
+            // lambda predicates with UnsupportedOperationException. Per-parameter
             // permission filtering is enforced server-side by TreeCommand.onCommand
-            // (the same place Bukkit performs it), so the greedy slot itself stays
-            // open for tab-completion gathering.
-            argsNode.requires(s -> true);
-            argsNode.suggests(argsSuggestionsFor(node, ctx));
+            // and argsSuggestionsFor.
+            argsNode.suggests(Mc264CommandBridge.wrapSuggestionProvider(argsSuggestionsFor(node, ctx)));
             // The greedy slot is added to the path as a single parameter slot named
             // "args" with a null delimiter marker; reconstructArgs detects it and
             // splits the captured greedy string on whitespace into individual
@@ -575,6 +579,13 @@ public final class BrigadierCommandAdapter {
         if (permission == null || permission.isEmpty()) {
             return; // open node
         }
+        if (Mc264CommandBridge.isActive()) {
+            // MC 26.4 CommandBox#convertNodePermissionCheck rejects arbitrary lambda
+            // predicates with UnsupportedOperationException. Leave the default
+            // predicate intact and rely on execute() + argsSuggestionsFor() to
+            // enforce ctx.permissionCheck() server-side.
+            return;
+        }
         // Wrap the user-supplied permissionCheck in a try/catch so a
         // throwing predicate (e.g., NPE on a non-player command source,
         // or a fabric-permissions-api lookup that fails on the integrated
@@ -642,6 +653,169 @@ public final class BrigadierCommandAdapter {
 
         boolean isLiteral() {
             return literal;
+        }
+    }
+
+    /**
+     * Reflective bridge for Minecraft 26.4+'s serializable command-tree contract
+     * ({@code SuggestionBox.fromFullTree} / {@code CommandBox}). Keeps
+     * {@code commands-api} strictly free of {@code net.minecraft.*} imports and
+     * preserves Java 17 bytecode compatibility (ADR-113 / ADR-115).
+     */
+    static final class Mc264CommandBridge {
+        private static final Mc264CommandBridge DEFAULT = probeRuntime();
+        private static volatile Mc264CommandBridge current = DEFAULT;
+
+        private final boolean active;
+        private final Method stringArgGreedy;
+        private final Method suggestionProvidersServerOnly;
+        private final Class<?> serverOnlyCustomSuggestion;
+        private final Method suggestionContextEntity;
+
+        Mc264CommandBridge(boolean active,
+                           Method stringArgGreedy,
+                           Method suggestionProvidersServerOnly,
+                           Class<?> serverOnlyCustomSuggestion,
+                           Method suggestionContextEntity) {
+            this.active = active;
+            this.stringArgGreedy = stringArgGreedy;
+            this.suggestionProvidersServerOnly = suggestionProvidersServerOnly;
+            this.serverOnlyCustomSuggestion = serverOnlyCustomSuggestion;
+            this.suggestionContextEntity = suggestionContextEntity;
+        }
+
+        private static Mc264CommandBridge probeRuntime() {
+            try {
+                Class<?> stringArgCls = Class.forName("net.minecraft.commands.arguments.StringArgument");
+                Class<?> providersCls = Class.forName("net.minecraft.commands.suggestions.SuggestionProviders");
+                Class<?> serverOnlyIface = Class.forName("net.minecraft.commands.suggestions.ServerOnlyCustomSuggestion");
+                Class<?> suggestionCtxCls = Class.forName("net.minecraft.commands.suggestions.SuggestionContext");
+                return new Mc264CommandBridge(
+                        true,
+                        stringArgCls.getMethod("greedyString"),
+                        providersCls.getMethod("serverOnly", serverOnlyIface),
+                        serverOnlyIface,
+                        suggestionCtxCls.getMethod("entity"));
+            } catch (ClassNotFoundException absent) {
+                // Pre-26.4 Minecraft, Paper/Velocity, or pure Brigadier unit tests.
+                java.util.logging.Logger.getLogger("RTP").log(java.util.logging.Level.FINER,
+                        "[RTP] MC 26.4 Brigadier command classes absent (" + absent.getMessage()
+                                + "); using plain Brigadier bridge.");
+                return new Mc264CommandBridge(false, null, null, null, null);
+            } catch (Throwable t) {
+                java.util.logging.Logger.getLogger("RTP").log(java.util.logging.Level.WARNING,
+                        "[RTP] Failed to initialize MC 26.4 Brigadier command bridge; falling back to plain Brigadier: "
+                                + t.getClass().getSimpleName() + ": " + t.getMessage(), t);
+                return new Mc264CommandBridge(false, null, null, null, null);
+            }
+        }
+
+        static void setForTesting(Mc264CommandBridge override) {
+            current = (override == null) ? DEFAULT : override;
+        }
+
+        static boolean isActive() {
+            return current.active;
+        }
+
+        static ArgumentType<String> greedyStringArgumentType() {
+            return current.createGreedyStringArgumentType();
+        }
+
+        static <S> SuggestionProvider<S> wrapSuggestionProvider(@NotNull SuggestionProvider<S> delegate) {
+            return current.wrapSuggestions(delegate);
+        }
+
+        @SuppressWarnings("unchecked")
+        ArgumentType<String> createGreedyStringArgumentType() {
+            if (!active) {
+                return StringArgumentType.greedyString();
+            }
+            try {
+                return (ArgumentType<String>) stringArgGreedy.invoke(null);
+            } catch (Throwable t) {
+                java.util.logging.Logger.getLogger("RTP").log(java.util.logging.Level.WARNING,
+                        "[RTP] StringArgument.greedyString() invocation failed; falling back to StringArgumentType: "
+                                + t.getClass().getSimpleName() + ": " + t.getMessage(), t);
+                return StringArgumentType.greedyString();
+            }
+        }
+
+        @SuppressWarnings("unchecked")
+        <S> SuggestionProvider<S> wrapSuggestions(@NotNull SuggestionProvider<S> delegate) {
+            if (!active) {
+                return delegate;
+            }
+            try {
+                Object proxy = Proxy.newProxyInstance(
+                        serverOnlyCustomSuggestion.getClassLoader(),
+                        new Class<?>[]{serverOnlyCustomSuggestion},
+                        (p, method, args) -> {
+                            String name = method.getName();
+                            if (method.getDeclaringClass() == Object.class) {
+                                return switch (name) {
+                                    case "equals" -> args != null && args.length == 1 && p == args[0];
+                                    case "hashCode" -> System.identityHashCode(p);
+                                    case "toString" -> "BrigadierCommandAdapter.Mc264ServerOnlySuggestion";
+                                    default -> null;
+                                };
+                            }
+                            if (method.isDefault()) {
+                                return InvocationHandler.invokeDefault(p, method, args);
+                            }
+                            if ("generate".equals(name) && args != null && args.length == 3) {
+                                Object server = args[0];
+                                CommandContext<Object> suggestionCtx = (CommandContext<Object>) args[1];
+                                SuggestionsBuilder builder = (SuggestionsBuilder) args[2];
+                                Object cmdSource = resolveCommandSource(server, suggestionCtx.getSource());
+                                CommandContext<S> rebound = (CommandContext<S>) suggestionCtx.copyFor(cmdSource);
+                                return delegate.getSuggestions(rebound, builder);
+                            }
+                            throw new UnsupportedOperationException(
+                                    "Unexpected ServerOnlyCustomSuggestion method: " + method);
+                        });
+                return (SuggestionProvider<S>) suggestionProvidersServerOnly.invoke(null, proxy);
+            } catch (Throwable t) {
+                java.util.logging.Logger.getLogger("RTP").log(java.util.logging.Level.WARNING,
+                        "[RTP] SuggestionProviders.serverOnly() wrap failed; falling back to raw SuggestionProvider: "
+                                + t.getClass().getSimpleName() + ": " + t.getMessage(), t);
+                return delegate;
+            }
+        }
+
+        Object resolveCommandSource(Object server, Object suggestionSource) {
+            if (suggestionSource != null && suggestionContextEntity != null) {
+                try {
+                    Object entity = suggestionContextEntity.invoke(suggestionSource);
+                    if (entity != null) {
+                        Object stack = invokeCreateCommandSourceStack(entity);
+                        if (stack != null) {
+                            return stack;
+                        }
+                    }
+                } catch (Throwable t) {
+                    java.util.logging.Logger.getLogger("RTP").log(java.util.logging.Level.FINE,
+                            "[RTP] Failed to resolve entity CommandSourceStack from SuggestionContext: "
+                                    + t.getClass().getSimpleName() + ": " + t.getMessage());
+                }
+            }
+            if (server != null) {
+                try {
+                    Object stack = invokeCreateCommandSourceStack(server);
+                    if (stack != null) {
+                        return stack;
+                    }
+                } catch (Throwable t) {
+                    java.util.logging.Logger.getLogger("RTP").log(java.util.logging.Level.FINE,
+                            "[RTP] Failed to resolve server CommandSourceStack in MC 26.4 suggestions: "
+                                    + t.getClass().getSimpleName() + ": " + t.getMessage());
+                }
+            }
+            return suggestionSource;
+        }
+
+        private static Object invokeCreateCommandSourceStack(Object target) throws ReflectiveOperationException {
+            return target.getClass().getMethod("createCommandSourceStack").invoke(target);
         }
     }
 

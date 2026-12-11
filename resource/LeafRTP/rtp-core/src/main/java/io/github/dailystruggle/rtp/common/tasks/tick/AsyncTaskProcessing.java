@@ -25,14 +25,21 @@ public final class AsyncTaskProcessing extends RTPRunnable {
   private static final Semaphore stepSemaphore = new Semaphore(1);
   private static final Semaphore futuresSemaphore = new Semaphore(1);
 
-  /** Pulse runs longer than this are reported once as a stall (REQ-RTP-S-004 visibility). */
+  /** Pulse runs longer than this are reported as a stall (REQ-RTP-S-004 visibility). */
   static final long STALL_WARN_NANOS = TimeUnit.SECONDS.toNanos(5);
+
+  /** Minimum interval between repeated stall diagnostics while the same pulse stays wedged. */
+  static final long STALL_REPEAT_WARN_NANOS = TimeUnit.SECONDS.toNanos(30);
+
+  private static final int MAX_STALL_STACK_FRAMES = 20;
 
   // Non-overlap guard: the platform fires this pulse every tick regardless of whether the
   // previous one finished, so a slow pulse would otherwise stack one worker per tick.
   private static final AtomicBoolean pulseActive = new AtomicBoolean();
   private static final AtomicLong pulseStartNanos = new AtomicLong();
-  private static final AtomicBoolean stallReported = new AtomicBoolean();
+  private static final AtomicLong lastStallWarnNanos = new AtomicLong();
+  private static final AtomicLong lastPulseCompletedNanos = new AtomicLong();
+  private static volatile Thread pulseOwner;
 
   static {
     if (ComputeGovernor.active().signalSource() == null) {
@@ -57,28 +64,110 @@ public final class AsyncTaskProcessing extends RTPRunnable {
 
   @Override
   public void run() {
+    long now = System.nanoTime();
     if (!pulseActive.compareAndSet(false, true)) {
-      long started = pulseStartNanos.get();
-      long elapsed = System.nanoTime() - started;
-      // started == 0: the owner won the CAS but has not stamped its start yet.
-      if (started != 0L && elapsed > STALL_WARN_NANOS && stallReported.compareAndSet(false, true)) {
-        RTPRuntime.log(Level.WARNING, "[RTP] async pulse has not completed after "
-            + TimeUnit.NANOSECONDS.toMillis(elapsed) + "ms; skipping ticks until it finishes");
-      }
+      maybeLogStall(now);
       return;
     }
-    pulseStartNanos.set(System.nanoTime());
-    stallReported.set(false);
+    long stamp = (now == 0L) ? 1L : now;
+    pulseOwner = Thread.currentThread();
+    pulseStartNanos.set(stamp);
+    lastStallWarnNanos.set(0L);
     try {
       runPulse();
+    } catch (Throwable t) {
+      RTPRuntime.log(Level.SEVERE, "[RTP] Uncaught error in async pulse", t);
+      if (t instanceof VirtualMachineError) {
+        throw (VirtualMachineError) t;
+      }
     } finally {
+      long finished = System.nanoTime();
+      lastPulseCompletedNanos.set(finished == 0L ? 1L : finished);
+      pulseStartNanos.set(0L);
+      pulseOwner = null;
       pulseActive.set(false);
     }
+  }
+
+  private static void maybeLogStall(long now) {
+    long started = pulseStartNanos.get();
+    // started == 0: the owner won the CAS but has not stamped its start yet.
+    if (started == 0L) return;
+    long elapsed = now - started;
+    if (elapsed <= STALL_WARN_NANOS) return;
+    long prevWarn = lastStallWarnNanos.get();
+    if (prevWarn != 0L && (now - prevWarn) < STALL_REPEAT_WARN_NANOS) return;
+    long stamp = (now == 0L) ? 1L : now;
+    if (!lastStallWarnNanos.compareAndSet(prevWarn, stamp)) return;
+    RTPRuntime.log(Level.WARNING, formatStallMessage(elapsed, pulseOwner));
+  }
+
+  private static String formatStallMessage(long elapsedNanos, Thread owner) {
+    StringBuilder sb = new StringBuilder(256);
+    sb.append("[RTP] async pulse has not completed after ")
+        .append(TimeUnit.NANOSECONDS.toMillis(elapsedNanos))
+        .append("ms; skipping ticks until it finishes (owner=");
+    if (owner == null) {
+      sb.append("<unknown>)");
+      return sb.toString();
+    }
+    sb.append(owner.getName()).append(", state=").append(owner.getState()).append(')');
+    StackTraceElement[] trace = owner.getStackTrace();
+    int limit = Math.min(trace.length, MAX_STALL_STACK_FRAMES);
+    for (int i = 0; i < limit; i++) {
+      sb.append("\n  at ").append(trace[i]);
+    }
+    if (trace.length > limit) {
+      sb.append("\n  ... (").append(trace.length - limit).append(" more frames)");
+    }
+    return sb.toString();
   }
 
   /** @return true while a pulse is executing; visible for tests. */
   static boolean isPulseActive() {
     return pulseActive.get();
+  }
+
+  /** @return elapsed nanoseconds of an active pulse, or {@code 0} when idle or unstamped. */
+  public static long activePulseElapsedNanos(long nowNanos) {
+    if (!pulseActive.get()) return 0L;
+    long started = pulseStartNanos.get();
+    if (started == 0L) return 0L;
+    return Math.max(0L, nowNanos - started);
+  }
+
+  /** @return true when an active async pulse has exceeded {@link #STALL_WARN_NANOS}. */
+  public static boolean isPulseStalled(long nowNanos) {
+    return activePulseElapsedNanos(nowNanos) > STALL_WARN_NANOS;
+  }
+
+  /** @return name of the thread executing the active async pulse, or {@code "<unknown>"} when idle. */
+  public static String pulseOwnerName() {
+    Thread owner = pulseOwner;
+    return owner == null ? "<unknown>" : owner.getName();
+  }
+
+  /** @return monotonic timestamp of the latest completed pulse, or {@code 0} before the first completes. */
+  public static long lastPulseCompletedNanos() {
+    return lastPulseCompletedNanos.get();
+  }
+
+  /** Shifts the active pulse start timestamp backward for deterministic stall tests. */
+  static void shiftPulseStartForTesting(long deltaNanos) {
+    long started = pulseStartNanos.get();
+    if (started != 0L) {
+      long shifted = started - deltaNanos;
+      pulseStartNanos.set(shifted == 0L ? -1L : shifted);
+    }
+  }
+
+  /** Shifts the last stall warning timestamp backward for deterministic repeat-warning tests. */
+  static void shiftLastStallWarnForTesting(long deltaNanos) {
+    long prev = lastStallWarnNanos.get();
+    if (prev != 0L) {
+      long shifted = prev - deltaNanos;
+      lastStallWarnNanos.set(shifted == 0L ? -1L : shifted);
+    }
   }
 
   /** Restarts the region rotation so the next pulse takes a turn; visible for tests. */

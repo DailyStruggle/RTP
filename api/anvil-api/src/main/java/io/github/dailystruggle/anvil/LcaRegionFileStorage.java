@@ -10,6 +10,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -27,6 +28,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicLongArray;
 
 /**
  * Disk-backed `.lca` region-folder storage manager and `RegionFile` stream hook
@@ -214,7 +216,21 @@ public final class LcaRegionFileStorage implements Closeable, AutoCloseable {
     private final AtomicLong readOnlySequentialReadAheadCount = new AtomicLong();
     private final ConcurrentHashMap<Long, CompletableFuture<LcaRegionWriter.LcaLiveArchive>> openingRegions =
             new ConcurrentHashMap<>();
+    /**
+     * Non-blocking in-memory chunk presence classification returned by
+     * {@link #tryCheckPresenceNonBlocking(int, int)} ({@code goldleaf-ADR-040}, {@code S-005}).
+     */
+    public enum PresenceState {
+        PRESENT,
+        ABSENT,
+        UNKNOWN_COLD_REGION
+    }
+
     private final Set<Long> knownMissingRegions = ConcurrentHashMap.newKeySet();
+    private final Set<Long> knownPresentRegionFiles = ConcurrentHashMap.newKeySet();
+    private final boolean regionIndexSeeded;
+    private final ConcurrentHashMap<Long, AtomicLongArray> regionPresenceBitsets =
+            new ConcurrentHashMap<>(64);
     private final AtomicLong migratedRegionCount = new AtomicLong();
     private final AtomicBoolean closed = new AtomicBoolean(false);
 
@@ -290,6 +306,88 @@ public final class LcaRegionFileStorage implements Closeable, AutoCloseable {
         boolean defaultBuffered = isDefaultBufferedIoEnabled();
         this.bufferedWriteBackEnabled = defaultBuffered;
         this.sequentialReadAheadEnabled = defaultBuffered;
+        this.regionIndexSeeded = seedPresentRegionFiles(
+                storageDirectory, autoMigrateLegacy, knownPresentRegionFiles);
+    }
+
+    private static boolean seedPresentRegionFiles(
+            Path dir, boolean includeLegacy, Set<Long> target
+    ) {
+        if (!Files.exists(dir)) {
+            return true;
+        }
+        if (!Files.isDirectory(dir)) {
+            return false;
+        }
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir)) {
+            for (Path entry : stream) {
+                Path fileName = entry.getFileName();
+                if (fileName == null) {
+                    continue;
+                }
+                String name = fileName.toString();
+                if (!name.startsWith("r.")) {
+                    continue;
+                }
+                int extStart = -1;
+                if (name.endsWith(".lca")) {
+                    extStart = name.length() - 4;
+                } else if (includeLegacy) {
+                    if (name.endsWith(".mca")) {
+                        extStart = name.length() - 4;
+                    } else if (name.endsWith(".linear")) {
+                        extStart = name.length() - 7;
+                    } else if (name.endsWith(".b_linear")) {
+                        extStart = name.length() - 9;
+                    }
+                }
+                if (extStart <= 2) {
+                    continue;
+                }
+                int dotMid = name.indexOf('.', 2);
+                if (dotMid <= 2 || dotMid >= extStart - 1) {
+                    continue;
+                }
+                long rxParsed = parseDecimalIntOrSentinel(name, 2, dotMid);
+                long rzParsed = parseDecimalIntOrSentinel(name, dotMid + 1, extStart);
+                if (rxParsed != Long.MIN_VALUE && rzParsed != Long.MIN_VALUE) {
+                    target.add(packRegionKey((int) rxParsed, (int) rzParsed));
+                }
+            }
+            return true;
+        } catch (IOException ex) {
+            // Fail closed: fall back to UNKNOWN_COLD_REGION probes if directory listing fails (S-004)
+            return false;
+        }
+    }
+
+    private static long parseDecimalIntOrSentinel(String s, int start, int end) {
+        if (start >= end) {
+            return Long.MIN_VALUE;
+        }
+        int idx = start;
+        boolean neg = false;
+        char first = s.charAt(idx);
+        if (first == '-') {
+            neg = true;
+            idx++;
+            if (idx >= end) {
+                return Long.MIN_VALUE;
+            }
+        }
+        long acc = 0L;
+        for (; idx < end; idx++) {
+            char c = s.charAt(idx);
+            if (c < '0' || c > '9') {
+                return Long.MIN_VALUE;
+            }
+            acc = acc * 10L + (c - '0');
+            if (acc > 0x8000_0000L) {
+                return Long.MIN_VALUE;
+            }
+        }
+        long signed = neg ? -acc : acc;
+        return (signed >= Integer.MIN_VALUE && signed <= Integer.MAX_VALUE) ? signed : Long.MIN_VALUE;
     }
 
     /** Returns {@code true} if either buffered write-back or adaptive sequential read-ahead is enabled. */
@@ -754,21 +852,127 @@ public final class LcaRegionFileStorage implements Closeable, AutoCloseable {
         }
         LcaRegionReader.CachedFileHeader fast = LcaRegionReader.peekCachedFileHeader(lcaFile);
         if (fast != null) {
+            populatePresenceBitset(key, fast);
             return fast;
         }
         FileChannel ch = getOrOpenReadChannel(regionX, regionZ, lcaFile);
         if (ch != null) {
             try {
-                return LcaRegionReader.getOrLoadFileHeader(lcaFile, ch);
+                LcaRegionReader.CachedFileHeader loaded = LcaRegionReader.getOrLoadFileHeader(lcaFile, ch);
+                if (loaded != null) {
+                    populatePresenceBitset(key, loaded);
+                }
+                return loaded;
             } catch (java.nio.channels.ClosedChannelException race) {
                 synchronized (regionLock(key)) {
                     closeReadChannel(key);
                     FileChannel fresh = getOrOpenReadChannel(regionX, regionZ, lcaFile);
-                    return fresh != null ? LcaRegionReader.getOrLoadFileHeader(lcaFile, fresh) : null;
+                    LcaRegionReader.CachedFileHeader loaded = fresh != null ? LcaRegionReader.getOrLoadFileHeader(lcaFile, fresh) : null;
+                    if (loaded != null) {
+                        populatePresenceBitset(key, loaded);
+                    }
+                    return loaded;
                 }
             }
         }
         return null;
+    }
+
+    /**
+     * Strictly non-blocking, zero-I/O in-memory chunk presence probe safe for Folia region tick
+     * threads ({@code goldleaf-ADR-040}, {@code S-005}).
+     */
+    public PresenceState tryCheckPresenceNonBlocking(int chunkX, int chunkZ) {
+        int regionX = chunkX >> 5;
+        int regionZ = chunkZ >> 5;
+        long key = packRegionKey(regionX, regionZ);
+        if (knownMissingRegions.contains(key)) {
+            return PresenceState.ABSENT;
+        }
+        int rx = chunkX & 31;
+        int rz = chunkZ & 31;
+        AtomicLongArray bits = regionPresenceBitsets.get(key);
+        if (bits != null) {
+            int slot = (rz << 5) | rx;
+            return ((bits.get(slot >>> 6) & (1L << (slot & 63))) != 0L)
+                    ? PresenceState.PRESENT
+                    : PresenceState.ABSENT;
+        }
+        LcaRegionWriter.LcaLiveArchive cached = regionCache.get(key);
+        if (cached != null) {
+            populatePresenceBitset(key, cached);
+            return cached.hasChunk(rx, rz) ? PresenceState.PRESENT : PresenceState.ABSENT;
+        }
+        Path lcaFile = storageDirectory.resolve("r." + regionX + "." + regionZ + ".lca");
+        LcaRegionReader.CachedFileHeader fast = LcaRegionReader.peekCachedFileHeader(lcaFile);
+        if (fast != null) {
+            knownPresentRegionFiles.add(key);
+            populatePresenceBitset(key, fast);
+            return fast.isOccupied(rx, rz) ? PresenceState.PRESENT : PresenceState.ABSENT;
+        }
+        if (regionIndexSeeded && !knownPresentRegionFiles.contains(key)) {
+            return PresenceState.ABSENT;
+        }
+        return PresenceState.UNKNOWN_COLD_REGION;
+    }
+
+    private void populatePresenceBitset(long regionKey, LcaRegionReader.CachedFileHeader header) {
+        if (header == null) {
+            return;
+        }
+        AtomicLongArray bits = new AtomicLongArray(16);
+        for (int rz = 0; rz < 32; rz++) {
+            for (int rx = 0; rx < 32; rx++) {
+                if (header.isOccupied(rx, rz)) {
+                    int slot = (rz << 5) | rx;
+                    int word = slot >>> 6;
+                    bits.set(word, bits.get(word) | (1L << (slot & 63)));
+                }
+            }
+        }
+        regionPresenceBitsets.put(regionKey, bits);
+    }
+
+    private void populatePresenceBitset(long regionKey, LcaRegionWriter.LcaLiveArchive archive) {
+        if (archive == null) {
+            return;
+        }
+        AtomicLongArray bits = new AtomicLongArray(16);
+        for (int rz = 0; rz < 32; rz++) {
+            for (int rx = 0; rx < 32; rx++) {
+                if (archive.hasChunk(rx, rz)) {
+                    int slot = (rz << 5) | rx;
+                    int word = slot >>> 6;
+                    bits.set(word, bits.get(word) | (1L << (slot & 63)));
+                }
+            }
+        }
+        regionPresenceBitsets.put(regionKey, bits);
+    }
+
+    private void markChunkPresence(int chunkX, int chunkZ, boolean present) {
+        long key = packRegionKey(chunkX >> 5, chunkZ >> 5);
+        if (present) {
+            knownPresentRegionFiles.add(key);
+            knownMissingRegions.remove(key);
+        }
+        AtomicLongArray bits = regionPresenceBitsets.get(key);
+        if (bits == null) {
+            if (!present) {
+                return;
+            }
+            bits = regionPresenceBitsets.computeIfAbsent(key, k -> new AtomicLongArray(16));
+        }
+        int slot = ((chunkZ & 31) << 5) | (chunkX & 31);
+        int word = slot >>> 6;
+        long mask = 1L << (slot & 63);
+        while (true) {
+            long cur = bits.get(word);
+            long next = present ? (cur | mask) : (cur & ~mask);
+            if (cur == next || bits.compareAndSet(word, cur, next)) {
+                return;
+            }
+        }
     }
 
     /**
@@ -1233,7 +1437,13 @@ public final class LcaRegionFileStorage implements Closeable, AutoCloseable {
         int rz = chunkZ & 31;
         Path lcaFile = storageDirectory.resolve("r." + regionX + "." + regionZ + ".lca");
         LcaRegionReader.CachedFileHeader header = resolveReadHeader(regionX, regionZ, lcaFile);
-        if (header == null || !header.isOccupied(rx, rz)) {
+        if (header == null) {
+            if (!autoMigrateLegacy) {
+                knownMissingRegions.add(key);
+            }
+            return null;
+        }
+        if (!header.isOccupied(rx, rz)) {
             return null;
         }
         try {
@@ -1353,7 +1563,7 @@ public final class LcaRegionFileStorage implements Closeable, AutoCloseable {
         int regionX = chunkX >> 5;
         int regionZ = chunkZ >> 5;
         LcaRegionWriter.LcaLiveArchive archive = getOrOpenRegion(regionX, regionZ, true);
-        return archive.spliceAndCommitChunkFrameCoW(
+        byte[] spliced = archive.spliceAndCommitChunkFrameCoW(
                 chunkX & 31,
                 chunkZ & 31,
                 coldChunkFrame,
@@ -1363,6 +1573,8 @@ public final class LcaRegionFileStorage implements Closeable, AutoCloseable {
                 updatedSectionBlockLight,
                 updatedResidualNbtOrNull
         );
+        markChunkPresence(chunkX, chunkZ, true);
+        return spliced;
     }
 
     /**
@@ -1452,6 +1664,7 @@ public final class LcaRegionFileStorage implements Closeable, AutoCloseable {
         synchronized (regionLock(key)) {
             LcaRegionWriter.LcaLiveArchive archive = getOrOpenRegionLocked(regionX, regionZ, true);
             written = archive.saveChunkCoW(chunkX & 31, chunkZ & 31, chunkRoot);
+            markChunkPresence(chunkX, chunkZ, true);
         }
         evictExcessRegions(key);
         return written;
@@ -1507,6 +1720,7 @@ public final class LcaRegionFileStorage implements Closeable, AutoCloseable {
                     sectionBlockLight,
                     residualMetadataTailBytes
             );
+            markChunkPresence(chunkX, chunkZ, true);
         }
         evictExcessRegions(key);
         return written;
@@ -1594,6 +1808,7 @@ public final class LcaRegionFileStorage implements Closeable, AutoCloseable {
                     sectionBlockLight,
                     residualMetadataTailBytes
             );
+            markChunkPresence(chunkX, chunkZ, true);
         }
         evictExcessRegions(key);
         return written;
@@ -1662,6 +1877,7 @@ public final class LcaRegionFileStorage implements Closeable, AutoCloseable {
                         residualMetadataTailBytes,
                         onFlushComplete
                 );
+                markChunkPresence(chunkX, chunkZ, true);
             }
         } finally {
             if (!delegated && onFlushComplete != null) {
@@ -1723,6 +1939,7 @@ public final class LcaRegionFileStorage implements Closeable, AutoCloseable {
         synchronized (regionLock(key)) {
             LcaRegionWriter.LcaLiveArchive archive = getOrOpenRegionLocked(regionX, regionZ, true);
             written = archive.saveChunkNbtBytes(chunkX & 31, chunkZ & 31, uncompressedNbtBytes, offset, length);
+            markChunkPresence(chunkX, chunkZ, true);
         }
         evictExcessRegions(key);
         return written;
@@ -1815,6 +2032,7 @@ public final class LcaRegionFileStorage implements Closeable, AutoCloseable {
         synchronized (regionLock(key)) {
             LcaRegionWriter.LcaLiveArchive archive = getOrOpenRegionLocked(regionX, regionZ, true);
             written = archive.commitPreEncodedChunkCoW(chunkX & 31, chunkZ & 31, preEncodedSlabBytes);
+            markChunkPresence(chunkX, chunkZ, true);
         }
         evictExcessRegions(key);
         return written;
@@ -1857,6 +2075,9 @@ public final class LcaRegionFileStorage implements Closeable, AutoCloseable {
                 return false;
             }
             removed = archive.removeChunk(chunkX & 31, chunkZ & 31);
+            if (removed) {
+                markChunkPresence(chunkX, chunkZ, false);
+            }
         }
         evictExcessRegions(key);
         return removed;
@@ -1963,6 +2184,7 @@ public final class LcaRegionFileStorage implements Closeable, AutoCloseable {
                     lcd2Level, storageKind, LcaRegionWriter.DEFAULT_ROOT_DICT_CAPACITY_BYTES);
         }
         knownMissingRegions.remove(key);
+        knownPresentRegionFiles.add(key);
         closed.set(false);
         result.configureBufferedWriteBack(bufferedWriteBackEnabled, writeBackMaxChunks, writeBackMaxBytes);
         result.configureSequentialReadAhead(sequentialReadAheadEnabled, readAheadTriggerReads, readAheadMaxBytes);
@@ -1976,6 +2198,7 @@ public final class LcaRegionFileStorage implements Closeable, AutoCloseable {
             result.bindPrioritizedBiomeDictionary(bioDict);
         }
         regionCache.put(key, result);
+        populatePresenceBitset(key, result);
         // Close any read channel opened concurrently while openLiveArchive was running
         closeReadChannel(key);
         regionEvictionQueue.offer(key);
@@ -2118,6 +2341,7 @@ public final class LcaRegionFileStorage implements Closeable, AutoCloseable {
         synchronized (regionLock(key)) {
             closeReadChannel(key);
             recentRegionKeys.remove(key);
+            regionPresenceBitsets.remove(key);
             LcaRegionWriter.LcaLiveArchive archive = regionCache.get(key);
             if (archive != null) {
                 try {
@@ -2183,6 +2407,7 @@ public final class LcaRegionFileStorage implements Closeable, AutoCloseable {
         readAheadRegionDirectSizes.clear();
         readAheadDirectEvictionQueue.clear();
         readAheadDirectTotalBytes.set(0L);
+        regionPresenceBitsets.clear();
         IOException firstEx = null;
         for (FileChannel ch : readChannels) {
             if (ch != null) {

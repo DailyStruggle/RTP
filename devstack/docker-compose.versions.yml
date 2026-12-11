@@ -47,7 +47,7 @@ services:
       <<: *server-env
       MEMORY: 3G
       TYPE: PAPER
-      VERSION: "26.3"
+      VERSION: "26.4"
     ports:
       - "127.0.0.1:25595:25565"
     volumes:
@@ -79,7 +79,7 @@ services:
       <<: *server-env
       MEMORY: 6G
       TYPE: FABRIC
-      VERSION: "26.3"
+      VERSION: "26.4"
       MODRINTH_PROJECTS: fabric-api
     ports:
       - "127.0.0.1:25597:25565"

@@ -1325,6 +1325,16 @@
       "remediation": "Inspect active chunk ticket counts and activeChunkCap / memory tracker diagnostics (S-002)."
     },
     {
+      "id": 1805,
+      "ns": "RTP",
+      "key": "RTP_CBIT_ASYNC_PULSE_STALLED",
+      "severity": "WARNING",
+      "tier": "CBIT",
+      "subsystem": "pipeline",
+      "messageKey": "",
+      "remediation": "Inspect server logs for the stalled async pulse owner stack trace and check blocking hooks or plugins (REQ-RTP-S-004)."
+    },
+    {
       "id": 1811,
       "ns": "RTP",
       "key": "RTP_CBIT_LIFECYCLE_CLEANUP_DEGRADED",

@@ -6,7 +6,7 @@ import io.github.dailystruggle.rtp.api.world.RTPLocation;
 import io.github.dailystruggle.rtp.api.world.RTPWorld;
 import io.github.dailystruggle.rtp.common.commands.base.BaseRTPCmdImpl;
 import io.github.dailystruggle.rtp.common.runtime.RTPRuntime;
-import io.github.dailystruggle.rtp.common.selection.region.selectors.memory.shapes.Square;
+import io.github.dailystruggle.rtp.common.selection.region.selectors.memory.shapes.MemoryShape;
 import io.github.dailystruggle.rtp.common.selection.region.selectors.memory.shapes.enums.GenericMemoryShapeParams;
 import io.github.dailystruggle.rtp.common.selection.region.selectors.shapes.Shape;
 import io.github.dailystruggle.rtp.common.selection.worldborder.WorldBorder;
@@ -102,15 +102,22 @@ public class TestWorldOpsCmd extends BaseRTPCmdImpl {
       return r;
     }
 
-    // Determine center coordinates from shape if available
+    // Determine center coordinates from block bounds or shape if available
     int centerX = 0;
     int centerZ = 0;
     try {
-      if (border.getShape() != null) {
+      WorldBorder.BlockBounds bounds = border.getBlockBounds();
+      if (bounds != null) {
+        centerX = (int) Math.floor(bounds.centerXBlocks());
+        centerZ = (int) Math.floor(bounds.centerZBlocks());
+      } else if (border.getShape() != null) {
         Shape<?> shape = border.getShape().get();
-        if (shape instanceof Square square) {
-          centerX = (int) (square.getNumber(GenericMemoryShapeParams.centerX, 0L).longValue() * 16L);
-          centerZ = (int) (square.getNumber(GenericMemoryShapeParams.centerZ, 0L).longValue() * 16L);
+        if (shape instanceof MemoryShape<?> ms && ms.myClass == GenericMemoryShapeParams.class) {
+          @SuppressWarnings("unchecked")
+          MemoryShape<GenericMemoryShapeParams> memShape =
+              (MemoryShape<GenericMemoryShapeParams>) ms;
+          centerX = (int) (memShape.getNumber(GenericMemoryShapeParams.centerX, 0L).longValue() * 16L);
+          centerZ = (int) (memShape.getNumber(GenericMemoryShapeParams.centerZ, 0L).longValue() * 16L);
         }
       }
     } catch (Throwable ignored) {

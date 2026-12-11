@@ -312,36 +312,11 @@ public final class V26_3_R1FabricVersionAdapter implements FabricVersionAdapter 
     public @Nullable io.github.dailystruggle.rtp.common.selection.worldborder.WorldBorder
             createNativeWorldBorder(Object serverLevel) {
         if (!(serverLevel instanceof ServerLevel sl)) return null;
-        net.minecraft.world.level.border.WorldBorder mcBorder = sl.getWorldBorder();
-        return new io.github.dailystruggle.rtp.common.selection.worldborder.WorldBorder(
+        return io.github.dailystruggle.rtp.common.selection.worldborder.WorldBorder.fromBlockBounds(
                 () -> {
-                    io.github.dailystruggle.rtp.common.selection.region.selectors.shapes.Shape<?> shape =
-                            (io.github.dailystruggle.rtp.common.selection.region.selectors.shapes.Shape<?>)
-                                    io.github.dailystruggle.rtp.common.factory.FactoryRegistry
-                                            .get(io.github.dailystruggle.rtp.common.factory.FactoryNames.shape)
-                                            .get("SQUARE");
-                    if (shape instanceof io.github.dailystruggle.rtp.common.selection
-                            .region.selectors.memory.shapes.MemoryShape<?> ms
-                            && ms.myClass == io.github.dailystruggle.rtp.common.selection.region
-                                    .selectors.memory.shapes.enums.GenericMemoryShapeParams.class) {
-                        @SuppressWarnings("unchecked")
-                        io.github.dailystruggle.rtp.common.selection.region.selectors.shapes.Shape<
-                                io.github.dailystruggle.rtp.common.selection.region
-                                        .selectors.memory.shapes.enums.GenericMemoryShapeParams> square =
-                                (io.github.dailystruggle.rtp.common.selection.region.selectors.shapes.Shape<
-                                        io.github.dailystruggle.rtp.common.selection.region
-                                                .selectors.memory.shapes.enums.GenericMemoryShapeParams>) shape;
-                        square.set(io.github.dailystruggle.rtp.common.selection.region
-                                        .selectors.memory.shapes.enums.GenericMemoryShapeParams.radius,
-                                (long) (mcBorder.getSize() / 32.0));
-                        square.set(io.github.dailystruggle.rtp.common.selection.region
-                                        .selectors.memory.shapes.enums.GenericMemoryShapeParams.centerX,
-                                (long) (mcBorder.getCenterX() / 16.0));
-                        square.set(io.github.dailystruggle.rtp.common.selection.region
-                                        .selectors.memory.shapes.enums.GenericMemoryShapeParams.centerZ,
-                                (long) (mcBorder.getCenterZ() / 16.0));
-                    }
-                    return shape;
+                    net.minecraft.world.level.border.WorldBorder mcBorder = sl.getWorldBorder();
+                    return new io.github.dailystruggle.rtp.common.selection.worldborder.WorldBorder.BlockBounds(
+                            mcBorder.getSize() / 2.0, mcBorder.getCenterX(), mcBorder.getCenterZ());
                 },
                 rtpLocation -> sl.getWorldBorder().isWithinBounds(
                         (double) rtpLocation.x(), (double) rtpLocation.z()));

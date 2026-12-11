@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import ast as py_ast
 import fnmatch
+import io
 import json
 import os
 import pathlib
@@ -36,6 +37,7 @@ import sqlite3
 import subprocess
 import sys
 import time
+import tokenize
 from typing import Any
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -465,7 +467,11 @@ def parse_java_ast_surface(text: str) -> dict[str, Any]:
     stripped = _strip_c_style_comments_and_strings(text, strip_strings=True)
     pkg_m = _JAVA_PKG_RE.search(stripped)
     package_name = pkg_m.group(1) if pkg_m else ""
-    imports = _JAVA_IMPORT_RE.findall(stripped)
+    imports: list[str] = []
+    import_lines: list[int] = []
+    for m_imp in _JAVA_IMPORT_RE.finditer(stripped):
+        imports.append(m_imp.group(1))
+        import_lines.append(stripped.count("\n", 0, m_imp.end()) + 1)
 
     types: dict[str, dict[str, Any]] = {}
     type_order: list[str] = []
@@ -536,6 +542,7 @@ def parse_java_ast_surface(text: str) -> dict[str, Any]:
     return {
         "package": package_name,
         "imports": imports,
+        "import_lines": import_lines,
         "primary_type": primary_type,
         "types": types,
         "methods": all_methods,
@@ -564,15 +571,58 @@ def parse_js_html_surface(text: str) -> dict[str, Any]:
     }
 
 
+def _strip_python_comments_and_strings(text: str) -> str:
+    """Blanks Python comments, string literals, and f-string literal segments while preserving line numbers."""
+    lines = text.splitlines(keepends=True)
+    if not lines:
+        return text
+    offsets: list[int] = [0]
+    pos = 0
+    for ln in lines:
+        offsets.append(pos)
+        pos += len(ln)
+    offsets.append(pos)
+    chars = list(text)
+    strip_types = {tokenize.COMMENT, tokenize.STRING}
+    for attr in ("FSTRING_START", "FSTRING_MIDDLE", "FSTRING_END"):
+        val = getattr(tokenize, attr, None)
+        if val is not None:
+            strip_types.add(val)
+    try:
+        for tok in tokenize.generate_tokens(io.StringIO(text).readline):
+            if tok.type in strip_types:
+                srow, scol = tok.start
+                erow, ecol = tok.end
+                if srow < len(offsets) and erow < len(offsets):
+                    start_idx = offsets[srow] + scol
+                    end_idx = offsets[erow] + ecol
+                    for i in range(start_idx, min(end_idx, len(chars))):
+                        if chars[i] not in ("\n", "\r"):
+                            chars[i] = " "
+    except (tokenize.TokenError, IndentationError):
+        return text
+    return "".join(chars)
+
+
 def parse_python_ast_surface(text: str) -> dict[str, Any]:
-    """Extracts Python classes, methods, top-level functions, and imports via stdlib ast."""
+    """Extracts Python classes, methods, top-level functions, imports (with lines), and stripped code."""
     classes: dict[str, list[str]] = {}
     functions: set[str] = set()
     imports: list[str] = []
+    import_lines: list[int] = []
+    import_alias_lines: list[int] = []
+    stripped = _strip_python_comments_and_strings(text)
     try:
         tree = py_ast.parse(text)
     except SyntaxError:
-        return {"classes": classes, "functions": functions, "imports": imports}
+        return {
+            "classes": classes,
+            "functions": functions,
+            "imports": imports,
+            "import_lines": import_lines,
+            "import_alias_lines": import_alias_lines,
+            "stripped_code": stripped,
+        }
     for node in tree.body:
         if isinstance(node, (py_ast.FunctionDef, py_ast.AsyncFunctionDef)):
             functions.add(node.name)
@@ -585,11 +635,22 @@ def parse_python_ast_surface(text: str) -> dict[str, Any]:
         elif isinstance(node, py_ast.Import):
             for al in node.names:
                 imports.append(al.name)
+                import_lines.append(node.lineno)
+                import_alias_lines.append(getattr(al, "lineno", None) or node.lineno)
         elif isinstance(node, py_ast.ImportFrom):
             mod = node.module or ""
             for al in node.names:
                 imports.append(f"{mod}.{al.name}" if mod else al.name)
-    return {"classes": classes, "functions": functions, "imports": imports}
+                import_lines.append(node.lineno)
+                import_alias_lines.append(getattr(al, "lineno", None) or node.lineno)
+    return {
+        "classes": classes,
+        "functions": functions,
+        "imports": imports,
+        "import_lines": import_lines,
+        "import_alias_lines": import_alias_lines,
+        "stripped_code": stripped,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -1346,14 +1407,20 @@ def evaluate_adr_contract_block(
                     raw_lines = raw_txt.splitlines()
                     if rp.endswith(".java"):
                         surf = resolver.get_java_surface(rp)
-                        imports = surf["imports"] if surf else []
                     else:
                         surf = resolver.get_py_surface(rp)
-                        imports = surf["imports"] if surf else []
-                    for imp in imports:
+                    imports = surf["imports"] if surf else []
+                    import_lines = surf.get("import_lines", []) if surf else []
+                    import_alias_lines = surf.get("import_alias_lines", []) if surf else []
+                    for idx_imp, imp in enumerate(imports):
                         if any(fnmatch.fnmatch(imp, pat) or imp == pat or (pat.endswith(".*") and imp.startswith(pat[:-1])) for pat in to_pats):
-                            # Check for explicit waiver on the import line
-                            waived = any(imp in ln and _has_explicit_waiver(ln, adr_id) for ln in raw_lines)
+                            # Check for explicit waiver on the exact import (or multiline alias) line
+                            ln_no = import_lines[idx_imp] if idx_imp < len(import_lines) else 0
+                            al_ln = import_alias_lines[idx_imp] if idx_imp < len(import_alias_lines) else 0
+                            waived = (
+                                (1 <= ln_no <= len(raw_lines) and _has_explicit_waiver(raw_lines[ln_no - 1], adr_id))
+                                or (1 <= al_ln <= len(raw_lines) and _has_explicit_waiver(raw_lines[al_ln - 1], adr_id))
+                            )
                             if not waived:
                                 violations.append({
                                     "rule_id": "ADR-CONTRACT-FORBID-IMPORT",
@@ -1386,6 +1453,9 @@ def evaluate_adr_contract_block(
                         clean_code = surf["stripped_code"] if surf else ""
                     elif rp.endswith((".html", ".htm", ".js", ".mjs", ".ts")):
                         surf = resolver.get_js_surface(rp)
+                        clean_code = surf["stripped_code"] if surf else ""
+                    elif rp.endswith(".py"):
+                        surf = resolver.get_py_surface(rp)
                         clean_code = surf["stripped_code"] if surf else ""
                     else:
                         clean_code = raw_txt

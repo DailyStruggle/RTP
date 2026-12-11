@@ -640,6 +640,7 @@ final class PregenTask implements Runnable {
             completeExhausted();
             return;
         }
+        io.github.dailystruggle.rtp.common.bit.PipelineCbitCounters.recordCandidateEvaluated();
 
         // --- shape select + biomeRecall ---
         long l = -1;
@@ -1738,6 +1739,10 @@ final class PregenTask implements Runnable {
         final String resBiome = candidate.biome();
         // --- GlobalRegionVerifiers (non-blocking) ---
         RTPCoords resCoords = new RTPCoords(state.world.name(), finalX, finalY, finalZ);
+        if (state.region != null && state.region.skipClaimChecks()) {
+            continueInline(() -> completeSuccess(finalL, finalX, finalY, finalZ, resBiome, resCoords, reservation));
+            return;
+        }
         GlobalRegionVerifiers.checkGlobalRegionVerifiersDetailed(resCoords)
                 .whenComplete((verResult, verEx) -> {
                     if (verEx != null || verResult == null || !verResult.passed()) {

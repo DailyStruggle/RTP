@@ -2,6 +2,7 @@
 # A cat's territory map. Edit only the right side.
 world: "box"
 worldBorderOverride: "fence_override"
+skipClaimChecks: "ignore_territory_sniff"
 shape: "pounce_shape"
 vert: "vertical_pounce"
 requirePermission: "requires_pets"

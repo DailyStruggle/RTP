@@ -4019,20 +4019,20 @@ public final class LcaSectionBacking {
         private static final int[] EMPTY_TABLE = new int[0];
 
         private volatile int[] table;
-        private volatile int size;
+        private final AtomicInteger size;
 
         SparseDirtyCellMap() {
             this.table = EMPTY_TABLE;
-            this.size = 0;
+            this.size = new AtomicInteger(0);
         }
 
         private SparseDirtyCellMap(int[] table, int size) {
             this.table = table;
-            this.size = size;
+            this.size = new AtomicInteger(size);
         }
 
         int size() {
-            return this.size;
+            return this.size.get();
         }
 
         int capacity() {
@@ -4041,7 +4041,7 @@ public final class LcaSectionBacking {
 
         int stageCode() {
             int cap = this.table.length;
-            if (cap == 0 || this.size == 0) {
+            if (cap == 0 || this.size.get() == 0) {
                 return STAGE_EMPTY;
             }
             if (cap <= LINEAR_8_CAPACITY) {
@@ -4081,11 +4081,12 @@ public final class LcaSectionBacking {
             int maskedPos = pos12 & MAX_POS_12;
             int[] tab = this.table;
             int cap = tab.length;
-            if (cap == 0 || this.size == 0) {
+            int count = this.size.get();
+            if (cap == 0 || count == 0) {
                 return -1;
             }
             if (cap == LINEAR_8_CAPACITY) {
-                int limit = Math.min(this.size, LINEAR_8_CAPACITY);
+                int limit = Math.min(count, LINEAR_8_CAPACITY);
                 for (int i = 0; i < limit; i++) {
                     int entry = tab[i];
                     if (entry != 0 && unpackPos12(entry) == maskedPos) {
@@ -4119,12 +4120,12 @@ public final class LcaSectionBacking {
                 int[] next = new int[LINEAR_8_CAPACITY];
                 next[0] = packed;
                 this.table = next;
-                this.size = 1;
+                this.size.set(1);
                 return -1;
             }
 
             if (cap == LINEAR_8_CAPACITY) {
-                int count = this.size;
+                int count = this.size.get();
                 for (int i = 0; i < count; i++) {
                     int existing = tab[i];
                     if (unpackPos12(existing) == maskedPos) {
@@ -4135,7 +4136,7 @@ public final class LcaSectionBacking {
                 }
                 if (count < LINEAR_8_CAPACITY) {
                     tab[count] = packed;
-                    this.size = count + 1;
+                    this.size.set(count + 1);
                     return -1;
                 }
                 rehashTo(nextCapacity(cap), packed);
@@ -4148,9 +4149,9 @@ public final class LcaSectionBacking {
             for (int probes = 0; probes < cap; probes++) {
                 int existing = tab[slot];
                 if (existing == 0) {
-                    if (this.size < maxLoad) {
+                    if (this.size.get() < maxLoad) {
                         tab[slot] = packed;
-                        this.size++;
+                        this.size.incrementAndGet();
                         return -1;
                     }
                     break;
@@ -4189,20 +4190,20 @@ public final class LcaSectionBacking {
                 if (unpackPos12(newTab[s]) == addPos) {
                     newTab[s] = additionalPackedEntry;
                     this.table = newTab;
-                    this.size = newSize;
+                    this.size.set(newSize);
                     return;
                 }
                 s = (s + 1) & mask;
             }
             newTab[s] = additionalPackedEntry;
             this.table = newTab;
-            this.size = newSize + 1;
+            this.size.set(newSize + 1);
         }
 
         int maxProbeLength() {
             int[] tab = this.table;
             int cap = tab.length;
-            int count = this.size;
+            int count = this.size.get();
             if (cap == 0 || count == 0) {
                 return 0;
             }
@@ -4227,7 +4228,7 @@ public final class LcaSectionBacking {
         int[] toCompactPackedArray() {
             int[] tab = this.table;
             int cap = tab.length;
-            int count = this.size;
+            int count = this.size.get();
             if (cap == 0 || count == 0) {
                 return new int[0];
             }
@@ -4251,11 +4252,12 @@ public final class LcaSectionBacking {
         void forEachEntry(OverlayEntryConsumer consumer) {
             int[] tab = this.table;
             int cap = tab.length;
-            if (cap == 0 || this.size == 0) {
+            int count = this.size.get();
+            if (cap == 0 || count == 0) {
                 return;
             }
             if (cap == LINEAR_8_CAPACITY) {
-                int limit = Math.min(this.size, LINEAR_8_CAPACITY);
+                int limit = Math.min(count, LINEAR_8_CAPACITY);
                 for (int i = 0; i < limit; i++) {
                     int entry = tab[i];
                     if (entry != 0) {
@@ -4272,10 +4274,11 @@ public final class LcaSectionBacking {
         }
 
         SparseDirtyCellMap copy() {
-            if (this.size == 0 || this.table.length == 0) {
+            int count = this.size.get();
+            if (count == 0 || this.table.length == 0) {
                 return new SparseDirtyCellMap();
             }
-            return new SparseDirtyCellMap(Arrays.copyOf(this.table, this.table.length), this.size);
+            return new SparseDirtyCellMap(Arrays.copyOf(this.table, this.table.length), count);
         }
     }
 

@@ -129,6 +129,7 @@ class ClaimPluginStandInLifecycleS003Test {
 
   private PluginManager pluginManager;
   private ServicesManager servicesManager;
+  private World world;
 
   @BeforeEach
   void setUp() throws Exception {
@@ -139,7 +140,7 @@ class ClaimPluginStandInLifecycleS003Test {
     Server server = mock(Server.class);
     pluginManager = mock(PluginManager.class);
     servicesManager = mock(ServicesManager.class);
-    World world = mock(World.class);
+    world = mock(World.class);
     when(world.getName()).thenReturn(WORLD);
     when(server.getVersion()).thenReturn("git-Paper-448 (MC: 1.20.1)");
     when(server.getBukkitVersion()).thenReturn("1.20.1-R0.1-SNAPSHOT");
@@ -340,9 +341,11 @@ class ClaimPluginStandInLifecycleS003Test {
         Field dataStoreField = GriefPrevention.class.getDeclaredField("dataStore");
         dataStoreField.setAccessible(true);
         dataStoreField.set(gp, dataStore);
+        Claim mockClaim = mock(Claim.class);
+        when(mockClaim.getLesserBoundaryCorner()).thenReturn(new Location(world, 0, 64, 0));
         when(dataStore.getClaims(anyInt(), anyInt())).thenAnswer(inv ->
             claimedChunk(WORLD, inv.getArgument(0), inv.getArgument(1))
-                ? List.of(mock(Claim.class)) : Collections.emptyList());
+                ? List.of(mockClaim) : Collections.emptyList());
         setStatic(GriefPrevention.class, "instance", gp);
         when(pluginManager.getPlugin("GriefPrevention")).thenReturn(gp);
       }

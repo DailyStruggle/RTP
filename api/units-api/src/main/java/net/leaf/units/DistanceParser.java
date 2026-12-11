@@ -164,17 +164,17 @@ public final class DistanceParser {
       if (val <= 32.0 && worldBorderRadius >= 256.0) {
         // Check if regions or chunks fits nicely inside the world border
         if (val <= 8.0 && val * 512.0 <= worldBorderRadius) {
-          logAutoInterpret(contextName, val, "blocks", val * 32.0, "regions", val * 512.0, logInfo);
+          logAutoInterpret(contextName, val, "blocks", val, "regions", val * 512.0, "blocks", logInfo);
           return new ParsedDistance(val, SpatialUnit.REGION, false);
         } else if (val * 16.0 <= worldBorderRadius) {
-          logAutoInterpret(contextName, val, "blocks", val, "chunks", val * 16.0, logInfo);
+          logAutoInterpret(contextName, val, "blocks", val, "chunks", val * 16.0, "blocks", logInfo);
           return new ParsedDistance(val, SpatialUnit.CHUNK, false);
         }
       }
     } else if (parsed.unit() == SpatialUnit.CHUNK
         && worldBorderRadius > 0 && val > 512.0 && val * 16.0 > worldBorderRadius && val <= worldBorderRadius) {
       // If default was CHUNK, but value is e.g. 5000 (which would be 80,000 blocks) and exceeds world border
-      logAutoInterpret(contextName, val, "chunks", val / 16.0, "blocks", val, logInfo);
+      logAutoInterpret(contextName, val, "chunks", val, "blocks", val / 16.0, "chunks", logInfo);
       return new ParsedDistance(val, SpatialUnit.BLOCK, false);
     }
 
@@ -182,19 +182,33 @@ public final class DistanceParser {
   }
 
   private static void logAutoInterpret(
-      String context, double origVal, String origUnit, double newVal, String newUnit, double blockEquiv,
+      String context,
+      double origVal,
+      String origUnit,
+      double newVal,
+      String newUnit,
+      double equivVal,
+      String equivUnit,
       Consumer<String> logInfo) {
+    String equivStr = "blocks".equals(equivUnit)
+        ? String.format(Locale.ROOT, "%.0f", equivVal)
+        : formatNumber(equivVal);
     String msg = String.format(
         Locale.ROOT,
-        "[RTP] Auto-interpreted dimensionless %s '%s' from %s to %s %s (%.0f blocks). To specify explicitly, use suffix '%s'.",
+        "[RTP] Auto-interpreted dimensionless %s '%s' from %s to %s %s (%s %s). To specify explicitly, use suffix '%s'.",
         (context != null ? context : "distance"),
-        (origVal == (long) origVal ? String.valueOf((long) origVal) : String.valueOf(origVal)),
+        formatNumber(origVal),
         origUnit,
-        (newVal == (long) newVal ? String.valueOf((long) newVal) : String.valueOf(newVal)),
+        formatNumber(newVal),
         newUnit,
-        blockEquiv,
+        equivStr,
+        equivUnit,
         SpatialUnit.fromString(newUnit) != null ? SpatialUnit.fromString(newUnit).getPrimarySuffix() : newUnit
     );
     logInfo.accept(msg);
+  }
+
+  private static String formatNumber(double value) {
+    return value == (long) value ? String.valueOf((long) value) : String.valueOf(value);
   }
 }

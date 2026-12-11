@@ -4,9 +4,17 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.ParseResults;
+import com.mojang.brigadier.arguments.ArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.context.StringRange;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestion;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import com.mojang.brigadier.tree.ArgumentCommandNode;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import io.github.dailystruggle.commandsapi.common.CommandParameter;
 import io.github.dailystruggle.commandsapi.common.CommandsAPICommand;
@@ -403,5 +411,195 @@ class BrigadierCommandAdapterExtendedTest {
         throwingDispatcher.register(BrigadierCommandAdapter.toBrigadier(paramTree, throwingCtx));
         ParseResults<TestSource> throwingParse = throwingDispatcher.parse("ptree ", src);
         assertNotNull(throwingDispatcher.getCompletionSuggestions(throwingParse).get());
+    }
+
+    @Test
+    @DisplayName("greedy args node preserves Brigadier default requirement predicate for MC 26.4 CommandBox compatibility")
+    void testGreedyArgsPreservesDefaultRequirementPredicate() {
+        StubTreeCmd root = new StubTreeCmd("rtp", null);
+        BrigadierBridgeContext<TestSource> ctx = new BrigadierBridgeContext<>(
+                s -> s.id,
+                (s, p) -> true,
+                (s, m) -> {}
+        );
+        LiteralCommandNode<TestSource> node = BrigadierCommandAdapter.toBrigadier(root, ctx).build();
+        assertNotNull(node.getChild("args"), "root must carry greedy args slot");
+        Predicate<TestSource> defaultPred = LiteralArgumentBuilder.<TestSource>literal("test").getRequirement();
+        assertSame(defaultPred, node.getChild("args").getRequirement(),
+                "args slot must keep Brigadier default predicate rather than overriding with a custom lambda");
+    }
+
+    public interface FakeServerOnlySuggestion {
+        CompletableFuture<Suggestions> generate(Object server, CommandContext<?> ctx, SuggestionsBuilder builder)
+                throws CommandSyntaxException;
+
+        default String marker() {
+            return "default-marker";
+        }
+
+        void unsupportedOp();
+    }
+
+    public static final class FakeMc264Hooks {
+        static final ArgumentType<String> GREEDY = StringArgumentType.greedyString();
+        static FakeServerOnlySuggestion lastWrapped;
+
+        public static ArgumentType<String> greedyString() {
+            return GREEDY;
+        }
+
+        public static ArgumentType<String> failingGreedyString() {
+            throw new IllegalStateException("greedy boom");
+        }
+
+        public static SuggestionProvider<Object> serverOnly(FakeServerOnlySuggestion suggestion) {
+            lastWrapped = suggestion;
+            return (ctx, builder) -> suggestion.generate(new FakeServer(), ctx, builder);
+        }
+
+        public static SuggestionProvider<Object> failingServerOnly(FakeServerOnlySuggestion suggestion) {
+            throw new IllegalStateException("serverOnly boom");
+        }
+    }
+
+    public static final class FakeEntity {
+        private final TestSource stack;
+
+        FakeEntity(TestSource stack) {
+            this.stack = stack;
+        }
+
+        public TestSource createCommandSourceStack() {
+            return stack;
+        }
+    }
+
+    public static final class FakeFailingEntity {
+        public TestSource createCommandSourceStack() {
+            throw new IllegalStateException("entity stack boom");
+        }
+    }
+
+    public static final class FakeServer {
+        static final TestSource SERVER_STACK = new TestSource();
+
+        public TestSource createCommandSourceStack() {
+            return SERVER_STACK;
+        }
+    }
+
+    public static final class FakeFailingServer {
+        public TestSource createCommandSourceStack() {
+            throw new IllegalStateException("server stack boom");
+        }
+    }
+
+    public static final class FakeSuggestionContext {
+        private final Object entityObj;
+
+        FakeSuggestionContext(Object entityObj) {
+            this.entityObj = entityObj;
+        }
+
+        public Object entity() {
+            return entityObj;
+        }
+    }
+
+    @Test
+    @DisplayName("Mc264CommandBridge wraps greedyString, skips raw lambda requires, and rebinds ServerOnlyCustomSuggestion")
+    void testMc264CommandBridgeActiveAndFallbacks() throws Exception {
+        BrigadierCommandAdapter.Mc264CommandBridge activeBridge =
+                new BrigadierCommandAdapter.Mc264CommandBridge(
+                        true,
+                        FakeMc264Hooks.class.getMethod("greedyString"),
+                        FakeMc264Hooks.class.getMethod("serverOnly", FakeServerOnlySuggestion.class),
+                        FakeServerOnlySuggestion.class,
+                        FakeSuggestionContext.class.getMethod("entity"));
+
+        try {
+            BrigadierCommandAdapter.Mc264CommandBridge.setForTesting(activeBridge);
+            assertTrue(BrigadierCommandAdapter.Mc264CommandBridge.isActive());
+
+            StubTreeCmd root = new StubTreeCmd("rtp", "rtp.use");
+            root.addParameter("region", new StubParam(null, Set.of("default")));
+            TestSource entityStack = new TestSource();
+            List<TestSource> seenSources = new ArrayList<>();
+            BrigadierBridgeContext<TestSource> ctx = new BrigadierBridgeContext<>(
+                    s -> {
+                        seenSources.add(s);
+                        return s.id;
+                    },
+                    (s, p) -> {
+                        seenSources.add(s);
+                        return true;
+                    },
+                    (s, m) -> {}
+            );
+
+            LiteralCommandNode<TestSource> built = BrigadierCommandAdapter.toBrigadier(root, ctx).build();
+            Predicate<TestSource> defaultPred = LiteralArgumentBuilder.<TestSource>literal("test").getRequirement();
+            assertSame(defaultPred, built.getRequirement(),
+                    "active MC 26.4 bridge must preserve Brigadier default predicate on permissioned literals");
+
+            ArgumentCommandNode<?, ?> argsNode = (ArgumentCommandNode<?, ?>) built.getChild("args");
+            assertNotNull(argsNode);
+            assertSame(FakeMc264Hooks.GREEDY, argsNode.getType());
+            assertNotNull(FakeMc264Hooks.lastWrapped);
+
+            FakeServerOnlySuggestion proxy = FakeMc264Hooks.lastWrapped;
+            assertEquals("default-marker", proxy.marker());
+            assertTrue(proxy.equals(proxy));
+            assertFalse(proxy.equals(new Object()));
+            assertEquals(System.identityHashCode(proxy), proxy.hashCode());
+            assertEquals("BrigadierCommandAdapter.Mc264ServerOnlySuggestion", proxy.toString());
+            assertThrows(UnsupportedOperationException.class, proxy::unsupportedOp);
+
+            CommandContext<Object> suggestionCtx = new CommandContext<>(
+                    new FakeSuggestionContext(new FakeEntity(entityStack)),
+                    "rtp region=",
+                    Map.of(),
+                    null,
+                    null,
+                    List.of(),
+                    StringRange.between(0, 11),
+                    null,
+                    null,
+                    false);
+            Suggestions suggestions = proxy.generate(
+                    new FakeServer(),
+                    suggestionCtx,
+                    new SuggestionsBuilder("rtp region=", 4)).get();
+            assertTrue(suggestions.getList().stream().anyMatch(s -> "region=default".equals(s.getText())));
+            assertTrue(seenSources.contains(entityStack));
+
+            // Null entity falls back to server.createCommandSourceStack()
+            assertSame(FakeServer.SERVER_STACK,
+                    activeBridge.resolveCommandSource(new FakeServer(), new FakeSuggestionContext(null)));
+            // Throwing entity falls back to server.createCommandSourceStack()
+            assertSame(FakeServer.SERVER_STACK,
+                    activeBridge.resolveCommandSource(new FakeServer(), new FakeSuggestionContext(new FakeFailingEntity())));
+            // Throwing server falls back to raw suggestionSource
+            FakeSuggestionContext rawCtx = new FakeSuggestionContext(null);
+            assertSame(rawCtx,
+                    activeBridge.resolveCommandSource(new FakeFailingServer(), rawCtx));
+            // Null server + null entity falls back to raw suggestionSource
+            assertSame(rawCtx, activeBridge.resolveCommandSource(null, rawCtx));
+
+            // Failing reflective hooks fall back safely to plain Brigadier
+            BrigadierCommandAdapter.Mc264CommandBridge failingBridge =
+                    new BrigadierCommandAdapter.Mc264CommandBridge(
+                            true,
+                            FakeMc264Hooks.class.getMethod("failingGreedyString"),
+                            FakeMc264Hooks.class.getMethod("failingServerOnly", FakeServerOnlySuggestion.class),
+                            FakeServerOnlySuggestion.class,
+                            FakeSuggestionContext.class.getMethod("entity"));
+            assertInstanceOf(StringArgumentType.class, failingBridge.createGreedyStringArgumentType());
+            SuggestionProvider<TestSource> rawProvider = (c, b) -> b.buildFuture();
+            assertSame(rawProvider, failingBridge.wrapSuggestions(rawProvider));
+        } finally {
+            BrigadierCommandAdapter.Mc264CommandBridge.setForTesting(null);
+        }
+        assertFalse(BrigadierCommandAdapter.Mc264CommandBridge.isActive());
     }
 }

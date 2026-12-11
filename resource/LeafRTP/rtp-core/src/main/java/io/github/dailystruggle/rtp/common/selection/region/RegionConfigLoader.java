@@ -144,6 +144,7 @@ public class RegionConfigLoader {
         }
 
         boolean worldBorderOverride = getBoolean(resolveScalar(regionParser, RegionKeys.worldBorderOverride, false));
+        boolean skipClaimChecks = getBoolean(resolveScalar(regionParser, RegionKeys.skipClaimChecks, false));
         boolean requirePermission = getBoolean(resolveScalar(regionParser, RegionKeys.requirePermission, false));
         long cacheCap = net.leaf.units.CacheMemoryCost.resolveCapacity(
                 resolveScalar(regionParser, RegionKeys.cacheCap, 10L),
@@ -177,9 +178,9 @@ public class RegionConfigLoader {
         String override = String.valueOf(regionParser.getConfigValue(RegionKeys.override, "default"));
 
         if (shape instanceof MemoryShape<?> && world != null) {
-            // Filename keyed by RegionCacheKey: any change to seed/shape/vert invalidates the cache.
+            // Filename keyed by RegionCacheKey: any change to seed/shape/vert/skipClaimChecks invalidates the cache.
             ((MemoryShape<?>) shape).load(
-                name + "_" + RegionCacheKey.cacheKey(world, shape, vert) + ".bin", world.name());
+                name + "_" + RegionCacheKey.cacheKey(world, shape, vert, skipClaimChecks) + ".bin", world.name());
         }
         // If world is null here, the region is dormant; the MemoryShape (if any) is loaded
         // later via OnWorldLoadUnload -> RegionConfigLoader.load(...) at rebind time.
@@ -206,7 +207,8 @@ public class RegionConfigLoader {
                 override,
                 detailedRegionInit,
                 cooldownMillis,
-                delayMillis
+                delayMillis,
+                skipClaimChecks
         );
     }
 

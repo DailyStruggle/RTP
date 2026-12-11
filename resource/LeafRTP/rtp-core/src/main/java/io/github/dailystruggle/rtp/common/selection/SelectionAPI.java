@@ -384,6 +384,7 @@ public class SelectionAPI {
     Shape<?> shape = (Shape<?>) regionParams.getOrDefault(RegionKeys.shape.name(), baseSettings.shape());
     VerticalAdjustor<?> vert = (VerticalAdjustor<?>) regionParams.getOrDefault(RegionKeys.vert.name(), baseSettings.vert());
     boolean worldBorderOverride = (boolean) regionParams.getOrDefault(RegionKeys.worldBorderOverride.name(), baseSettings.worldBorderOverride());
+    boolean skipClaimChecks = (boolean) regionParams.getOrDefault(RegionKeys.skipClaimChecks.name(), baseSettings.skipClaimChecks());
     boolean requirePermission = (boolean) regionParams.getOrDefault(RegionKeys.requirePermission.name(), baseSettings.requirePermission());
     long cacheCap = ((Number) regionParams.getOrDefault(RegionKeys.cacheCap.name(), baseSettings.cacheCap())).longValue();
     long backlogCacheCap = ((Number) regionParams.getOrDefault(RegionKeys.backlogCacheCap.name(), baseSettings.backlogCacheCap())).longValue();
@@ -407,7 +408,10 @@ public class SelectionAPI {
             price,
             spatialResolution,
             override,
-            baseSettings.detailedRegionInit()
+            baseSettings.detailedRegionInit(),
+            baseSettings.cooldownMillis(),
+            baseSettings.delayMillis(),
+            skipClaimChecks
     );
 
     return new Region("temp", newSettings);
@@ -457,7 +461,10 @@ public class SelectionAPI {
           base.price(),
           base.spatialResolution(),
           base.override(),
-          base.detailedRegionInit());
+          base.detailedRegionInit(),
+          base.cooldownMillis(),
+          base.delayMillis(),
+          base.skipClaimChecks());
       return new Region(name, newSettings);
     });
   }

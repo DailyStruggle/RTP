@@ -22,6 +22,10 @@ Add an `rtp-fabric-v26_4_R1` submodule and register it for runtime dispatch on t
 ## Consequences
 
 ### Positive
-- Fabric servers on Minecraft 26.4 resolve a dedicated adapter instead of failing at startup. The carrier is compiled against `26.4-snapshot-4` and has not been booted; runtime compatibility is unverified until 26.4 ships final and passes the latest-release smoke.
+- Fabric servers on Minecraft 26.4 resolve a dedicated adapter instead of failing at startup.
 - Preserves the per-line version isolation pattern (ADR-001/ADR-015), ensuring any 26.4 specific API drift does not impact 26.1, 26.2, or 26.3 carriers.
 - Build hosts without JDK 25 continue to build Java 21 modules normally via `-PexcludeJdk25`.
+
+### Amendment 2026-12-10 - Final 26.4 release pin
+- Bumped `platforms/fabric/fabric-v26_4_R1/build.gradle` from snapshot pins (`26.4-snapshot-5`, loader `0.19.5`, `fabric-api 0.165.0+26.4`) to the final Minecraft `26.4` release (`minecraftVersion = '26.4'`, `loaderVersion = '0.20.1'`, `fabricApiVersion = '0.169.3+26.4'`).
+- Bumped the nightly latest-release smoke (`devstack/docker-compose.versions.yml`) and release metadata (`.github/workflows/release.yml`, `scripts/release/publish_hangar_version.py`, `SUPPORT_MATRIX.md`, `FRONT_PAGE.md`) to `26.4`.

@@ -2,9 +2,17 @@ package io.github.dailystruggle.rtp.common.selection.worldborder;
 
 import io.github.dailystruggle.rtp.api.world.RTPLocation;
 import io.github.dailystruggle.rtp.common.mock.MockRTPWorld;
+import io.github.dailystruggle.rtp.common.factory.FactoryNames;
+import io.github.dailystruggle.rtp.common.factory.FactoryRegistry;
 import io.github.dailystruggle.rtp.common.selection.region.selectors.memory.shapes.Circle;
+import io.github.dailystruggle.rtp.common.selection.region.selectors.memory.shapes.MemoryShape;
+import io.github.dailystruggle.rtp.common.selection.region.selectors.memory.shapes.Rectangle;
 import io.github.dailystruggle.rtp.common.selection.region.selectors.memory.shapes.Square;
+import io.github.dailystruggle.rtp.common.selection.region.selectors.memory.shapes.SquareOptimizedDualLayer;
+import io.github.dailystruggle.rtp.common.selection.region.selectors.memory.shapes.enums.GenericMemoryShapeParams;
 import io.github.dailystruggle.rtp.common.selection.region.selectors.shapes.Shape;
+import java.util.concurrent.atomic.AtomicReference;
+import net.leaf.yaml.factory.Factory;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -291,5 +299,97 @@ public class WorldBorderTest {
         String str = wb.toString();
         assertTrue(str.contains("getShape"), "toString must mention getShape field");
         assertTrue(str.contains("isInside"), "toString must mention isInside field");
+    }
+
+    // -----------------------------------------------------------------------
+    // BlockBounds, fromBlockBounds, and createNativeSquareShape
+    // -----------------------------------------------------------------------
+
+    @Test
+    @Timeout(value = 1, unit = TimeUnit.SECONDS)
+    @SuppressWarnings("unchecked")
+    void fromBlockBounds_inscribesShapeAndReflectsLiveUpdates() {
+        Factory<Shape<?>> shapeFactory = new Factory<>();
+        shapeFactory.add("SQUARE", new SquareOptimizedDualLayer("SQUARE"));
+        FactoryRegistry.map().put(FactoryNames.shape, shapeFactory);
+
+        AtomicReference<WorldBorder.BlockBounds> live =
+                new AtomicReference<>(new WorldBorder.BlockBounds(40_000.0, 0.0, 0.0));
+        WorldBorder wb = WorldBorder.fromBlockBounds(live::get, l -> true);
+
+        assertEquals(new WorldBorder.BlockBounds(40_000.0, 0.0, 0.0), wb.getBlockBounds());
+        Shape<?> s1 = wb.getShape().get();
+        assertInstanceOf(SquareOptimizedDualLayer.class, s1);
+        MemoryShape<GenericMemoryShapeParams> m1 = (MemoryShape<GenericMemoryShapeParams>) s1;
+        assertEquals(2499L, m1.getNumber(GenericMemoryShapeParams.radius, -1L).longValue());
+        assertEquals(0L, m1.getNumber(GenericMemoryShapeParams.centerX, -1L).longValue());
+        assertEquals(0L, m1.getNumber(GenericMemoryShapeParams.centerZ, -1L).longValue());
+
+        // Dynamic resize and negative center update live without rebuilding WorldBorder
+        live.set(new WorldBorder.BlockBounds(20_000.0, -1.0, -17.0));
+        assertEquals(new WorldBorder.BlockBounds(20_000.0, -1.0, -17.0), wb.getBlockBounds());
+        MemoryShape<GenericMemoryShapeParams> m2 =
+                (MemoryShape<GenericMemoryShapeParams>) wb.getShape().get();
+        assertEquals(1249L, m2.getNumber(GenericMemoryShapeParams.radius, -1L).longValue());
+        assertEquals(-1L, m2.getNumber(GenericMemoryShapeParams.centerX, 0L).longValue());
+        assertEquals(-2L, m2.getNumber(GenericMemoryShapeParams.centerZ, 0L).longValue());
+
+        // Small border (< 32 blocks diameter -> radius < 16 blocks) inscribes safely to 0
+        MemoryShape<GenericMemoryShapeParams> tiny =
+                (MemoryShape<GenericMemoryShapeParams>) WorldBorder.createNativeSquareShape(30.0, -16.0, -32.0);
+        assertEquals(0L, tiny.getNumber(GenericMemoryShapeParams.radius, -1L).longValue());
+        assertEquals(-1L, tiny.getNumber(GenericMemoryShapeParams.centerX, 0L).longValue());
+        assertEquals(-2L, tiny.getNumber(GenericMemoryShapeParams.centerZ, 0L).longValue());
+    }
+
+    @Test
+    @Timeout(value = 1, unit = TimeUnit.SECONDS)
+    void blockBoundsEdgeBranches_nullBoundsFactoryFallbacksAndEquality() {
+        // 2-arg WorldBorder has null blockBounds and omits blockBounds from toString
+        Supplier<Shape<?>> s1 = Square::new;
+        Supplier<Shape<?>> s2 = Circle::new;
+        Function<RTPLocation, Boolean> inside = l -> true;
+        WorldBorder twoArg = new WorldBorder(s1, inside);
+        assertNull(twoArg.getBlockBounds());
+        assertFalse(twoArg.toString().contains("blockBounds"));
+        assertNotEquals(twoArg, new WorldBorder(s2, inside));
+
+        // 3-arg WorldBorder equality & toString with blockBounds supplier
+        Supplier<WorldBorder.BlockBounds> b1 = () -> new WorldBorder.BlockBounds(100.0, 0.0, 0.0);
+        Supplier<WorldBorder.BlockBounds> b2 = () -> new WorldBorder.BlockBounds(200.0, 0.0, 0.0);
+        WorldBorder wb1 = new WorldBorder(s1, inside, b1);
+        WorldBorder wb1Same = new WorldBorder(s1, inside, b1);
+        WorldBorder wb2 = new WorldBorder(s1, inside, b2);
+        assertEquals(wb1, wb1Same);
+        assertNotEquals(wb1, wb2);
+        assertTrue(wb1.toString().contains("blockBounds="));
+
+        // fromBlockBounds handles supplier returning null gracefully (0-radius fallback)
+        WorldBorder nullBoundsBorder = WorldBorder.fromBlockBounds(() -> null, inside);
+        assertNull(nullBoundsBorder.getBlockBounds());
+        Shape<?> zeroShape = nullBoundsBorder.getShape().get();
+        assertNotNull(zeroShape);
+
+        // createNativeSquareShape fallback paths: null factory, missing SQUARE, and non-GenericMemoryShapeParams shape
+        Factory<?> previousFactory = FactoryRegistry.get(FactoryNames.shape);
+        try {
+            FactoryRegistry.map().remove(FactoryNames.shape);
+            assertInstanceOf(Square.class, WorldBorder.createNativeSquareShape(1600.0, 0.0, 0.0));
+
+            Factory<Shape<?>> emptyFactory = new Factory<>();
+            FactoryRegistry.map().put(FactoryNames.shape, emptyFactory);
+            assertInstanceOf(Square.class, WorldBorder.createNativeSquareShape(1600.0, 0.0, 0.0));
+
+            Factory<Shape<?>> rectFactory = new Factory<>();
+            rectFactory.add("SQUARE", new Rectangle("SQUARE"));
+            FactoryRegistry.map().put(FactoryNames.shape, rectFactory);
+            assertInstanceOf(Rectangle.class, WorldBorder.createNativeSquareShape(1600.0, 0.0, 0.0));
+        } finally {
+            if (previousFactory != null) {
+                FactoryRegistry.map().put(FactoryNames.shape, previousFactory);
+            } else {
+                FactoryRegistry.map().remove(FactoryNames.shape);
+            }
+        }
     }
 }

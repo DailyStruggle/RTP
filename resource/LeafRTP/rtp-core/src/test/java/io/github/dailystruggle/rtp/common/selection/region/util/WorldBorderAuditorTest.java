@@ -131,4 +131,73 @@ class WorldBorderAuditorTest {
     Number newCenterRad = regionSquare.getNumber(GenericMemoryShapeParams.centerRadius, 0);
     assertEquals(62.5, newCenterRad.doubleValue(), 0.001);
   }
+
+  @Test
+  void testExactBlockBoundsAuditingAndAutoInterpretOn80kBorder() {
+    MockRTPServerAccessor accessor =
+        new MockRTPServerAccessor(new java.io.File("target/test-data"));
+    RTPRuntime.setServerAccessor(accessor);
+    io.github.dailystruggle.rtp.api.RTPAPI.serverAccessor = accessor;
+
+    WorldBorder border =
+        WorldBorder.fromBlockBounds(
+            () -> new WorldBorder.BlockBounds(40_000.0, 0.0, 0.0), loc -> true);
+
+    RTPWorld<?> mockWorld = mock(RTPWorld.class);
+    when(mockWorld.name()).thenReturn("world");
+    accessor.setWorldBorderFunction(s -> border);
+
+    // 39999b and 40000b pass without false 1-chunk warning even though inscribed shape radius is 2499
+    Square r39999 = new Square();
+    r39999.set(GenericMemoryShapeParams.radius, "39999b");
+    r39999.set(GenericMemoryShapeParams.centerX, 0L);
+    r39999.set(GenericMemoryShapeParams.centerZ, 0L);
+    assertTrue(WorldBorderAuditor.checkRegionWorldBorder("r39999", mockWorld, r39999, false));
+
+    Square r40000 = new Square();
+    r40000.set(GenericMemoryShapeParams.radius, "40000b");
+    r40000.set(GenericMemoryShapeParams.centerX, 0L);
+    r40000.set(GenericMemoryShapeParams.centerZ, 0L);
+    assertTrue(WorldBorderAuditor.checkRegionWorldBorder("r40000", mockWorld, r40000, false));
+
+    // 40016b exceeds 40000 blocks and warns
+    Square r40016 = new Square();
+    r40016.set(GenericMemoryShapeParams.radius, "40016b");
+    r40016.set(GenericMemoryShapeParams.centerX, 0L);
+    r40016.set(GenericMemoryShapeParams.centerZ, 0L);
+    assertFalse(WorldBorderAuditor.checkRegionWorldBorder("r40016", mockWorld, r40016, false));
+
+    // Dimensionless 40000 auto-interprets to 40000b (2500 chunks) against exact 40,000-block radius
+    Square dimensionless40k = new Square();
+    dimensionless40k.set(GenericMemoryShapeParams.radius, 40_000L);
+    WorldBorderAuditor.autoInterpretShape("r40kDim", mockWorld, dimensionless40k);
+    assertEquals(2500.0, dimensionless40k.getNumber(GenericMemoryShapeParams.radius, 0).doubleValue(), 0.001);
+  }
+
+  @Test
+  void testAutoInterpretSkipsExplicitUnitEvenAfterGetNumberCachesDouble() {
+    MockRTPServerAccessor accessor =
+        new MockRTPServerAccessor(new java.io.File("target/test-data"));
+    RTPRuntime.setServerAccessor(accessor);
+    io.github.dailystruggle.rtp.api.RTPAPI.serverAccessor = accessor;
+
+    // 4000-block border would shrink dimensionless 2499.9375 chunks -> 2499.9375 blocks (156.246 chunks)
+    WorldBorder border =
+        WorldBorder.fromBlockBounds(
+            () -> new WorldBorder.BlockBounds(4_000.0, 0.0, 0.0), loc -> true);
+
+    RTPWorld<?> mockWorld = mock(RTPWorld.class);
+    when(mockWorld.name()).thenReturn("world");
+    accessor.setWorldBorderFunction(s -> border);
+
+    Square regionSquare = new Square();
+    regionSquare.set(GenericMemoryShapeParams.radius, "39999b");
+    // Premature getNumber() caches Double(2499.9375) into data map
+    double before = regionSquare.getNumber(GenericMemoryShapeParams.radius, 0).doubleValue();
+    assertEquals(39999.0 / 16.0, before, 1e-6);
+    assertTrue(regionSquare.hasExplicitUnit(GenericMemoryShapeParams.radius));
+
+    WorldBorderAuditor.autoInterpretShape("explicitRegion", mockWorld, regionSquare);
+    assertEquals(before, regionSquare.getNumber(GenericMemoryShapeParams.radius, 0).doubleValue(), 1e-6);
+  }
 }

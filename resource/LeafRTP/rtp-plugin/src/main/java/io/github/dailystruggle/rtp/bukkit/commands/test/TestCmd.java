@@ -255,11 +255,19 @@ public class TestCmd extends BaseRTPCmdImpl {
       @NotNull String[] args,
       int i,
       @Nullable Map<String, CommandParameter> tempParameters) {
+    if (i >= args.length) {
+      if (permission() != null && !permissionCheckMethod.test(permission())) {
+        msgNoPermission(callerId, permission(), messageMethod);
+        return CompletableFuture.completedFuture(false);
+      }
+      help(callerId, permissionCheckMethod).forEach(messageMethod);
+      return CompletableFuture.completedFuture(true);
+    }
     String subName = resolveSubName(args, i);
     if (subName == null) {
-      // Bare `rtp test` or unresolved subcommand - let the default
-      // TreeCommand path handle help / msgInvalidCommand without taking
-      // the permit. Bare invocations are not tests.
+      // Unresolved subcommand or top-level parameter selector (e.g. tier=...) -
+      // let the default TreeCommand path handle selectors / help / msgInvalidCommand
+      // without taking the permit.
       return defaultOnCommand(
           callerId, permissionCheckMethod, messageMethod, args, i, tempParameters);
     }

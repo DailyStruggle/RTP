@@ -69,13 +69,20 @@ class DistanceParserTest {
     assertNotNull(parsed);
     assertFalse(parsed.explicitUnit());
 
-    DistanceParser.ParsedDistance reinterpreted = DistanceParser.autoInterpret(parsed, 10000.0, "test radius");
+    List<String> namedMessages = new ArrayList<>();
+    DistanceParser.ParsedDistance reinterpreted =
+        DistanceParser.autoInterpret(parsed, 10000.0, "test radius", namedMessages::add);
     assertEquals(SpatialUnit.REGION, reinterpreted.unit());
     assertEquals(2048.0, reinterpreted.toBlocks(), 0.001);
+    assertEquals(1, namedMessages.size());
+    assertEquals(
+        "[RTP] Auto-interpreted dimensionless test radius '4' from blocks to 4 regions (2048 blocks). To specify explicitly, use suffix 'r'.",
+        namedMessages.get(0));
 
     List<String> messages = new ArrayList<>();
     DistanceParser.autoInterpret(parsed, 10_000.0, null, messages::add);
     assertTrue(messages.get(0).contains("distance '4'"));
+    assertTrue(messages.get(0).contains("from blocks to 4 regions (2048 blocks)"));
   }
 
   @Test
@@ -84,9 +91,15 @@ class DistanceParserTest {
     DistanceParser.ParsedDistance parsed = DistanceParser.parse("16", SpatialUnit.BLOCK);
     assertNotNull(parsed);
 
-    DistanceParser.ParsedDistance reinterpreted = DistanceParser.autoInterpret(parsed, 1000.0, "test radius");
+    List<String> messages = new ArrayList<>();
+    DistanceParser.ParsedDistance reinterpreted =
+        DistanceParser.autoInterpret(parsed, 1000.0, "test radius", messages::add);
     assertEquals(SpatialUnit.CHUNK, reinterpreted.unit());
     assertEquals(256.0, reinterpreted.toBlocks(), 0.001);
+    assertEquals(1, messages.size());
+    assertEquals(
+        "[RTP] Auto-interpreted dimensionless test radius '16' from blocks to 16 chunks (256 blocks). To specify explicitly, use suffix 'c'.",
+        messages.get(0));
   }
 
   @Test
@@ -106,14 +119,17 @@ class DistanceParserTest {
     assertNull(DistanceParser.parse("not-a-number", SpatialUnit.BLOCK));
     assertNull(DistanceParser.parse("10unknownunit", SpatialUnit.BLOCK));
 
-    DistanceParser.ParsedDistance parsed = DistanceParser.parse("1000", SpatialUnit.CHUNK);
+    DistanceParser.ParsedDistance parsed = DistanceParser.parse("5000", SpatialUnit.CHUNK);
     List<String> messages = new ArrayList<>();
     DistanceParser.ParsedDistance reinterpreted =
         DistanceParser.autoInterpret(parsed, 10_000, "test radius", messages::add);
 
     assertEquals(SpatialUnit.BLOCK, reinterpreted.unit());
-    assertEquals(1000.0, reinterpreted.toBlocks(), 0.001);
+    assertEquals(5000.0, reinterpreted.toBlocks(), 0.001);
     assertEquals(1, messages.size());
+    assertEquals(
+        "[RTP] Auto-interpreted dimensionless test radius '5000' from chunks to 5000 blocks (312.5 chunks). To specify explicitly, use suffix 'b'.",
+        messages.get(0));
 
     DistanceParser.ParsedDistance zero = DistanceParser.parse("0", SpatialUnit.BLOCK);
     DistanceParser.ParsedDistance negative = DistanceParser.parse("-4", SpatialUnit.BLOCK);
