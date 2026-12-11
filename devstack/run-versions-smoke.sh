@@ -81,7 +81,12 @@ if ! compose up -d "${Services[@]}"; then
 fi
 
 svc_logs() { compose logs --no-log-prefix "$1" 2>/dev/null; }
-svc_running() { [ -n "$(compose ps --status running -q "$1" 2>/dev/null)" ]; }
+svc_running() {
+  if [ -n "$(compose ps --status running -q "$1" 2>/dev/null)" ]; then
+    return 0
+  fi
+  [ "$(docker inspect -f '{{.State.Running}}' "rtp-devstack-$1" 2>/dev/null)" = "true" ]
+}
 
 check_service() {
   local svc="$1" deadline verdict info

@@ -211,6 +211,16 @@ Entries in the *Open* section are ordered by **priority** (highest first): runti
 - **Impact:** Running `scripts/tests/test_build_front_pages.py` fails 1 of 57 tests on that outdated negative assertion while `build_front_pages.py --all` passes cleanly.
 - **Suggested next step:** Update `test_adr126_release_workflows_and_support_bot_manifest` in `scripts/tests/test_build_front_pages.py` to expect `leafsleuth:` alongside the other published products.
 
+### 2026-12-10 - `TieredChunkReadRouter#probeColdDiskOrFallback` uses `thenCompose` instead of `thenComposeAsync` on `asyncIoExecutor`
+
+- **Severity:** Low
+- **Status:** Open
+- **Discovered during:** GoldLeaf Milestone 4 `GoldLeafTestSuite` verification (`LcaChunkResidencyCacheTest#tieredRouterRoutesTier0Tier1Tier3OffThreadAndFallback`)
+- **Location:** `GoldLeaf/folia-server/src/main/java/dev/leafcraft/goldleaf/scheduler/TieredChunkReadRouter.java` line 310
+- **Symptom / hypothesis:** `CompletableFuture.supplyAsync(..., asyncIoExecutor).thenCompose(coldFrame -> ...)` executes `coldDiskReader.apply(coldFrame)` on the calling thread (`Test worker`) whenever `supplyAsync` completes before `thenCompose` attaches, intermittently tripping the `assertEquals("goldleaf-test-io", ioThreadName.get())` assertion in `LcaChunkResidencyCacheTest`.
+- **Impact:** Intermittent unit test flake and potential inline execution of `coldDiskReader` on caller thread when a cold read completes immediately.
+- **Suggested next step:** Replace `.thenCompose(...)` with `.thenComposeAsync(..., asyncIoExecutor)` (or invoke `coldDiskReader.apply(coldFrame)` inside the `supplyAsync` lambda on `asyncIoExecutor`).
+
 <!-- Append new entries above this comment, ordered by priority (highest severity first). Resolved entries are deleted, not archived. -->
 
 

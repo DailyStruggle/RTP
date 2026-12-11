@@ -7,6 +7,7 @@
 # idênticos esquerda/direita (os valores padrão em inglês).
 world: "mundo"
 worldBorderOverride: "sobrescreverBordaMundo"
+skipClaimChecks: "ignorarVerificacaoReivindicacoes"
 shape: "forma"
 vert: "vertical"
 requirePermission: "exigirPermissao"

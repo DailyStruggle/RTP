@@ -1008,4 +1008,26 @@ class PregenTaskTest {
         assertNotNull(result.get().coords());
         verify(spyScheduler, atLeastOnce()).runTask(any(io.github.dailystruggle.rtp.api.world.RTPLocation.class), any(Runnable.class));
     }
+
+    @Test
+    @DisplayName("ADR-121: PregenTask candidate evaluation records PipelineCbitCounters observation")
+    void testPregenAttemptRecordsPipelineCbitObservation() throws Exception {
+        io.github.dailystruggle.rtp.common.bit.PipelineCbitCounters.reset();
+        assertFalse(io.github.dailystruggle.rtp.common.bit.PipelineCbitCounters.isObserved());
+
+        PregenState state = PregenState.build(region, Set.of());
+        state.maxAttempts = 1L;
+        CompletableFuture<GenerationResult> result = new CompletableFuture<>();
+        new PregenTask(state, result, 1L).run();
+
+        assertTrue(result.isDone());
+        assertTrue(
+                io.github.dailystruggle.rtp.common.bit.PipelineCbitCounters.isObserved(),
+                "PregenTask candidate evaluation must mark pipeline-cbit observed");
+        assertTrue(
+                io.github.dailystruggle.rtp.common.bit.PipelineCbitCounters.candidateEvaluations() >= 1L);
+        assertTrue(
+                io.github.dailystruggle.rtp.common.bit.PipelineCbitCounters.report().findings().isEmpty(),
+                "healthy observed pipeline-cbit should report zero findings");
+    }
 }

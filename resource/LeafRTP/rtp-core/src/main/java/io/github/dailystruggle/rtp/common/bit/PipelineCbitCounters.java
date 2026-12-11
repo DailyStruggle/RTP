@@ -9,10 +9,12 @@ import io.github.dailystruggle.bit.BitSideEffect;
 import io.github.dailystruggle.bit.BitTier;
 import io.github.dailystruggle.bit.CbitCounter;
 import io.github.dailystruggle.anvil.AnvilPrefilterMetrics;
+import io.github.dailystruggle.rtp.common.tasks.tick.AsyncTaskProcessing;
 import java.lang.System.Logger.Level;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Continuous Built-In Test (CBIT) counters and component ({@code pipeline-cbit}) for the
@@ -57,6 +59,15 @@ public final class PipelineCbitCounters {
             "pipeline",
             "",
             "Inspect active chunk ticket counts and activeChunkCap / memory tracker diagnostics (S-002).");
+
+    public static final BitCode ASYNC_PULSE_STALLED = RtpBitCodes.RTP.register(
+            1805,
+            "RTP_CBIT_ASYNC_PULSE_STALLED",
+            Level.WARNING,
+            BitTier.CBIT,
+            "pipeline",
+            "",
+            "Inspect server logs for the stalled async pulse owner stack trace and check blocking hooks or plugins (REQ-RTP-S-004).");
 
     public static final BitComponent PIPELINE_CBIT = new BitComponent(
             "pipeline-cbit",
@@ -144,6 +155,11 @@ public final class PipelineCbitCounters {
      * Builds the live CBIT report from the prefilter and pipeline counters.
      */
     public static BitReport report() {
+        return reportAt(System.nanoTime());
+    }
+
+    /** Evaluates current continuous pipeline and prefilter telemetry at {@code nowNanos}. */
+    public static BitReport reportAt(long nowNanos) {
         List<BitFinding> findings = new ArrayList<>();
 
         long unsupportedCompressions = AnvilPrefilterMetrics.unsupportedCompressions.get();
@@ -202,6 +218,19 @@ public final class PipelineCbitCounters {
                             + " expectedCeiling=" + lastTicketHighWaterCeiling
                             + " in " + lastTicketHighWaterWorld + ".",
                     "active chunk tickets within expected cap");
+        }
+
+        if (AsyncTaskProcessing.isPulseStalled(nowNanos)) {
+            long stalledMs = TimeUnit.NANOSECONDS.toMillis(
+                    AsyncTaskProcessing.activePulseElapsedNanos(nowNanos));
+            addFinding(
+                    findings,
+                    ASYNC_PULSE_STALLED,
+                    "async-pulse",
+                    "pipeline.asyncPulse.stalled",
+                    "Async task processing pulse has been running for " + stalledMs
+                            + "ms (owner=" + AsyncTaskProcessing.pulseOwnerName() + ").",
+                    "async pulse completes within 5000ms");
         }
 
         if (findings.isEmpty() && !isObserved()) {

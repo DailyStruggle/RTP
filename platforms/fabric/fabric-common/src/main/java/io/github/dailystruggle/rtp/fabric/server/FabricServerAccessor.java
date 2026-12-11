@@ -69,8 +69,10 @@ public final class FabricServerAccessor
   // Maps are platform-internal; getRTPWorld/getPlayer expose immutable views.
   // ---------------------------------------------------------------------------
 
+  private record CachedNativeBorder(RTPWorld<?> world, WorldBorder border) {}
+
   private final FabricScheduler scheduler = new FabricScheduler();
-  private final Map<String, WorldBorder> nativeWorldBorderCache = new ConcurrentHashMap<>();
+  private final Map<String, CachedNativeBorder> nativeWorldBorderCache = new ConcurrentHashMap<>();
   /**
    * World-border resolver function. Defaults to {@link #createNativeWorldBorder(String)}
    * which wraps the Fabric/Minecraft {@code net.minecraft.world.level.border.WorldBorder}
@@ -173,6 +175,7 @@ public final class FabricServerAccessor
     this.playersByName.clear();
     this.worldsByName.clear();
     this.worldsById.clear();
+    this.nativeWorldBorderCache.clear();
     this.lazyPlayerMethodsInitialized = false;
     this.cachedServerClass = null;
     this.cachedGetPlayerListMethod = null;
@@ -193,8 +196,10 @@ public final class FabricServerAccessor
   public void unregisterWorld(ServerLevel level) {
     String name = level.dimension().location().toString();
     io.github.dailystruggle.rtp.api.world.RTPWorld<?> removed = worldsByName.remove(name);
+    nativeWorldBorderCache.remove(name);
     if (removed != null) {
       worldsById.remove(removed.id());
+      nativeWorldBorderCache.values().removeIf(entry -> entry.world() == removed);
       try {
         removed.forgetChunks();
       } catch (Throwable ignored) {
@@ -276,8 +281,10 @@ public final class FabricServerAccessor
               if (loc != null) {
                 String name = loc.toString();
                 io.github.dailystruggle.rtp.api.world.RTPWorld<?> removed = worldsByName.remove(name);
+                nativeWorldBorderCache.remove(name);
                 if (removed != null) {
                   worldsById.remove(removed.id());
+                  nativeWorldBorderCache.values().removeIf(entry -> entry.world() == removed);
                   try {
                     removed.forgetChunks();
                   } catch (Throwable ignored) {
@@ -1838,49 +1845,53 @@ public final class FabricServerAccessor
    * behaviour).
    */
   protected @Nullable WorldBorder createNativeWorldBorder(String worldName) {
-    return nativeWorldBorderCache.computeIfAbsent(worldName, s -> {
-      RTPWorld<?> rtpWorld = getRTPWorld(s);
-      if (rtpWorld == null) return null;
-      // Per-version adapter route (v26_1_R1+): the adapter's compiled
-      // bytecode references Mojang names that link cleanly on the
-      // deobfuscated runtime, where the legacy FabricRTPWorld instanceof
-      // path can't even load. Try the SPI first; on null fall back to the
-      // legacy typed path (1.20 / 1.21 still go through here).
-      try {
-        var adapter = io.github.dailystruggle.rtp.fabric.version
-                .FabricVersionAdapterRegistry.peek();
-        if (adapter != null) {
-          Object payload = rtpWorld.world();
-          if (payload != null) {
-            WorldBorder fromAdapter = adapter.createNativeWorldBorder(payload);
-            if (fromAdapter != null) return fromAdapter;
-          }
+    if (worldName == null) return null;
+    RTPWorld<?> rtpWorld = getRTPWorld(worldName);
+    if (rtpWorld == null) {
+      nativeWorldBorderCache.remove(worldName);
+      return null;
+    }
+    CachedNativeBorder cached = nativeWorldBorderCache.get(worldName);
+    if (cached != null && cached.world() == rtpWorld) {
+      return cached.border();
+    }
+    // Per-version adapter route (v26_1_R1+): the adapter's compiled
+    // bytecode references Mojang names that link cleanly on the
+    // deobfuscated runtime, where the legacy FabricRTPWorld instanceof
+    // path can't even load. Try the SPI first; on null fall back to the
+    // legacy typed path (1.20 / 1.21 still go through here).
+    WorldBorder border = null;
+    try {
+      var adapter = io.github.dailystruggle.rtp.fabric.version
+              .FabricVersionAdapterRegistry.peek();
+      if (adapter != null) {
+        Object payload = rtpWorld.world();
+        if (payload != null) {
+          border = adapter.createNativeWorldBorder(payload);
         }
-      } catch (Throwable t) {
-        RTP.log(Level.FINE,
-                "[RTP][Fabric] adapter.createNativeWorldBorder threw for world "
-                        + s + ": " + t);
       }
-      if (!(rtpWorld instanceof FabricRTPWorld fabricWorld)) return null;
+    } catch (Throwable t) {
+      RTP.log(Level.FINE,
+              "[RTP][Fabric] adapter.createNativeWorldBorder threw for world "
+                      + worldName + ": " + t);
+    }
+    if (border == null && rtpWorld instanceof FabricRTPWorld fabricWorld) {
       ServerLevel level = fabricWorld.level();
-      net.minecraft.world.level.border.WorldBorder mcBorder = level.getWorldBorder();
-      return new WorldBorder(
+      border = WorldBorder.fromBlockBounds(
           () -> {
-            Shape<?> shape =
-                (Shape<?>) FactoryRegistry.get(FactoryNames.shape).get("SQUARE");
-            if (shape instanceof io.github.dailystruggle.rtp.common.selection.region.selectors.memory.shapes.MemoryShape<?> ms
-                && ms.myClass == GenericMemoryShapeParams.class) {
-              @SuppressWarnings("unchecked")
-              Shape<GenericMemoryShapeParams> gShape = (Shape<GenericMemoryShapeParams>) shape;
-              gShape.set(GenericMemoryShapeParams.radius, (long) (mcBorder.getSize() / 32.0));
-              gShape.set(GenericMemoryShapeParams.centerX, (long) (mcBorder.getCenterX() / 16.0));
-              gShape.set(GenericMemoryShapeParams.centerZ, (long) (mcBorder.getCenterZ() / 16.0));
-            }
-            return shape;
+            net.minecraft.world.level.border.WorldBorder mcBorder = level.getWorldBorder();
+            return new WorldBorder.BlockBounds(
+                mcBorder.getSize() / 2.0, mcBorder.getCenterX(), mcBorder.getCenterZ());
           },
           rtpLocation ->
               level.getWorldBorder().isWithinBounds((double) rtpLocation.x(), (double) rtpLocation.z()));
-    });
+    }
+    if (border == null) {
+      nativeWorldBorderCache.remove(worldName);
+      return null;
+    }
+    nativeWorldBorderCache.put(worldName, new CachedNativeBorder(rtpWorld, border));
+    return border;
   }
 
   @Override
@@ -1890,30 +1901,27 @@ public final class FabricServerAccessor
     return res;
   }
 
+  @Override
+  public void invalidateWorldCache(String worldName) {
+    if (worldName == null) return;
+    CachedNativeBorder removed = nativeWorldBorderCache.remove(worldName);
+    if (removed != null) {
+      nativeWorldBorderCache.values().removeIf(entry -> entry.world() == removed.world());
+    }
+  }
+
   /**
-   * Build a {@code SQUARE} {@link Shape} sized to the world's native
-   * Minecraft {@code WorldBorder}, mirroring the shape supplier inside
-   * {@link #createNativeWorldBorder(String)}. Radius is
-   * {@code border.getSize()/32.0} (border diameter in blocks &rarr; per-side
-   * radius in chunks); centre is {@code border.getCenter*()/16.0} (block &rarr;
-   * chunk). Returns {@code null} if the named world is not registered, matching
-   * the {@code @Nullable} contract on {@link RTPServerAccessor#getShape(String)}.
+   * Build a {@code SQUARE} {@link Shape} strictly inscribed in chunk space inside the
+   * world's native Minecraft {@code WorldBorder}. Returns {@code null} if the named world
+   * is not registered, matching the {@code @Nullable} contract on
+   * {@link RTPServerAccessor#getShape(String)}.
    */
   protected @Nullable Shape<?> createNativeShape(String worldName) {
     RTPWorld<?> rtpWorld = getRTPWorld(worldName);
     if (!(rtpWorld instanceof FabricRTPWorld fabricWorld)) return null;
-    ServerLevel level = fabricWorld.level();
-    net.minecraft.world.level.border.WorldBorder mcBorder = level.getWorldBorder();
-    Shape<?> shape = (Shape<?>) FactoryRegistry.get(FactoryNames.shape).get("SQUARE");
-    if (shape instanceof io.github.dailystruggle.rtp.common.selection.region.selectors.memory.shapes.MemoryShape<?> ms
-        && ms.myClass == GenericMemoryShapeParams.class) {
-      @SuppressWarnings("unchecked")
-      Shape<GenericMemoryShapeParams> gShape = (Shape<GenericMemoryShapeParams>) shape;
-      gShape.set(GenericMemoryShapeParams.radius, (long) (mcBorder.getSize() / 32.0));
-      gShape.set(GenericMemoryShapeParams.centerX, (long) (mcBorder.getCenterX() / 16.0));
-      gShape.set(GenericMemoryShapeParams.centerZ, (long) (mcBorder.getCenterZ() / 16.0));
-    }
-    return shape;
+    net.minecraft.world.level.border.WorldBorder mcBorder = fabricWorld.level().getWorldBorder();
+    return WorldBorder.createNativeSquareShape(
+        mcBorder.getSize(), mcBorder.getCenterX(), mcBorder.getCenterZ());
   }
 
   @Override

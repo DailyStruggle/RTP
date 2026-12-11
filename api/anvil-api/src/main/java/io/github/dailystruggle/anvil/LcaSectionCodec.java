@@ -5386,18 +5386,39 @@ final class LcaSectionCodec {
                 chunkBiomeTemplates, skipLighting, skipBiomes, LcaRegionReader.LCA_FORMAT_VERSION);
     }
 
-    static DecodedSection decodeSectionFrame(
-            byte[] buf,
-            int offset,
-            int limit,
-            int sectionY,
-            List<String> dictCanonicalStates,
-            List<String> dictBaseNames,
-            List<String> dictBiomes,
-            List<BiomeTemplate> chunkBiomeTemplates,
-            boolean skipLighting,
-            boolean skipBiomes,
-            int formatVersion
+    private static final class SectionFrameHeader {
+        final int curveId;
+        final int blockMode;
+        final int skyMode;
+        final int blkMode;
+        final long octreeMask64;
+        final int secExtFlags;
+        final int paletteLen;
+        final int nextPos;
+
+        SectionFrameHeader(
+                int curveId,
+                int blockMode,
+                int skyMode,
+                int blkMode,
+                long octreeMask64,
+                int secExtFlags,
+                int paletteLen,
+                int nextPos
+        ) {
+            this.curveId = curveId;
+            this.blockMode = blockMode;
+            this.skyMode = skyMode;
+            this.blkMode = blkMode;
+            this.octreeMask64 = octreeMask64;
+            this.secExtFlags = secExtFlags;
+            this.paletteLen = paletteLen;
+            this.nextPos = nextPos;
+        }
+    }
+
+    private static SectionFrameHeader parseSectionFrameHeader(
+            byte[] buf, int offset, int limit, int formatVersion
     ) throws CorruptRegionEntryException {
         if (offset + 2 > limit) {
             throw new CorruptRegionEntryException("CBIT T5: SectionFrame truncated at offset " + offset);
@@ -5445,6 +5466,75 @@ final class LcaSectionCodec {
         } else if (paletteLen < 1 || paletteLen > SECTION_VOXELS) {
             throw new CorruptRegionEntryException("CBIT T7: Invalid section paletteLen " + paletteLen);
         }
+        return new SectionFrameHeader(curveId, blockMode, skyMode, blkMode, octreeMask64, secExtFlags, paletteLen, pos);
+    }
+
+    private static int decodeBiomeRleToCells(
+            byte[] buf, int pos, int limit, int bLen, int[] cells
+    ) throws CorruptRegionEntryException {
+        int runCount = readVarInt(buf, pos, limit);
+        pos += varIntLen(runCount);
+        int cursor = 0;
+        if (bLen <= 8) {
+            for (int r = 0; r < runCount; r++) {
+                if (pos >= limit) {
+                    throw new CorruptRegionEntryException("CBIT: Truncated 1B biome RLE");
+                }
+                int packed = buf[pos++] & 0xFF;
+                int pIdx = (packed >>> 5) & 7;
+                int len = (packed & 0x1F) + 1;
+                if (pIdx >= bLen || cursor + len > BIOME_CELLS) {
+                    throw new CorruptRegionEntryException("CBIT: Biome RLE cursor overflow");
+                }
+                for (int k = 0; k < len; k++) {
+                    int yzx = ((cursor & 3) << 4) | (cursor & 0x0C) | ((cursor >>> 4) & 3);
+                    cells[yzx] = pIdx;
+                    cursor++;
+                }
+            }
+        } else {
+            for (int r = 0; r < runCount; r++) {
+                int pIdx = readVarInt(buf, pos, limit);
+                pos += varIntLen(pIdx);
+                if (pos >= limit) {
+                    throw new CorruptRegionEntryException("CBIT: Truncated biome RLE");
+                }
+                int len = (buf[pos++] & 0xFF) + 1;
+                if (pIdx < 0 || pIdx >= bLen || cursor + len > BIOME_CELLS) {
+                    throw new CorruptRegionEntryException("CBIT: Biome RLE cursor overflow");
+                }
+                for (int k = 0; k < len; k++) {
+                    int yzx = ((cursor & 3) << 4) | (cursor & 0x0C) | ((cursor >>> 4) & 3);
+                    cells[yzx] = pIdx;
+                    cursor++;
+                }
+            }
+        }
+        return pos;
+    }
+
+    static DecodedSection decodeSectionFrame(
+            byte[] buf,
+            int offset,
+            int limit,
+            int sectionY,
+            List<String> dictCanonicalStates,
+            List<String> dictBaseNames,
+            List<String> dictBiomes,
+            List<BiomeTemplate> chunkBiomeTemplates,
+            boolean skipLighting,
+            boolean skipBiomes,
+            int formatVersion
+    ) throws CorruptRegionEntryException {
+        SectionFrameHeader hdr = parseSectionFrameHeader(buf, offset, limit, formatVersion);
+        int pos = hdr.nextPos;
+        int curveId = hdr.curveId;
+        int blockMode = hdr.blockMode;
+        int skyMode = hdr.skyMode;
+        int blkMode = hdr.blkMode;
+        long octreeMask64 = hdr.octreeMask64;
+        int secExtFlags = hdr.secExtFlags;
+        int paletteLen = hdr.paletteLen;
 
         int totalDictStates = dictBaseNames.size();
         List<String> canonicalPalette = skipLighting ? Collections.emptyList() : new ArrayList<>(paletteLen);
@@ -8779,41 +8869,8 @@ final class LcaSectionCodec {
             bIds[i] = bDictId;
             totalStrBytes += dictBiomeStrNbt[bDictId].length;
         }
-        int runCount = readVarInt(buf, pos, limit);
-        pos += varIntLen(runCount);
         int[] cells = arena.biomeCells;
-        int cursor = 0;
-        if (bLen <= 8) {
-            for (int r = 0; r < runCount; r++) {
-                if (pos >= limit) throw new CorruptRegionEntryException("CBIT: Truncated 1B biome RLE");
-                int packed = buf[pos++] & 0xFF;
-                int pIdx = (packed >>> 5) & 7;
-                int len = (packed & 0x1F) + 1;
-                if (pIdx >= bLen || cursor + len > BIOME_CELLS) {
-                    throw new CorruptRegionEntryException("CBIT: Biome RLE cursor overflow");
-                }
-                for (int k = 0; k < len; k++) {
-                    int yzx = ((cursor & 3) << 4) | (cursor & 0x0C) | ((cursor >>> 4) & 3);
-                    cells[yzx] = pIdx;
-                    cursor++;
-                }
-            }
-        } else {
-            for (int r = 0; r < runCount; r++) {
-                int pIdx = readVarInt(buf, pos, limit);
-                pos += varIntLen(pIdx);
-                if (pos >= limit) throw new CorruptRegionEntryException("CBIT: Truncated biome RLE");
-                int len = (buf[pos++] & 0xFF) + 1;
-                if (pIdx < 0 || pIdx >= bLen || cursor + len > BIOME_CELLS) {
-                    throw new CorruptRegionEntryException("CBIT: Biome RLE cursor overflow");
-                }
-                for (int k = 0; k < len; k++) {
-                    int yzx = ((cursor & 3) << 4) | (cursor & 0x0C) | ((cursor >>> 4) & 3);
-                    cells[yzx] = pIdx;
-                    cursor++;
-                }
-            }
-        }
+        pos = decodeBiomeRleToCells(buf, pos, limit, bLen, cells);
         int bits = BiomePaletteSection.biomeBitsPerEntry(bLen);
         int entriesPerLong = 64 / bits;
         int numLongs = (BIOME_CELLS + entriesPerLong - 1) / entriesPerLong;
@@ -9507,52 +9564,15 @@ final class LcaSectionCodec {
             boolean hasStarlightVersion,
             boolean omitBlockStates
     ) throws CorruptRegionEntryException {
-        if (offset + 2 > limit) {
-            throw new CorruptRegionEntryException("CBIT T5: SectionFrame truncated at offset " + offset);
-        }
-        int pos = offset;
-        int sectionHeader = buf[pos++] & 0xFF;
-        int curveId = (sectionHeader >>> 6) & 3;
-        int blockMode = (sectionHeader >>> 4) & 3;
-        int skyMode = (sectionHeader >>> 2) & 3;
-        int blkMode = sectionHeader & 3;
-
-        long octreeMask64;
-        if (blockMode == BLOCK_MODE_UNIFORM) {
-            octreeMask64 = 0L;
-        } else if (blockMode == BLOCK_MODE_DELTA_ROARING_FULL_MASK) {
-            octreeMask64 = -1L;
-        } else {
-            if (pos + 8 > limit) {
-                throw new CorruptRegionEntryException("CBIT T5: SectionFrame truncated reading octreeOccupancyMask64 at " + offset);
-            }
-            octreeMask64 = readLongBE(buf, pos);
-            pos += 8;
-        }
-
-        int secExtFlags = 0;
-        int paletteLen = readVarInt(buf, pos, limit);
-        pos += varIntLen(paletteLen);
-        if (paletteLen == 0) {
-            if (formatVersion < LcaRegionReader.LCA_FORMAT_VERSION_V3
-                    || (blockMode != BLOCK_MODE_DELTA_ROARING && blockMode != BLOCK_MODE_DELTA_ROARING_FULL_MASK)) {
-                throw new CorruptRegionEntryException("CBIT T7: paletteLen=0 escape forbidden in formatVersion " + formatVersion);
-            }
-            if (pos >= limit) {
-                throw new CorruptRegionEntryException("CBIT T5: Truncated v3 secExtFlags");
-            }
-            secExtFlags = buf[pos++] & 0xFF;
-            if (!LcaV3Codec.isValidSecExtFlags(secExtFlags)) {
-                throw new CorruptRegionEntryException("CBIT T5: Reserved or conflicting v3 secExtFlags bits set: " + secExtFlags);
-            }
-            paletteLen = readVarInt(buf, pos, limit);
-            pos += varIntLen(paletteLen);
-            if (paletteLen < 2 || paletteLen > SECTION_VOXELS) {
-                throw new CorruptRegionEntryException("CBIT T7: Invalid v3 escaped paletteLen " + paletteLen);
-            }
-        } else if (paletteLen < 1 || paletteLen > SECTION_VOXELS) {
-            throw new CorruptRegionEntryException("CBIT T7: Invalid section paletteLen " + paletteLen);
-        }
+        SectionFrameHeader hdr = parseSectionFrameHeader(buf, offset, limit, formatVersion);
+        int pos = hdr.nextPos;
+        int curveId = hdr.curveId;
+        int blockMode = hdr.blockMode;
+        int skyMode = hdr.skyMode;
+        int blkMode = hdr.blkMode;
+        long octreeMask64 = hdr.octreeMask64;
+        int secExtFlags = hdr.secExtFlags;
+        int paletteLen = hdr.paletteLen;
 
         int totalDictStates = dictStateNbt.length;
         int[] secPalIds = arena.sectionPaletteDictIds;
@@ -9917,41 +9937,8 @@ final class LcaSectionCodec {
             }
             bIds[i] = bDictId;
         }
-        int runCount = readVarInt(buf, pos, limit);
-        pos += varIntLen(runCount);
         int[] cells = arena.biomeCells;
-        int cursor = 0;
-        if (bLen <= 8) {
-            for (int r = 0; r < runCount; r++) {
-                if (pos >= limit) throw new CorruptRegionEntryException("CBIT: Truncated 1B biome RLE");
-                int packed = buf[pos++] & 0xFF;
-                int pIdx = (packed >>> 5) & 7;
-                int len = (packed & 0x1F) + 1;
-                if (pIdx >= bLen || cursor + len > BIOME_CELLS) {
-                    throw new CorruptRegionEntryException("CBIT: Biome RLE cursor overflow");
-                }
-                for (int k = 0; k < len; k++) {
-                    int yzx = ((cursor & 3) << 4) | (cursor & 0x0C) | ((cursor >>> 4) & 3);
-                    cells[yzx] = pIdx;
-                    cursor++;
-                }
-            }
-        } else {
-            for (int r = 0; r < runCount; r++) {
-                int pIdx = readVarInt(buf, pos, limit);
-                pos += varIntLen(pIdx);
-                if (pos >= limit) throw new CorruptRegionEntryException("CBIT: Truncated biome RLE");
-                int len = (buf[pos++] & 0xFF) + 1;
-                if (pIdx < 0 || pIdx >= bLen || cursor + len > BIOME_CELLS) {
-                    throw new CorruptRegionEntryException("CBIT: Biome RLE cursor overflow");
-                }
-                for (int k = 0; k < len; k++) {
-                    int yzx = ((cursor & 3) << 4) | (cursor & 0x0C) | ((cursor >>> 4) & 3);
-                    cells[yzx] = pIdx;
-                    cursor++;
-                }
-            }
-        }
+        pos = decodeBiomeRleToCells(buf, pos, limit, bLen, cells);
         System.arraycopy(BIOMES_PALETTE_PREFIX_NBT, 0, out, outPos, BIOMES_PALETTE_PREFIX_NBT.length);
         outPos += BIOMES_PALETTE_PREFIX_NBT.length;
         writeIntBEToBuf(out, outPos, bLen);
@@ -10404,45 +10391,8 @@ final class LcaSectionCodec {
             }
             globalIds[i] = localToGlobalBiome != null ? localToGlobalBiome[bDictId] : bDictId;
         }
-        int runCount = readVarInt(buf, pos, limit);
-        pos += varIntLen(runCount);
         int[] cells = arena.biomeCells;
-        int cursor = 0;
-        if (bLen <= 8) {
-            for (int r = 0; r < runCount; r++) {
-                if (pos >= limit) {
-                    throw new CorruptRegionEntryException("CBIT: Truncated 1B biome RLE");
-                }
-                int packed = buf[pos++] & 0xFF;
-                int pIdx = (packed >>> 5) & 7;
-                int len = (packed & 0x1F) + 1;
-                if (pIdx >= bLen || cursor + len > BIOME_CELLS) {
-                    throw new CorruptRegionEntryException("CBIT: Biome RLE cursor overflow");
-                }
-                for (int k = 0; k < len; k++) {
-                    int yzx = ((cursor & 3) << 4) | (cursor & 0x0C) | ((cursor >>> 4) & 3);
-                    cells[yzx] = pIdx;
-                    cursor++;
-                }
-            }
-        } else {
-            for (int r = 0; r < runCount; r++) {
-                int pIdx = readVarInt(buf, pos, limit);
-                pos += varIntLen(pIdx);
-                if (pos >= limit) {
-                    throw new CorruptRegionEntryException("CBIT: Truncated biome RLE");
-                }
-                int len = (buf[pos++] & 0xFF) + 1;
-                if (pIdx < 0 || pIdx >= bLen || cursor + len > BIOME_CELLS) {
-                    throw new CorruptRegionEntryException("CBIT: Biome RLE cursor overflow");
-                }
-                for (int k = 0; k < len; k++) {
-                    int yzx = ((cursor & 3) << 4) | (cursor & 0x0C) | ((cursor >>> 4) & 3);
-                    cells[yzx] = pIdx;
-                    cursor++;
-                }
-            }
-        }
+        pos = decodeBiomeRleToCells(buf, pos, limit, bLen, cells);
         int bits = BiomePaletteSection.biomeBitsPerEntry(bLen);
         int entriesPerLong = 64 / bits;
         int numLongs = (BIOME_CELLS + entriesPerLong - 1) / entriesPerLong;
@@ -10947,52 +10897,15 @@ final class LcaSectionCodec {
             boolean hasStarlightVersion,
             DirectBiomeData[] biomeBox
     ) throws CorruptRegionEntryException {
-        if (offset + 2 > limit) {
-            throw new CorruptRegionEntryException("CBIT T5: SectionFrame truncated at offset " + offset);
-        }
-        int pos = offset;
-        int sectionHeader = buf[pos++] & 0xFF;
-        int curveId = (sectionHeader >>> 6) & 3;
-        int blockMode = (sectionHeader >>> 4) & 3;
-        int skyMode = (sectionHeader >>> 2) & 3;
-        int blkMode = sectionHeader & 3;
-
-        long octreeMask64;
-        if (blockMode == BLOCK_MODE_UNIFORM) {
-            octreeMask64 = 0L;
-        } else if (blockMode == BLOCK_MODE_DELTA_ROARING_FULL_MASK) {
-            octreeMask64 = -1L;
-        } else {
-            if (pos + 8 > limit) {
-                throw new CorruptRegionEntryException("CBIT T5: SectionFrame truncated reading octreeOccupancyMask64 at " + offset);
-            }
-            octreeMask64 = readLongBE(buf, pos);
-            pos += 8;
-        }
-
-        int secExtFlags = 0;
-        int paletteLen = readVarInt(buf, pos, limit);
-        pos += varIntLen(paletteLen);
-        if (paletteLen == 0) {
-            if (formatVersion < LcaRegionReader.LCA_FORMAT_VERSION_V3
-                    || (blockMode != BLOCK_MODE_DELTA_ROARING && blockMode != BLOCK_MODE_DELTA_ROARING_FULL_MASK)) {
-                throw new CorruptRegionEntryException("CBIT T7: paletteLen=0 escape forbidden in formatVersion " + formatVersion);
-            }
-            if (pos >= limit) {
-                throw new CorruptRegionEntryException("CBIT T5: Truncated v3 secExtFlags");
-            }
-            secExtFlags = buf[pos++] & 0xFF;
-            if (!LcaV3Codec.isValidSecExtFlags(secExtFlags)) {
-                throw new CorruptRegionEntryException("CBIT T5: Reserved or conflicting v3 secExtFlags bits set: " + secExtFlags);
-            }
-            paletteLen = readVarInt(buf, pos, limit);
-            pos += varIntLen(paletteLen);
-            if (paletteLen < 2 || paletteLen > SECTION_VOXELS) {
-                throw new CorruptRegionEntryException("CBIT T7: Invalid v3 escaped paletteLen " + paletteLen);
-            }
-        } else if (paletteLen < 1 || paletteLen > SECTION_VOXELS) {
-            throw new CorruptRegionEntryException("CBIT T7: Invalid section paletteLen " + paletteLen);
-        }
+        SectionFrameHeader hdr = parseSectionFrameHeader(buf, offset, limit, formatVersion);
+        int pos = hdr.nextPos;
+        int curveId = hdr.curveId;
+        int blockMode = hdr.blockMode;
+        int skyMode = hdr.skyMode;
+        int blkMode = hdr.blkMode;
+        long octreeMask64 = hdr.octreeMask64;
+        int secExtFlags = hdr.secExtFlags;
+        int paletteLen = hdr.paletteLen;
 
         int stateLimit = localToGlobalState != null ? localToGlobalState.length : regionStateCount;
         int[] secPalIds = arena.sectionPaletteDictIds;

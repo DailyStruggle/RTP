@@ -2,7 +2,7 @@
 
 **Tick-budgeted plugins, multi-loader SDK libraries, and verification tooling for Paper, Spigot, Folia, Fabric, NeoForge, and Velocity.**
 
-`RTP` (*Real-Time Process / Program*) is a multi-product Minecraft monorepo built around strict main-thread and Folia regional-thread budgets, zero synchronous chunk I/O (`S-005`), and fail-closed self-testing (`PBIT` / `CBIT` / `IBIT`). It hosts standalone plugins under [`resource/`](resource/), 16 reusable platform-neutral SDK libraries under [`api/`](api/README.md), shared server carriers under [`platforms/`](platforms/), and black-box verification/fuzzing harnesses under [`helpers/`](helpers/) and [`scripts/`](scripts/).
+`RTP` (*Real-Time Process / Program*) is a multi-product Minecraft monorepo built around strict main-thread and Folia regional-thread budgets, zero blocking chunk I/O on tick threads, and fail-closed built-in self-tests. It hosts standalone plugins under [`resource/`](resource/), 16 reusable platform-neutral SDK libraries under [`api/`](api/README.md), shared server carriers under [`platforms/`](platforms/), and black-box verification/fuzzing harnesses under [`helpers/`](helpers/) and [`scripts/`](scripts/).
 
 [![Build](https://github.com/DailyStruggle/RTP/actions/workflows/gradle.yml/badge.svg)](https://github.com/DailyStruggle/RTP/actions/workflows/gradle.yml)
 [![Release](https://img.shields.io/github/v/release/DailyStruggle/RTP)](https://github.com/DailyStruggle/RTP/releases)
@@ -36,7 +36,7 @@ Each plugin under `resource/` ships its own deliverable jar, changelog, and rele
 | Plugin | Path | Loaders | Tag Namespace | Description |
 |---|---|---|---|---|
 | **[LeafRTP](resource/LeafRTP/README.md)** | [`resource/LeafRTP`](resource/LeafRTP/README.md) | Paper, Spigot, Folia, Fabric, NeoForge, Velocity | `v<semver>` / `leafrtp-v<semver>` | Zero-wait random teleportation (`/rtp`) with background queue preparation, Hilbert/spiral spatial memory, browser map editor (`/rtp editor`), and cross-server proxy routing. |
-| **[LeafAnvil](resource/LeafAnvil/README.md)** | [`resource/LeafAnvil/`](resource/LeafAnvil/README.md) | Paper, Spigot, Folia, Fabric, NeoForge (`1.20+` - `26.3`) | `leafanvil-v<semver>` / `v<semver>` | Drop-in `.lca` (LeafCraft Anvil) world storage & wire streaming engine (`LeafAnvil` & MIT companion `LeafAnvil-Net`): `50%` smaller worlds, `15.5x` faster shutdown saves, `256B` Copy-on-Write slabs, and 4-tier `SEC-DED` bit-rot recovery (`/leafanvil`). |
+| **[LeafAnvil](resource/LeafAnvil/README.md)** | [`resource/LeafAnvil/`](resource/LeafAnvil/README.md) | Paper, Spigot, Folia, Fabric, NeoForge (`1.20+` - `26.3`) | `leafanvil-v<semver>` / `v<semver>` | Drop-in `.lca` (LeafCraft Anvil) world storage & wire streaming engine (`LeafAnvil` & MIT companion `LeafAnvil-Net`): `50%` smaller worlds, `15.5x` faster shutdown saves, copy-on-write storage, and 4-tier bit-rot recovery (`/leafanvil`). |
 | **[LeafFuzz](resource/LeafFuzz/README.md)** | [`resource/LeafFuzz/`](resource/LeafFuzz/README.md) | Paper, Spigot, Folia, Fabric, NeoForge (`1.20+` - `26.3`) + CLI | `leaffuzz-v<semver>` / `v<semver>` | 5-stage automated server & plugin QC suite (`/fuzz check`, `/fuzz report`, `/fuzz test`), static bytecode & backdoor scanner (`java -jar LeafFuzz.jar triage`), post-GC leak screener, and 100-player external TCP swarm CLI (`java -jar LeafFuzz.jar swarm`). |
 | **[LeafTreeGen](resource/LeafTreeGen/README.md)** | [`resource/LeafTreeGen/`](resource/LeafTreeGen/README.md) | Paper, Folia, Fabric, NeoForge | `leaftreegen-v<semver>` | Pure-Java procedural tree generator that bakes `.nbt` structure variants into native vanilla jigsaw worldgen datapacks and custom saplings (`/leaftree`). |
 | **[LeafSleep](resource/LeafSleep/README.md)** | [`resource/LeafSleep/`](resource/LeafSleep/README.md) | Paper, Folia, Fabric, NeoForge, Velocity | `leafsleep-v<semver>` | Tick-budgeted multiplayer sleep and night-skip coordination built on the shared `api/*` SDK. |
@@ -51,7 +51,7 @@ Each plugin under `resource/` ships its own deliverable jar, changelog, and rele
 | Module / Directory | Gradle Path | Purpose |
 |---|---|---|
 | [`resource/LeafRTP`](resource/LeafRTP/rtp-api/) | `:rtp-api` | Public SPI for addon developers (custom shapes, vertical adjustors, landing checks, editor extensions). |
-| [`resource/LeafRTP`](resource/LeafRTP/rtp-core/) | `:rtp-core` | Platform-independent engine: region queues, spiral/Hilbert math, SQLite/MySQL/Postgres storage, web editor, PBIT/CBIT/IBIT. |
+| [`resource/LeafRTP`](resource/LeafRTP/rtp-core/) | `:rtp-core` | Platform-independent engine: region queues, spiral/Hilbert math, SQLite/MySQL/Postgres storage, web editor, and built-in self-tests. |
 | [`resource/LeafRTP`](resource/LeafRTP/rtp-neoforge/) | `:rtp-neoforge` | LeafRTP NeoForge integration entrypoint and event bindings. |
 | [`resource/LeafRTP`](resource/LeafRTP/rtp-plugin/) | `:rtp-plugin` | Unified multi-loader shaded jar (`LeafRTP-<version>.jar` and `LeafRTP-Pro-<version>.jar`) and 12-locale resource baseline. |
 | [`resource/LeafRTP`](resource/LeafRTP/addons/LeafRTPGuiAddon/README.md) | `:addons:LeafRTPGuiAddon:rtp-gui` | Multi-loader chest-inventory destination picker (`/rtp`) with ItemsAdder, Oraxen, Nexo, and HeadDatabase support. |
@@ -118,7 +118,7 @@ Each plugin under `resource/` ships its own deliverable jar, changelog, and rele
 
 ## 2. Real-Time Multi-Platform SDK (`api/*`) & Shared Carriers (`platforms/*`)
 
-All 14 modules under [`api/`](api/README.md) are general-purpose, MIT-licensed, Java 17+ libraries published to **Maven Central** (`io.github.dailystruggle:<module>:<version>`) and **JitPack** (`com.github.DailyStruggle.RTP:<module>:<tag>`). Any Minecraft plugin or mod can consume them without pulling in `LeafRTP`:
+All 16 modules under [`api/`](api/README.md) are general-purpose, MIT-licensed, Java 17+ libraries published to **Maven Central** (`io.github.dailystruggle:<module>:<version>`) and **JitPack** (`com.github.DailyStruggle.RTP:<module>:<tag>`). Any Minecraft plugin or mod can consume them without pulling in `LeafRTP`:
 
 - **Java 17 bytecode baseline** ([ADR-113](docs/adr/ADR-113-java-17-baseline-and-26x-support-boundary.md)) across Minecraft 1.18+ through 26.x+.
 - **Zero `rtp-core` or `rtp-api` dependency**, enforced at build time by ArchUnit (`ADR-115`).
@@ -126,7 +126,7 @@ All 14 modules under [`api/`](api/README.md) are general-purpose, MIT-licensed, 
 - **Fail-closed contracts** on untrusted YAML, JSON, NBT, and command inputs.
 
 <details>
-<summary><b>Browse all 14 `api/*` SDK modules (5 functional layers)</b></summary>
+<summary><b>Browse `api/*` SDK modules (5 functional layers)</b></summary>
 
 <br>
 

@@ -49,6 +49,7 @@ paper-1_21_8|PAPER|1.21.8|java21|1.21.8|3G|
 paper-1_21_11|PAPER|1.21.11|java21|1.21.11|3G|
 paper-26_1_2|PAPER|26.1.2|java25|26.1|3G|
 paper-26_3|PAPER|26.3|java25|26.1|3G|viaversion,viabackwards
+paper-26_4|PAPER|26.4|java25|-|3G|
 spigot-1_18_2|SPIGOT|1.18.2|java17|1.18.2|3G|
 spigot-1_21_11|SPIGOT|1.21.11|java21|1.21.11|3G|
 folia-1_21_11|FOLIA|1.21.11|java21|1.21.11|3G|
@@ -64,13 +65,14 @@ fabric-1_21_11|FABRIC|1.21.11|java21|1.21.11|6G|fabric-api
 fabric-26_1_2|FABRIC|26.1.2|java25|26.1|6G|fabric-api
 fabric-26_2|FABRIC|26.2|java25|26.1|6G|fabric-api,viafabric,viabackwards:5.12.1
 fabric-26_3|FABRIC|26.3|java25|26.1|6G|fabric-api,viafabric,viabackwards:5.12.1
-fabric-26_4|FABRIC|26.4-snapshot-5|java25|-|6G|fabric-api
+fabric-26_4|FABRIC|26.4|java25|-|6G|fabric-api
 neoforge-1_21_1|NEOFORGE|1.21.1|java21|1.21.1|6G|
 neoforge-1_21_4|NEOFORGE|1.21.4|java21|1.21.4|6G|
 neoforge-1_21_11|NEOFORGE|1.21.11|java21|1.21.11|6G|
 neoforge-26_1_2|NEOFORGE|26.1.2|java25|26.1|6G|
 neoforge-26_2|NEOFORGE|26.2|java25|-|6G|
 neoforge-26_3|NEOFORGE|26.3|java25|-|6G|
+neoforge-26_4|NEOFORGE|26.4|java25|-|6G|
 EOF
 )
 

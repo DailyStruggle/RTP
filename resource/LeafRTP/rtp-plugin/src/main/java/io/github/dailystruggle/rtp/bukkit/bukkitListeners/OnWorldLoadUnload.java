@@ -91,6 +91,11 @@ public class OnWorldLoadUnload implements Listener {
         if (event.isCancelled()) return;
         String worldName = event.getWorld().getName();
 
+        // 0. Evict cached per-world wrappers (e.g. native WorldBorder) so reloads bind fresh instances
+        if (RTPRuntime.serverAccessor() != null) {
+            RTPRuntime.serverAccessor().invalidateWorldCache(worldName);
+        }
+
         // 1. Remove the world's parser from MultiConfigParser internal maps
         @SuppressWarnings("unchecked")
         MultiConfigParser<WorldKeys> worldParsers = (MultiConfigParser<WorldKeys>) ActiveConfigs.get().multiConfigParserMap.get(WorldKeys.class);

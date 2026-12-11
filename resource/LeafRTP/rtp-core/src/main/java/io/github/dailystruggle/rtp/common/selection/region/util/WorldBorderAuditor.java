@@ -51,16 +51,25 @@ public final class WorldBorderAuditor {
       return;
     }
 
-    Shape<?> borderShape = wb.getShape() != null ? wb.getShape().get() : null;
-    if (!isSquareShape(borderShape)) {
-      return;
-    }
+    double borderRadBlocks;
+    WorldBorder.BlockBounds bounds = wb.getBlockBounds();
+    if (bounds != null) {
+      if (bounds.radiusBlocks() <= 0) {
+        return;
+      }
+      borderRadBlocks = bounds.radiusBlocks();
+    } else {
+      Shape<?> borderShape = wb.getShape() != null ? wb.getShape().get() : null;
+      if (!isSquareShape(borderShape)) {
+        return;
+      }
 
-    long borderRadChunks = getShapeLongParam(borderShape, "radius", 0L);
-    if (borderRadChunks <= 0) {
-      return;
+      long borderRadChunks = getShapeLongParam(borderShape, "radius", 0L);
+      if (borderRadChunks <= 0) {
+        return;
+      }
+      borderRadBlocks = borderRadChunks * 16.0;
     }
-    double borderRadBlocks = borderRadChunks * 16.0;
 
     autoInterpretShapeParamsGeneric(regionName, shape, borderRadBlocks);
   }
@@ -82,6 +91,10 @@ public final class WorldBorderAuditor {
     try {
       key = Enum.valueOf(shape.myClass, paramName);
     } catch (IllegalArgumentException ignored) {
+      return;
+    }
+
+    if (shape.hasExplicitUnit(key)) {
       return;
     }
 
@@ -128,6 +141,47 @@ public final class WorldBorderAuditor {
 
     Object wbObj = RTPRuntime.serverAccessor() != null ? RTPRuntime.serverAccessor().getWorldBorder(world.name()) : null;
     if (!(wbObj instanceof WorldBorder wb)) {
+      return true;
+    }
+
+    WorldBorder.BlockBounds bounds = wb.getBlockBounds();
+    if (bounds != null) {
+      if (bounds.radiusBlocks() <= 0 || !isRadialShape(shape)) {
+        return true;
+      }
+      long shapeRad = getShapeLongParam(shape, "radius", 0L);
+      long cx = getShapeLongParam(shape, "centerX", 0L);
+      long cz = getShapeLongParam(shape, "centerZ", 0L);
+      double shapeMinX = (cx - shapeRad) * 16.0;
+      double shapeMaxX = (cx + shapeRad) * 16.0;
+      double shapeMinZ = (cz - shapeRad) * 16.0;
+      double shapeMaxZ = (cz + shapeRad) * 16.0;
+      double borderMinX = bounds.centerXBlocks() - bounds.radiusBlocks();
+      double borderMaxX = bounds.centerXBlocks() + bounds.radiusBlocks();
+      double borderMinZ = bounds.centerZBlocks() - bounds.radiusBlocks();
+      double borderMaxZ = bounds.centerZBlocks() + bounds.radiusBlocks();
+
+      boolean overflows = (shapeMinX < borderMinX)
+          || (shapeMaxX > borderMaxX)
+          || (shapeMinZ < borderMinZ)
+          || (shapeMaxZ > borderMaxZ);
+
+      if (overflows) {
+        long shapeRadiusBlocks = shapeRad * 16L;
+        long borderRadiusBlocks = Math.round(bounds.radiusBlocks());
+        long borderRadChunks = (long) Math.floor(bounds.radiusBlocks() / 16.0);
+        String msg = String.format(
+            "[RTP] WARNING: Region '%s' in world '%s' has configured radius %d chunks (%d blocks), which exceeds the world border radius of %d chunks (%d blocks). Teleport selections outside the border will fail. Consider enabling 'worldBorderOverride: true' or reducing the radius.",
+            regionName,
+            world.name(),
+            shapeRad,
+            shapeRadiusBlocks,
+            borderRadChunks,
+            borderRadiusBlocks
+        );
+        RTPRuntime.log(Level.WARNING, msg);
+        return false;
+      }
       return true;
     }
 

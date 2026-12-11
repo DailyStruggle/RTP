@@ -4,6 +4,7 @@
 # 若此文件缺失，插件会自动重新生成左右一致的英文默认映射。
 world: "世界"
 worldBorderOverride: "覆盖世界边界"
+skipClaimChecks: "跳过领地检查"
 shape: "形状"
 vert: "垂直"
 requirePermission: "需要权限"

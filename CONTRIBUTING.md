@@ -42,7 +42,7 @@ If you use an agentic AI coding assistant, point it at [`.junie/AGENTS.md`](.jun
 
 ## Prerequisites
 
-* **Java 21**: This project targets Java 21. Ensure your JDK is installed and configured correctly.
+* **Java 17+ runtime / JDK 21+ to build**: Shared modules compile to Java 17 bytecode (`--release 17`, per [ADR-113](docs/adr/ADR-113-java-17-baseline-and-26x-support-boundary.md)), while building the full repository requires **JDK 21+** (plus JDK 25 for Minecraft 26.x carrier modules). Ensure your JDK is installed and configured correctly.
 * **Gradle**: The project is built using the Gradle wrapper (`gradlew`), so you do not need to install Gradle manually.
 
 ## Build Instructions
@@ -90,19 +90,19 @@ We use JUnit for testing and Jacoco for coverage reports.
 
 RTP uses a structured requirements workflow enforced by CI. If you add or modify a requirement, all four steps below must be completed **in the same commit** or the pipeline will fail.
 
-1. **Add the requirement** to the correct `docs/REQUIREMENTS.md` file (or the relevant submodule `REQUIREMENTS.md`) with the next sequential ID in its category (e.g., `REQ-CORE-F-008`). Format:
+1. **Add the requirement** to [`resource/LeafRTP/docs/dev/REQUIREMENTS.md`](resource/LeafRTP/docs/dev/REQUIREMENTS.md) (or the relevant submodule `REQUIREMENTS.md`) with the next sequential ID in its category (e.g., `REQ-CORE-F-008`). Format:
    ```
    - **REQ-CORE-F-008 — Short Title:** The system must ...
    ```
-2. **Add a row** to `docs/dev/TRACEABILITY.md` in the matching section:
+2. **Add a row** to [`resource/LeafRTP/docs/dev/TRACEABILITY.md`](resource/LeafRTP/docs/dev/TRACEABILITY.md) in the matching section:
 
    | Req ID | Description | Design Ref | Implementing Class(es) | Test(s) |
    |---|---|---|---|---|
-   | REQ-CORE-F-008 | Short title | docs/DESIGN.md section X | `ClassName.java` | `TestClass#method` |
+   | REQ-CORE-F-008 | Short title | resource/LeafRTP/docs/dev/DESIGN.md section X | `ClassName.java` | `TestClass#method` |
 
    Use `— (pending)` for columns that don't exist yet.
 
-3. **Update `docs/DESIGN.md`** if the requirement introduces a new architectural decision.
+3. **Update [`resource/LeafRTP/docs/dev/DESIGN.md`](resource/LeafRTP/docs/dev/DESIGN.md)** if the requirement introduces a new architectural decision.
 4. **Write or update a test.** For architectural rules, add a rule to `RTPArchitectureTest.java`. For behavioral requirements, add a unit or integration test. For platform-specific behavior that cannot be automated, note `— (manual)` in the Test column.
 
 The CI `Traceability Check` stage runs `scripts/check_traceability.sh` before the build and will fail with a list of untraced IDs if step 2 is skipped.
@@ -161,9 +161,9 @@ python scripts/diff-coverage.py --baseline origin/V3 --min 0.80
 
 A PR is ready to merge when **all** of the following are true:
 1. All CI checks pass (build, Spotless, traceability check, tests).
-2. `CHANGELOG.md` has an entry under `[Unreleased]`.
-3. Any new or modified REQ-IDs have a row in `docs/dev/TRACEABILITY.md`.
-4. If the change breaks `rtp-api` compatibility, `docs/MIGRATION.md` is updated.
+2. `resource/LeafRTP/CHANGELOG.md` (or the relevant product's `CHANGELOG.md`) has an entry under `[Unreleased]`.
+3. Any new or modified REQ-IDs have a row in `resource/LeafRTP/docs/dev/TRACEABILITY.md`.
+4. If the change breaks `rtp-api` compatibility, `resource/LeafRTP/docs/admin/MIGRATION.md` is updated.
 
 ### Semantic Versioning Policy
 

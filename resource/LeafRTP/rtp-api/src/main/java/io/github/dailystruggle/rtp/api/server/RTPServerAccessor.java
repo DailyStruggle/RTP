@@ -454,6 +454,14 @@ public interface RTPServerAccessor extends ServerAccessor {
   Object getWorldBorder(String worldName);
 
   /**
+   * Evicts any cached per-world wrappers (such as native {@code WorldBorder} handles or world
+   * references) when a world unloads so subsequent reloads bind fresh platform instances.
+   *
+   * @param worldName the canonical or platform world name; {@code null} is ignored
+   */
+  default void invalidateWorldCache(String worldName) {}
+
+  /**
    * Returns the registered shape object for the given shape name, or {@code null}
    * if no shape with that name has been registered.
    *

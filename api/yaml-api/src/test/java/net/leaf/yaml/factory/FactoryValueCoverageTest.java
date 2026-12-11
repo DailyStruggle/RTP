@@ -205,4 +205,51 @@ class FactoryValueCoverageTest {
         val.setData(Map.of("radio", 500));
         assertEquals(500, val.getData(KeysWithName.radius));
     }
+
+    @Test
+    @DisplayName("hasExplicitUnit survives getNumber caching and clone, and clears on dimensionless overwrite")
+    void explicitUnitTrackingAcrossWritesCacheAndClone() {
+        NamedVal val = new NamedVal("SQUARE");
+        assertFalse(val.hasExplicitUnit(null));
+        assertFalse(val.hasExplicitUnit(KeysWithName.radius));
+
+        // Explicit unit string via set()
+        val.set(KeysWithName.radius, "39999b");
+        assertTrue(val.hasExplicitUnit(KeysWithName.radius));
+
+        // getNumber() caches Double into data, but explicit-unit flag survives
+        Number chunks = val.getNumber(KeysWithName.radius, 0);
+        assertEquals(39999.0 / 16.0, chunks.doubleValue(), 1e-6);
+        assertInstanceOf(Number.class, val.getData(KeysWithName.radius));
+        assertTrue(val.hasExplicitUnit(KeysWithName.radius));
+
+        // clone() preserves explicit-unit provenance independently of later mutations
+        NamedVal cloned = (NamedVal) val.clone();
+        assertTrue(cloned.hasExplicitUnit(KeysWithName.radius));
+
+        // Overwriting with a dimensionless number via set() clears the flag on val only
+        val.set(KeysWithName.radius, 5000L);
+        assertFalse(val.hasExplicitUnit(KeysWithName.radius));
+        assertTrue(cloned.hasExplicitUnit(KeysWithName.radius));
+
+        // setData(Map) sets explicit flag for unit strings and clears it for dimensionless values
+        val.setData(Map.of("radius", "160b", "centerRadiu", "32"));
+        assertTrue(val.hasExplicitUnit(KeysWithName.radius));
+        assertFalse(val.hasExplicitUnit(KeysWithName.centerRadius));
+
+        // setData(EnumMap) / replaceData rebuilds explicitUnitKeys cleanly
+        EnumMap<KeysWithName, Object> replacement = new EnumMap<>(KeysWithName.class);
+        replacement.put(KeysWithName.radius, 256L);
+        replacement.put(KeysWithName.centerRadius, "4r");
+        val.setData(replacement);
+        assertFalse(val.hasExplicitUnit(KeysWithName.radius));
+        assertTrue(val.hasExplicitUnit(KeysWithName.centerRadius));
+
+        // Direct constructor-style data write before sharing is still detected and cached by getNumber
+        NamedVal directSeed = new NamedVal("DIRECT");
+        directSeed.data.put(KeysWithName.radius, "1024b");
+        assertTrue(directSeed.hasExplicitUnit(KeysWithName.radius));
+        assertEquals(64.0, directSeed.getNumber(KeysWithName.radius, 0).doubleValue(), 1e-6);
+        assertTrue(directSeed.hasExplicitUnit(KeysWithName.radius));
+    }
 }

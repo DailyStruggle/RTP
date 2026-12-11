@@ -1088,10 +1088,27 @@ final class LcaV3Codec {
         return out.toByteArray();
     }
 
-    static Nbt.NbtList decodeColumnarTicksToList(
-            byte[] buf, int start, int limit, int chunkX, int chunkZ
+    private static final class ColumnarTickColumns {
+        final int[] idOrds;
+        final int[] xs;
+        final int[] ys;
+        final int[] zs;
+        final int[] ts;
+        final int[] ps;
+
+        ColumnarTickColumns(int[] idOrds, int[] xs, int[] ys, int[] zs, int[] ts, int[] ps) {
+            this.idOrds = idOrds;
+            this.xs = xs;
+            this.ys = ys;
+            this.zs = zs;
+            this.ts = ts;
+            this.ps = ps;
+        }
+    }
+
+    private static int readColumnarTickHeader(
+            byte[] buf, int[] posRef, int limit, int[] outMeta
     ) throws CorruptRegionEntryException {
-        int[] posRef = {start};
         int count = readVarIntChecked(buf, posRef, limit);
         if (count <= 0 || count > MAX_TICKS_PER_CHUNK || posRef[0] >= limit) {
             throw new CorruptRegionEntryException("CBIT T4: Invalid columnar tickCount " + count);
@@ -1100,25 +1117,27 @@ final class LcaV3Codec {
         if ((tickFlags & ~0x03) != 0) {
             throw new CorruptRegionEntryException("CBIT T5: Reserved tickFlags bits set: " + tickFlags);
         }
-        boolean allInChunkXZ = (tickFlags & 1) != 0;
-        boolean allPriorityZero = (tickFlags & 2) != 0;
-
         int uniqueIdCount = readVarIntChecked(buf, posRef, limit);
         if (uniqueIdCount <= 0 || uniqueIdCount > count) {
             throw new CorruptRegionEntryException("CBIT T4: Invalid columnar uniqueIdCount " + uniqueIdCount);
         }
-        String[] uniqueIds = new String[uniqueIdCount];
-        for (int i = 0; i < uniqueIdCount; i++) {
-            int hdr = readVarIntChecked(buf, posRef, limit);
-            boolean mcPrefix = (hdr & 1) != 0;
-            int uLen = hdr >>> 1;
-            if (uLen < 0 || posRef[0] + uLen > limit) {
-                throw new CorruptRegionEntryException("CBIT T5: Truncated columnar tick id string");
-            }
-            String s = new String(buf, posRef[0], uLen, StandardCharsets.UTF_8);
-            posRef[0] += uLen;
-            uniqueIds[i] = mcPrefix ? ("minecraft:" + s) : s;
-        }
+        outMeta[0] = tickFlags;
+        outMeta[1] = uniqueIdCount;
+        return count;
+    }
+
+    private static ColumnarTickColumns decodeColumnarTickColumns(
+            byte[] buf,
+            int[] posRef,
+            int limit,
+            int count,
+            int uniqueIdCount,
+            int tickFlags,
+            int chunkX,
+            int chunkZ
+    ) throws CorruptRegionEntryException {
+        boolean allInChunkXZ = (tickFlags & 1) != 0;
+        boolean allPriorityZero = (tickFlags & 2) != 0;
         int[] idOrds = new int[count];
         if (uniqueIdCount > 1) {
             for (int k = 0; k < count; k++) {
@@ -1169,15 +1188,23 @@ final class LcaV3Codec {
         if (posRef[0] != limit) {
             throw new CorruptRegionEntryException("CBIT T5: Columnar tick stream trailing bytes");
         }
+        return new ColumnarTickColumns(idOrds, xs, ys, zs, ts, ps);
+    }
+
+    static Nbt.NbtList decodeColumnarTicksToList(
+            byte[] buf, int start, int limit, int chunkX, int chunkZ
+    ) throws CorruptRegionEntryException {
+        LcaDecodedChunkMeta.ColumnarTicks decoded = decodeColumnarTicksDirect(buf, start, limit, chunkX, chunkZ);
+        int count = decoded.size();
         List<Object> items = new ArrayList<>(count);
         for (int k = 0; k < count; k++) {
             LinkedHashMap<String, Object> m = new LinkedHashMap<>(8);
-            m.put("i", uniqueIds[idOrds[k]]);
-            m.put("p", ps[k]);
-            m.put("t", ts[k]);
-            m.put("x", xs[k]);
-            m.put("y", ys[k]);
-            m.put("z", zs[k]);
+            m.put("i", decoded.uniqueIds()[decoded.idOrds()[k]]);
+            m.put("p", decoded.ps()[k]);
+            m.put("t", decoded.ts()[k]);
+            m.put("x", decoded.xs()[k]);
+            m.put("y", decoded.ys()[k]);
+            m.put("z", decoded.zs()[k]);
             items.add(m);
         }
         return new Nbt.NbtList(Nbt.TAG_COMPOUND, items);
@@ -1191,21 +1218,10 @@ final class LcaV3Codec {
             int chunkZ
     ) throws CorruptRegionEntryException {
         int[] posRef = {start};
-        int count = readVarIntChecked(buf, posRef, limit);
-        if (count <= 0 || count > MAX_TICKS_PER_CHUNK || posRef[0] >= limit) {
-            throw new CorruptRegionEntryException("CBIT T4: Invalid columnar tickCount " + count);
-        }
-        int tickFlags = buf[posRef[0]++] & 0xFF;
-        if ((tickFlags & ~0x03) != 0) {
-            throw new CorruptRegionEntryException("CBIT T5: Reserved tickFlags bits set: " + tickFlags);
-        }
-        boolean allInChunkXZ = (tickFlags & 1) != 0;
-        boolean allPriorityZero = (tickFlags & 2) != 0;
-
-        int uniqueIdCount = readVarIntChecked(buf, posRef, limit);
-        if (uniqueIdCount <= 0 || uniqueIdCount > count) {
-            throw new CorruptRegionEntryException("CBIT T4: Invalid columnar uniqueIdCount " + uniqueIdCount);
-        }
+        int[] meta = new int[2];
+        int count = readColumnarTickHeader(buf, posRef, limit, meta);
+        int tickFlags = meta[0];
+        int uniqueIdCount = meta[1];
         String[] uniqueIds = new String[uniqueIdCount];
         for (int i = 0; i < uniqueIdCount; i++) {
             int hdr = readVarIntChecked(buf, posRef, limit);
@@ -1218,57 +1234,10 @@ final class LcaV3Codec {
             uniqueIds[i] = mcPrefix ? ("minecraft:" + suffix) : suffix;
             posRef[0] += uLen;
         }
-        int[] idOrds = new int[count];
-        if (uniqueIdCount > 1) {
-            for (int k = 0; k < count; k++) {
-                int ord = readVarIntChecked(buf, posRef, limit);
-                if (ord < 0 || ord >= uniqueIdCount) {
-                    throw new CorruptRegionEntryException("CBIT T7: Columnar tick idOrd out of bounds: " + ord);
-                }
-                idOrds[k] = ord;
-            }
-        }
-        int baseX = chunkX << 4;
-        int baseZ = chunkZ << 4;
-        int[] xs = new int[count];
-        int[] zs = new int[count];
-        if (allInChunkXZ) {
-            if (posRef[0] + count > limit) {
-                throw new CorruptRegionEntryException("CBIT T5: Truncated columnar tick packed XZ");
-            }
-            for (int k = 0; k < count; k++) {
-                int b = buf[posRef[0]++] & 0xFF;
-                xs[k] = baseX + (b >>> 4);
-                zs[k] = baseZ + (b & 0x0F);
-            }
-        } else {
-            for (int k = 0; k < count; k++) {
-                xs[k] = (int) (baseX + readZigZagVarLong(buf, posRef, limit));
-                zs[k] = (int) (baseZ + readZigZagVarLong(buf, posRef, limit));
-            }
-        }
-        int[] ys = new int[count];
-        long prevY = 0L;
-        for (int k = 0; k < count; k++) {
-            prevY += readZigZagVarLong(buf, posRef, limit);
-            ys[k] = (int) prevY;
-        }
-        int[] ts = new int[count];
-        long prevT = 0L;
-        for (int k = 0; k < count; k++) {
-            prevT += readZigZagVarLong(buf, posRef, limit);
-            ts[k] = (int) prevT;
-        }
-        int[] ps = new int[count];
-        if (!allPriorityZero) {
-            for (int k = 0; k < count; k++) {
-                ps[k] = (int) readZigZagVarLong(buf, posRef, limit);
-            }
-        }
-        if (posRef[0] != limit) {
-            throw new CorruptRegionEntryException("CBIT T5: Columnar tick stream trailing bytes");
-        }
-        return new LcaDecodedChunkMeta.ColumnarTicks(uniqueIds, idOrds, xs, ys, zs, ts, ps);
+        ColumnarTickColumns cols = decodeColumnarTickColumns(
+                buf, posRef, limit, count, uniqueIdCount, tickFlags, chunkX, chunkZ);
+        return new LcaDecodedChunkMeta.ColumnarTicks(
+                uniqueIds, cols.idOrds, cols.xs, cols.ys, cols.zs, cols.ts, cols.ps);
     }
 
     static int decodeColumnarTicksToNbt(
@@ -1282,21 +1251,10 @@ final class LcaV3Codec {
             int outPos
     ) throws CorruptRegionEntryException {
         int[] posRef = {start};
-        int count = readVarIntChecked(buf, posRef, limit);
-        if (count <= 0 || count > MAX_TICKS_PER_CHUNK || posRef[0] >= limit) {
-            throw new CorruptRegionEntryException("CBIT T4: Invalid columnar tickCount " + count);
-        }
-        int tickFlags = buf[posRef[0]++] & 0xFF;
-        if ((tickFlags & ~0x03) != 0) {
-            throw new CorruptRegionEntryException("CBIT T5: Reserved tickFlags bits set: " + tickFlags);
-        }
-        boolean allInChunkXZ = (tickFlags & 1) != 0;
-        boolean allPriorityZero = (tickFlags & 2) != 0;
-
-        int uniqueIdCount = readVarIntChecked(buf, posRef, limit);
-        if (uniqueIdCount <= 0 || uniqueIdCount > count) {
-            throw new CorruptRegionEntryException("CBIT T4: Invalid columnar uniqueIdCount " + uniqueIdCount);
-        }
+        int[] meta = new int[2];
+        int count = readColumnarTickHeader(buf, posRef, limit, meta);
+        int tickFlags = meta[0];
+        int uniqueIdCount = meta[1];
         byte[][] idBytes = new byte[uniqueIdCount][];
         for (int i = 0; i < uniqueIdCount; i++) {
             int hdr = readVarIntChecked(buf, posRef, limit);
@@ -1315,56 +1273,14 @@ final class LcaV3Codec {
             }
             posRef[0] += uLen;
         }
-        int[] idOrds = new int[count];
-        if (uniqueIdCount > 1) {
-            for (int k = 0; k < count; k++) {
-                int ord = readVarIntChecked(buf, posRef, limit);
-                if (ord < 0 || ord >= uniqueIdCount) {
-                    throw new CorruptRegionEntryException("CBIT T7: Columnar tick idOrd out of bounds: " + ord);
-                }
-                idOrds[k] = ord;
-            }
-        }
-        int baseX = chunkX << 4;
-        int baseZ = chunkZ << 4;
-        int[] xs = new int[count];
-        int[] zs = new int[count];
-        if (allInChunkXZ) {
-            if (posRef[0] + count > limit) {
-                throw new CorruptRegionEntryException("CBIT T5: Truncated columnar tick packed XZ");
-            }
-            for (int k = 0; k < count; k++) {
-                int b = buf[posRef[0]++] & 0xFF;
-                xs[k] = baseX + (b >>> 4);
-                zs[k] = baseZ + (b & 0x0F);
-            }
-        } else {
-            for (int k = 0; k < count; k++) {
-                xs[k] = (int) (baseX + readZigZagVarLong(buf, posRef, limit));
-                zs[k] = (int) (baseZ + readZigZagVarLong(buf, posRef, limit));
-            }
-        }
-        int[] ys = new int[count];
-        long prevY = 0L;
-        for (int k = 0; k < count; k++) {
-            prevY += readZigZagVarLong(buf, posRef, limit);
-            ys[k] = (int) prevY;
-        }
-        int[] ts = new int[count];
-        long prevT = 0L;
-        for (int k = 0; k < count; k++) {
-            prevT += readZigZagVarLong(buf, posRef, limit);
-            ts[k] = (int) prevT;
-        }
-        int[] ps = new int[count];
-        if (!allPriorityZero) {
-            for (int k = 0; k < count; k++) {
-                ps[k] = (int) readZigZagVarLong(buf, posRef, limit);
-            }
-        }
-        if (posRef[0] != limit) {
-            throw new CorruptRegionEntryException("CBIT T5: Columnar tick stream trailing bytes");
-        }
+        ColumnarTickColumns cols = decodeColumnarTickColumns(
+                buf, posRef, limit, count, uniqueIdCount, tickFlags, chunkX, chunkZ);
+        int[] idOrds = cols.idOrds;
+        int[] xs = cols.xs;
+        int[] ys = cols.ys;
+        int[] zs = cols.zs;
+        int[] ts = cols.ts;
+        int[] ps = cols.ps;
 
         byte[] tagNameBytes = listTagName.getBytes(StandardCharsets.UTF_8);
         byte[] out = arena.ensureNbtCap(outPos + 8 + tagNameBytes.length + count * 96);

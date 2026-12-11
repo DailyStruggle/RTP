@@ -9,11 +9,13 @@ import io.github.dailystruggle.rtp.api.world.RTPLocation;
 import io.github.dailystruggle.rtp.api.world.RTPWorld;
 import io.github.dailystruggle.rtp.claimaddon.GriefPreventionChecker;
 import java.lang.reflect.Field;
+import java.util.Arrays;
 import java.util.Collections;
 import me.ryanhamshire.GriefPrevention.Claim;
 import me.ryanhamshire.GriefPrevention.DataStore;
 import me.ryanhamshire.GriefPrevention.GriefPrevention;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.Server;
 import org.bukkit.World;
 import org.bukkit.plugin.PluginManager;
@@ -90,16 +92,110 @@ class GriefPreventionRegionVerifierTest {
     }
   }
 
+  private static Claim mockClaimInWorld(World world, int x, int z) {
+    Claim claim = mock(Claim.class);
+    when(claim.getLesserBoundaryCorner()).thenReturn(new Location(world, x, 64, z));
+    return claim;
+  }
+
   @Test
   @DisplayName("verify returns FALSE when inside GriefPrevention claim (Rule S-003)")
   void testVerifyInsideClaimReturnsFalse() {
-    Claim mockClaim = mock(Claim.class);
+    Claim mockClaim = mockClaimInWorld(mockBukkitWorld, 100, 100);
     when(mockDataStore.getClaims(anyInt(), anyInt())).thenReturn(Collections.singletonList(mockClaim));
 
     RTPLocation claimedLocation = new RTPLocation(mockRtpWorld, 100, 64, 100);
     boolean result = verifier.verify(claimedLocation);
 
     assertFalse(result, "Candidate location inside GriefPrevention claim must return FALSE (Rule S-003)");
+  }
+
+  @Test
+  @DisplayName("claim in chunk (0,0) of another world does not reject chunk (0,0) in target world")
+  void testClaimInOtherWorldDoesNotRejectTargetWorld() {
+    World otherWorld = mock(World.class);
+    when(otherWorld.getName()).thenReturn("world");
+    when(mockServer.getWorld("world")).thenReturn(otherWorld);
+
+    World dragonWorld = mock(World.class);
+    when(dragonWorld.getName()).thenReturn("dragon1");
+    when(mockServer.getWorld("dragon1")).thenReturn(dragonWorld);
+    RTPWorld<?> dragonRtpWorld = mock(RTPWorld.class);
+    when(dragonRtpWorld.name()).thenReturn("dragon1");
+
+    // GriefPrevention DataStore.getClaims(0, 0) hashes only chunkX/chunkZ and returns claims from all worlds.
+    Claim spawnClaimInOtherWorld = mockClaimInWorld(otherWorld, 0, 0);
+    when(mockDataStore.getClaims(0, 0)).thenReturn(Collections.singletonList(spawnClaimInOtherWorld));
+
+    RTPLocation dragonLoc = new RTPLocation(dragonRtpWorld, 7, 62, 7);
+    assertFalse(
+        GriefPreventionChecker.isInClaim(new Location(dragonWorld, 7, 62, 7)),
+        "Claim in another world at chunk (0,0) must not mark dragon1 chunk (0,0) as claimed");
+    assertTrue(
+        verifier.verify(dragonLoc),
+        "Candidate in unclaimed world must pass verification even when another world has a claim at the same chunk");
+  }
+
+  @Test
+  @DisplayName("whole-chunk check rejects any block in a claimed chunk of the same world")
+  void testWholeChunkCheckPreservedInSameWorld() {
+    // Claim occupies only blocks (0,0)..(5,5) inside chunk (0,0) of test_world.
+    Claim claim = mock(Claim.class);
+    when(claim.getLesserBoundaryCorner()).thenReturn(new Location(mockBukkitWorld, 0, 64, 0));
+    when(claim.getGreaterBoundaryCorner()).thenReturn(new Location(mockBukkitWorld, 5, 64, 5));
+    when(mockDataStore.getClaims(0, 0)).thenReturn(Collections.singletonList(claim));
+
+    // Block (15, 64, 15) is outside the claim's block bounds but inside the same chunk (0,0).
+    assertTrue(
+        GriefPreventionChecker.isInClaim(new Location(mockBukkitWorld, 15, 64, 15)),
+        "Whole-chunk claim check must still reject other blocks in the same claimed chunk");
+    assertFalse(
+        verifier.verify(new RTPLocation(mockRtpWorld, 15, 64, 15)),
+        "Verifier must reject candidate in same chunk as a claim in the same world");
+  }
+
+  @Test
+  @DisplayName("mixed-world claims at same chunk match only the worlds that own a claim")
+  void testMixedWorldClaimsAtSameChunk() {
+    World worldA = mock(World.class);
+    World worldB = mock(World.class);
+    World worldC = mock(World.class);
+
+    Claim claimA = mockClaimInWorld(worldA, 0, 0);
+    Claim claimB = mockClaimInWorld(worldB, 2, 2);
+    when(mockDataStore.getClaims(0, 0)).thenReturn(Arrays.asList(claimA, claimB));
+
+    assertTrue(GriefPreventionChecker.isInClaim(new Location(worldA, 8, 64, 8)));
+    assertTrue(GriefPreventionChecker.isInClaim(new Location(worldB, 8, 64, 8)));
+    assertFalse(GriefPreventionChecker.isInClaim(new Location(worldC, 8, 64, 8)));
+  }
+
+  @Test
+  @DisplayName("handles null claim entries, unloaded claim worlds, greater-corner fallback, and null location world safely")
+  void testDefensiveClaimWorldHandling() {
+    Claim unloadedWorldClaim = mock(Claim.class);
+    when(unloadedWorldClaim.getLesserBoundaryCorner()).thenReturn(new Location(null, 0, 64, 0));
+
+    Claim greaterCornerOnlyClaim = mock(Claim.class);
+    when(greaterCornerOnlyClaim.getLesserBoundaryCorner()).thenReturn(null);
+    when(greaterCornerOnlyClaim.getGreaterBoundaryCorner()).thenReturn(new Location(mockBukkitWorld, 10, 64, 10));
+
+    World otherWorld = mock(World.class);
+
+    when(mockDataStore.getClaims(0, 0)).thenReturn(Arrays.asList(null, unloadedWorldClaim));
+    assertFalse(
+        GriefPreventionChecker.isInClaim(new Location(mockBukkitWorld, 4, 64, 4)),
+        "Null claims and claims whose world is unloaded must not match a loaded world");
+
+    when(mockDataStore.getClaims(1, 1)).thenReturn(Collections.singletonList(greaterCornerOnlyClaim));
+    assertTrue(
+        GriefPreventionChecker.isInClaim(new Location(mockBukkitWorld, 20, 64, 20)),
+        "Fallback to greaterBoundaryCorner must detect same-world claim when lesser corner is null");
+    assertFalse(
+        GriefPreventionChecker.isInClaim(new Location(otherWorld, 20, 64, 20)),
+        "Fallback to greaterBoundaryCorner must not match a different world");
+
+    assertFalse(GriefPreventionChecker.isInClaim(new Location(null, 0, 64, 0)));
   }
 
   @Test

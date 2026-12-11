@@ -51,16 +51,14 @@ pluginManagement {
     // pin keeps every Loom-using subproject in one classloader and avoids
     // the LoomGradleExtension ClassCastException.
     plugins {
-        // De-SNAPSHOTted to the released 1.15.x line for reproducible builds:
-        // a floating SNAPSHOT can move or be pruned, making old commits
-        // unbuildable. 1.15.5 is the latest published 1.15.x on maven.fabricmc.net
-        // and covers both the obfuscated-remap path (1.21.11 and older) and the
-        // unobfuscated deobf 26.x path (JDK 25). Bump within the 1.15.x line as
-        // needed; only advance to 1.16+/1.17+ after verifying the full JDK-25
-        // graph, since those lines change Gradle-compatibility guarantees.
-        id 'fabric-loom'                       version '1.15.5'
-        id 'net.fabricmc.fabric-loom'          version '1.15.5'
-        id 'net.fabricmc.fabric-loom-remap'    version '1.15.5'
+        // Bumped from 1.15.5 to 1.19.7 for Minecraft 26.4 final (Fabric requires
+        // Loom 1.19+ on Gradle 9.8.0 to parse 26.4's Mojang version metadata;
+        // Loom 1.15.5 threw NumberFormatException: For input string: "3-mojang").
+        // Covers both the obfuscated-remap path (1.21.11 and older) and the
+        // unobfuscated deobf 26.x path (JDK 25).
+        id 'fabric-loom'                       version '1.19.7'
+        id 'net.fabricmc.fabric-loom'          version '1.19.7'
+        id 'net.fabricmc.fabric-loom-remap'    version '1.19.7'
         // NeoForge ModDevGradle: pin the version once here so the default
         // NeoForge carriers (rtp-neoforge-common + rtp-neoforge-v1_21_R1, the
         // JDK-21 1.21.x line that ships in the unified jar) share a single

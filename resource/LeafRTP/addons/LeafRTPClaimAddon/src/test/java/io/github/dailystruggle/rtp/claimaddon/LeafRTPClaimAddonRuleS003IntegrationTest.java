@@ -151,7 +151,9 @@ public class LeafRTPClaimAddonRuleS003IntegrationTest {
       int bx = cx << 4;
       int bz = cz << 4;
       if (bx + 15 >= claimMinX && bx <= claimMaxX && bz + 15 >= claimMinZ && bz <= claimMaxZ) {
-        return Collections.singletonList(mock(Claim.class));
+        Claim mockClaim = mock(Claim.class);
+        when(mockClaim.getLesserBoundaryCorner()).thenReturn(new Location(mockBukkitWorld, bx, 64, bz));
+        return Collections.singletonList(mockClaim);
       }
       return Collections.emptyList();
     });

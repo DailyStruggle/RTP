@@ -6,6 +6,7 @@
 # with identical left/right pairs (the English defaults).
 world: "world"
 worldBorderOverride: "worldBorderOverride"
+skipClaimChecks: "skipClaimChecks"
 shape: "shape"
 vert: "vert"
 requirePermission: "requirePermission"

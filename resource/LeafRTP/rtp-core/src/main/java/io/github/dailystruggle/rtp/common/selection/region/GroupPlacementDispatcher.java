@@ -417,16 +417,20 @@ public final class GroupPlacementDispatcher implements GroupPlacementService {
               final int candidateSize = candidates.size();
               final boolean[] verified = new boolean[candidateSize];
               final List<CompletableFuture<Void>> stages = new ArrayList<>(candidateSize);
-              for (int i = 0; i < candidateSize; i++) {
-                final int idx = i;
-                final RTPCoords slotCoords = candidates.get(i).coords();
-                stages.add(
-                    GlobalRegionVerifiers.checkGlobalRegionVerifiers(slotCoords)
-                        .handle(
-                            (ok, ex) -> {
-                              verified[idx] = (ex == null) && Boolean.TRUE.equals(ok);
-                              return null;
-                            }));
+              if (region.skipClaimChecks()) {
+                java.util.Arrays.fill(verified, true);
+              } else {
+                for (int i = 0; i < candidateSize; i++) {
+                  final int idx = i;
+                  final RTPCoords slotCoords = candidates.get(i).coords();
+                  stages.add(
+                      GlobalRegionVerifiers.checkGlobalRegionVerifiers(slotCoords)
+                          .handle(
+                              (ok, ex) -> {
+                                verified[idx] = (ex == null) && Boolean.TRUE.equals(ok);
+                                return null;
+                              }));
+                }
               }
 
               return CompletableFuture.allOf(stages.toArray(new CompletableFuture[0]))

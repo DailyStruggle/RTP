@@ -309,7 +309,7 @@ jobs:
             velocity
           # MC versions: 1.18+ for Bukkit/Paper/Spigot (ADR-113, best effort below
           # 1.21.11); Folia 1.21.11+; Fabric 1.20.1 and 1.21+; NeoForge 1.21.1+.
-          # Testing up to 26.3.
+          # Testing up to 26.4.
           game-versions: |
             1.18
             1.18.1
@@ -343,6 +343,7 @@ jobs:
             26.1.2
             26.2
             26.3
+            26.4
           # Fail loudly if Modrinth rejects (e.g. version collision, slug typo,
           # token scope). A silent skip would leave the tag without an
           # artifact on Modrinth and contradict S-004 (no silently swallowed

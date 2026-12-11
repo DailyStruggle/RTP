@@ -189,10 +189,10 @@ function handlePacket(packetId, data) {
       return;
     }
     if (packetId === 0x0B) {
-      // ClientboundChunkBatchFinishedPacket (MC 26.3) -> ServerboundChunkBatchReceivedPacket (0x0A, float chunksPerTick)
+      // ClientboundChunkBatchFinishedPacket (MC 26.3) -> ServerboundChunkBatchReceivedPacket (0x0B in MC 26.3)
       const ack = Buffer.alloc(4);
       ack.writeFloatBE(20.0, 0);
-      sendPacket(0x0A, ack);
+      sendPacket(0x0B, ack);
       return;
     }
     if (packetId === 0x32) {

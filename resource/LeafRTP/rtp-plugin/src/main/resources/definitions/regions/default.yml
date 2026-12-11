@@ -16,6 +16,13 @@ world: "[0]"
 # /rtp editor or definitions/regions/<region>.yml so you keep your shape and inner centerRadius hole.
 worldBorderOverride: false
 
+# When true, skips claim-plugin and external region verifier checks for this region only
+# (terrain, block, biome, and world-border safety checks still apply). Useful for worlds
+# where no claims exist or claim avoidance is intentionally disabled (e.g. anarchy or event worlds).
+# @type: boolean
+# @default: false
+skipClaimChecks: false
+
 # Spawn area shape and size.
 #
 # Write distances with a unit suffix: 4096b (blocks), 10km (kilometers), 256c (chunks), or 4r (region files).

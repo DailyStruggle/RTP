@@ -4843,6 +4843,175 @@ public final class LcaRegionWriter {
             return ids;
         }
 
+        private static final class BiomeTemplateAccumulator {
+            final List<LcaSectionCodec.BiomeTemplate> rawTemplates;
+            final int[] rawTemplateCounts;
+            final int[] sectionRawTemplateIdx;
+            final int[] biomeCandidateIds = new int[8];
+            final int[] biomeCandidateCounts = new int[8];
+            int biomeCandidatesUsed;
+            int bestBiomeCount;
+            int chunkDefaultBiomeDictId = -1;
+            List<LcaSectionCodec.BiomeTemplate> sortedTemplates = Collections.emptyList();
+            int[] oldToSortedTemplate;
+
+            BiomeTemplateAccumulator(int sectionCount, boolean useSlabLocalPalette) {
+                this.rawTemplates = useSlabLocalPalette ? new ArrayList<>(8) : Collections.emptyList();
+                this.rawTemplateCounts = useSlabLocalPalette ? new int[24] : null;
+                this.sectionRawTemplateIdx = new int[sectionCount];
+                Arrays.fill(this.sectionRawTemplateIdx, -1);
+            }
+
+            void observeSection(int sectionIdx, int[] bIds, long[] bData, boolean useSlabLocalPalette) {
+                if (useSlabLocalPalette && bIds != null && bIds.length > 0) {
+                    int foundT = -1;
+                    for (int t = 0; t < rawTemplates.size(); t++) {
+                        if (rawTemplates.get(t).matches(bIds, bData)) {
+                            foundT = t;
+                            break;
+                        }
+                    }
+                    if (foundT < 0 && rawTemplates.size() < 24) {
+                        foundT = rawTemplates.size();
+                        rawTemplates.add(new LcaSectionCodec.BiomeTemplate(bIds, bData, Collections.emptyList(), null));
+                    }
+                    if (foundT >= 0) {
+                        rawTemplateCounts[foundT]++;
+                        sectionRawTemplateIdx[sectionIdx] = foundT;
+                    }
+                }
+                if (bIds != null && bIds.length == 1 && bIds[0] < 30) {
+                    int singleBId = bIds[0];
+                    int foundSlot = -1;
+                    for (int k = 0; k < biomeCandidatesUsed; k++) {
+                        if (biomeCandidateIds[k] == singleBId) {
+                            foundSlot = k;
+                            break;
+                        }
+                    }
+                    if (foundSlot < 0 && biomeCandidatesUsed < biomeCandidateIds.length) {
+                        foundSlot = biomeCandidatesUsed++;
+                        biomeCandidateIds[foundSlot] = singleBId;
+                    }
+                    if (foundSlot >= 0) {
+                        int cnt = ++biomeCandidateCounts[foundSlot];
+                        if (cnt > bestBiomeCount) {
+                            bestBiomeCount = cnt;
+                            chunkDefaultBiomeDictId = singleBId;
+                        }
+                    }
+                }
+            }
+
+            void finalizeTemplates(boolean useSlabLocalPalette) {
+                if (!useSlabLocalPalette || rawTemplates.isEmpty()) {
+                    return;
+                }
+                int tSize = rawTemplates.size();
+                Integer[] tOrder = new Integer[tSize];
+                for (int t = 0; t < tSize; t++) {
+                    tOrder[t] = t;
+                }
+                Arrays.sort(tOrder, (a, b) -> Integer.compare(rawTemplateCounts[b], rawTemplateCounts[a]));
+                List<LcaSectionCodec.BiomeTemplate> sorted = new ArrayList<>(tSize);
+                int[] remap = new int[tSize];
+                for (int newIdx = 0; newIdx < tSize; newIdx++) {
+                    int oldIdx = tOrder[newIdx];
+                    remap[oldIdx] = newIdx;
+                    sorted.add(rawTemplates.get(oldIdx));
+                }
+                this.sortedTemplates = sorted;
+                this.oldToSortedTemplate = remap;
+            }
+        }
+
+        private int[] resolveSectionBiomeNames(
+                String[] biomeNames,
+                boolean useSlabLocalPalette,
+                Map<String, Integer> localBiomeMap,
+                List<String> localBiomeList,
+                List<Integer> localBiomeGlobalIds
+        ) {
+            if (biomeNames == null || biomeNames.length == 0) {
+                return null;
+            }
+            int[] bIds = new int[biomeNames.length];
+            for (int b = 0; b < biomeNames.length; b++) {
+                String bName = biomeNames[b] != null ? biomeNames[b] : "minecraft:plains";
+                if (useSlabLocalPalette) {
+                    Integer existing = localBiomeMap.get(bName);
+                    if (existing != null) {
+                        bIds[b] = existing;
+                    } else {
+                        int localIdx = localBiomeList.size();
+                        localBiomeMap.put(bName, localIdx);
+                        localBiomeList.add(bName);
+                        if (localBiomeGlobalIds != null) {
+                            localBiomeGlobalIds.add(registerOrGetBiomeId(bName));
+                        }
+                        bIds[b] = localIdx;
+                    }
+                } else {
+                    bIds[b] = registerOrGetBiomeId(bName);
+                }
+            }
+            return bIds;
+        }
+
+        private static byte[] encodeSlabLocalPaletteBytes(
+                boolean useSlabLocalPalette,
+                boolean factoredV3,
+                List<String> localStateList,
+                List<Integer> localStateGlobalIds,
+                List<String> localBiomeList,
+                List<Integer> localBiomeGlobalIds,
+                List<LcaSectionCodec.BiomeTemplate> sortedBiomeTemplates
+        ) {
+            if (!useSlabLocalPalette) {
+                return new byte[0];
+            }
+            int[] localStateGlobalIdArr = new int[localStateGlobalIds.size()];
+            for (int k = 0; k < localStateGlobalIdArr.length; k++) {
+                localStateGlobalIdArr[k] = localStateGlobalIds.get(k);
+            }
+            if (factoredV3) {
+                int[] localBiomeGlobalIdArr = new int[localBiomeGlobalIds.size()];
+                for (int k = 0; k < localBiomeGlobalIdArr.length; k++) {
+                    localBiomeGlobalIdArr[k] = localBiomeGlobalIds.get(k);
+                }
+                return LcaSectionCodec.encodePureIdMicroPalette(
+                        localStateGlobalIdArr, localStateGlobalIdArr.length,
+                        localBiomeGlobalIdArr, localBiomeGlobalIdArr.length,
+                        sortedBiomeTemplates);
+            }
+            return LcaSectionCodec.encodeSlabLocalPalette(
+                    localStateList, localStateGlobalIdArr, localBiomeList, sortedBiomeTemplates);
+        }
+
+        private static int computeInlineBiomeExtraBytes(
+                int sectionCount,
+                int[][] sectionBlockDictIds,
+                int[][] sectionBiomeIds,
+                long[][] resolvedBiomeData,
+                int[] sectionRawTemplateIdx,
+                int[] oldToSortedTemplate
+        ) {
+            int inlineBiomeExtraBytes = 0;
+            for (int i = 0; i < sectionCount; i++) {
+                if (sectionBlockDictIds[i] == null || sectionBlockDictIds[i].length == 0) {
+                    continue;
+                }
+                int secTmplIdx = (oldToSortedTemplate != null && sectionRawTemplateIdx[i] >= 0)
+                        ? oldToSortedTemplate[sectionRawTemplateIdx[i]]
+                        : -1;
+                if (secTmplIdx < 0 && sectionBiomeIds[i] != null && sectionBiomeIds[i].length > 1) {
+                    inlineBiomeExtraBytes += LcaSectionCodec.maxEncodedBiomeBytes(
+                            sectionBiomeIds[i], resolvedBiomeData[i]);
+                }
+            }
+            return inlineBiomeExtraBytes;
+        }
+
         /**
          * Zero-copy slice commit variant writing {@code payload[0..payloadLen)} directly from a
          * caller-owned reusable staging buffer.
@@ -5060,16 +5229,8 @@ public final class LcaRegionWriter {
                 int[][] sectionBlockDictIds = new int[sectionCount][];
                 int[][] sectionBiomeIds = new int[sectionCount][];
                 long[][] resolvedBiomeData = new long[sectionCount][];
-                int chunkDefaultBiomeDictId = -1;
-                int bestBiomeCount = 0;
-                int[] biomeCandidateIds = new int[8];
-                int[] biomeCandidateCounts = new int[8];
-                int biomeCandidatesUsed = 0;
-
-                List<LcaSectionCodec.BiomeTemplate> rawTemplates = useSlabLocalPalette ? new ArrayList<>(8) : Collections.emptyList();
-                int[] rawTemplateCounts = useSlabLocalPalette ? new int[24] : null;
-                int[] sectionRawTemplateIdx = new int[sectionCount];
-                Arrays.fill(sectionRawTemplateIdx, -1);
+                BiomeTemplateAccumulator biomeAcc = new BiomeTemplateAccumulator(sectionCount, useSlabLocalPalette);
+                int[] sectionRawTemplateIdx = biomeAcc.sectionRawTemplateIdx;
 
                 int nonEmptySections = 0;
                 int extraModeAPayloadBytes = 0;
@@ -5152,127 +5313,30 @@ public final class LcaRegionWriter {
                     }
 
                     String[] biomeNames = (sectionBiomePalettes != null && i < sectionBiomePalettes.length) ? sectionBiomePalettes[i] : null;
-                    int[] bIds = null;
-                    if (biomeNames != null && biomeNames.length > 0) {
-                        bIds = new int[biomeNames.length];
-                        for (int b = 0; b < biomeNames.length; b++) {
-                            String bName = biomeNames[b] != null ? biomeNames[b] : "minecraft:plains";
-                            if (useSlabLocalPalette) {
-                                Integer existing = localBiomeMap.get(bName);
-                                if (existing != null) {
-                                    bIds[b] = existing;
-                                } else {
-                                    int localIdx = localBiomeList.size();
-                                    localBiomeMap.put(bName, localIdx);
-                                    localBiomeList.add(bName);
-                                    if (localBiomeGlobalIds != null) {
-                                        localBiomeGlobalIds.add(registerOrGetBiomeId(bName));
-                                    }
-                                    bIds[b] = localIdx;
-                                }
-                            } else {
-                                bIds[b] = registerOrGetBiomeId(bName);
-                            }
-                        }
-                    }
+                    int[] bIds = resolveSectionBiomeNames(
+                            biomeNames, useSlabLocalPalette, localBiomeMap, localBiomeList, localBiomeGlobalIds);
                     long[] bData = (sectionBiomeData != null && i < sectionBiomeData.length) ? sectionBiomeData[i] : null;
                     sectionBiomeIds[i] = bIds;
                     resolvedBiomeData[i] = bData;
-
-                    if (useSlabLocalPalette && bIds != null && bIds.length > 0) {
-                        int foundT = -1;
-                        for (int t = 0; t < rawTemplates.size(); t++) {
-                            if (rawTemplates.get(t).matches(bIds, bData)) {
-                                foundT = t;
-                                break;
-                            }
-                        }
-                        if (foundT < 0 && rawTemplates.size() < 24) {
-                            foundT = rawTemplates.size();
-                            rawTemplates.add(new LcaSectionCodec.BiomeTemplate(bIds, bData, Collections.emptyList(), null));
-                        }
-                        if (foundT >= 0) {
-                            rawTemplateCounts[foundT]++;
-                            sectionRawTemplateIdx[i] = foundT;
-                        }
-                    }
-                    if (bIds != null && bIds.length == 1 && bIds[0] < 30) {
-                        int singleBId = bIds[0];
-                        int foundSlot = -1;
-                        for (int k = 0; k < biomeCandidatesUsed; k++) {
-                            if (biomeCandidateIds[k] == singleBId) {
-                                foundSlot = k;
-                                break;
-                            }
-                        }
-                        if (foundSlot < 0 && biomeCandidatesUsed < biomeCandidateIds.length) {
-                            foundSlot = biomeCandidatesUsed++;
-                            biomeCandidateIds[foundSlot] = singleBId;
-                        }
-                        if (foundSlot >= 0) {
-                            int cnt = ++biomeCandidateCounts[foundSlot];
-                            if (cnt > bestBiomeCount) {
-                                bestBiomeCount = cnt;
-                                chunkDefaultBiomeDictId = singleBId;
-                            }
-                        }
-                    }
+                    biomeAcc.observeSection(i, bIds, bData, useSlabLocalPalette);
                 }
 
-                List<LcaSectionCodec.BiomeTemplate> sortedBiomeTemplates = Collections.emptyList();
-                int[] oldToSortedTemplate = null;
-                if (useSlabLocalPalette && !rawTemplates.isEmpty()) {
-                    int tSize = rawTemplates.size();
-                    Integer[] tOrder = new Integer[tSize];
-                    for (int t = 0; t < tSize; t++) tOrder[t] = t;
-                    Arrays.sort(tOrder, (a, b) -> Integer.compare(rawTemplateCounts[b], rawTemplateCounts[a]));
-                    sortedBiomeTemplates = new ArrayList<>(tSize);
-                    oldToSortedTemplate = new int[tSize];
-                    for (int newIdx = 0; newIdx < tSize; newIdx++) {
-                        int oldIdx = tOrder[newIdx];
-                        oldToSortedTemplate[oldIdx] = newIdx;
-                        sortedBiomeTemplates.add(rawTemplates.get(oldIdx));
-                    }
-                }
+                biomeAcc.finalizeTemplates(useSlabLocalPalette);
+                int chunkDefaultBiomeDictId = biomeAcc.chunkDefaultBiomeDictId;
+                List<LcaSectionCodec.BiomeTemplate> sortedBiomeTemplates = biomeAcc.sortedTemplates;
+                int[] oldToSortedTemplate = biomeAcc.oldToSortedTemplate;
 
-                byte[] slabLocalPaletteBytes;
-                if (!useSlabLocalPalette) {
-                    slabLocalPaletteBytes = new byte[0];
-                } else if (factoredV3) {
-                    int[] localStateGlobalIdArr = new int[localStateGlobalIds.size()];
-                    for (int k = 0; k < localStateGlobalIdArr.length; k++) {
-                        localStateGlobalIdArr[k] = localStateGlobalIds.get(k);
-                    }
-                    int[] localBiomeGlobalIdArr = new int[localBiomeGlobalIds.size()];
-                    for (int k = 0; k < localBiomeGlobalIdArr.length; k++) {
-                        localBiomeGlobalIdArr[k] = localBiomeGlobalIds.get(k);
-                    }
-                    slabLocalPaletteBytes = LcaSectionCodec.encodePureIdMicroPalette(
-                            localStateGlobalIdArr, localStateGlobalIdArr.length,
-                            localBiomeGlobalIdArr, localBiomeGlobalIdArr.length,
-                            sortedBiomeTemplates);
-                } else {
-                    int[] localStateGlobalIdArr = new int[localStateGlobalIds.size()];
-                    for (int k = 0; k < localStateGlobalIdArr.length; k++) {
-                        localStateGlobalIdArr[k] = localStateGlobalIds.get(k);
-                    }
-                    slabLocalPaletteBytes = LcaSectionCodec.encodeSlabLocalPalette(
-                            localStateList, localStateGlobalIdArr, localBiomeList, sortedBiomeTemplates);
-                }
+                byte[] slabLocalPaletteBytes = encodeSlabLocalPaletteBytes(
+                        useSlabLocalPalette, factoredV3,
+                        localStateList, localStateGlobalIds,
+                        localBiomeList, localBiomeGlobalIds,
+                        sortedBiomeTemplates);
 
                 byte[] residualBytes = residualMetadataTailBytes != null ? residualMetadataTailBytes : new byte[0];
                 int headerLen = 24 + (sectionCount << 1);
-                int inlineBiomeExtraBytes = 0;
-                for (int i = 0; i < sectionCount; i++) {
-                    if (sectionBlockDictIds[i] == null || sectionBlockDictIds[i].length == 0) continue;
-                    int secTmplIdx = (oldToSortedTemplate != null && sectionRawTemplateIdx[i] >= 0)
-                            ? oldToSortedTemplate[sectionRawTemplateIdx[i]]
-                            : -1;
-                    if (secTmplIdx < 0 && sectionBiomeIds[i] != null && sectionBiomeIds[i].length > 1) {
-                        inlineBiomeExtraBytes += LcaSectionCodec.maxEncodedBiomeBytes(
-                                sectionBiomeIds[i], resolvedBiomeData[i]);
-                    }
-                }
+                int inlineBiomeExtraBytes = computeInlineBiomeExtraBytes(
+                        sectionCount, sectionBlockDictIds, sectionBiomeIds, resolvedBiomeData,
+                        sectionRawTemplateIdx, oldToSortedTemplate);
                 int worstCaseCap = headerLen
                         + slabLocalPaletteBytes.length
                         + (nonEmptySections * 9216)
@@ -5501,16 +5565,8 @@ public final class LcaRegionWriter {
                 int[][] sectionBlockDictIds = new int[sectionCount][];
                 int[][] sectionBiomeIds = new int[sectionCount][];
                 long[][] resolvedBiomeData = new long[sectionCount][];
-                int chunkDefaultBiomeDictId = -1;
-                int bestBiomeCount = 0;
-                int[] biomeCandidateIds = new int[8];
-                int[] biomeCandidateCounts = new int[8];
-                int biomeCandidatesUsed = 0;
-
-                List<LcaSectionCodec.BiomeTemplate> rawTemplates = useSlabLocalPalette ? new ArrayList<>(8) : Collections.emptyList();
-                int[] rawTemplateCounts = useSlabLocalPalette ? new int[24] : null;
-                int[] sectionRawTemplateIdx = new int[sectionCount];
-                Arrays.fill(sectionRawTemplateIdx, -1);
+                BiomeTemplateAccumulator biomeAcc = new BiomeTemplateAccumulator(sectionCount, useSlabLocalPalette);
+                int[] sectionRawTemplateIdx = biomeAcc.sectionRawTemplateIdx;
 
                 int nonEmptySections = 0;
                 int extraModeAPayloadBytes = 0;
@@ -5682,105 +5738,25 @@ public final class LcaRegionWriter {
                     long[] bData = (sectionBiomeData != null && i < sectionBiomeData.length) ? sectionBiomeData[i] : null;
                     sectionBiomeIds[i] = bIds;
                     resolvedBiomeData[i] = bData;
-
-                    if (useSlabLocalPalette && bIds != null && bIds.length > 0) {
-                        int foundT = -1;
-                        for (int t = 0; t < rawTemplates.size(); t++) {
-                            if (rawTemplates.get(t).matches(bIds, bData)) {
-                                foundT = t;
-                                break;
-                            }
-                        }
-                        if (foundT < 0 && rawTemplates.size() < 24) {
-                            foundT = rawTemplates.size();
-                            rawTemplates.add(new LcaSectionCodec.BiomeTemplate(bIds, bData, Collections.emptyList(), null));
-                        }
-                        if (foundT >= 0) {
-                            rawTemplateCounts[foundT]++;
-                            sectionRawTemplateIdx[i] = foundT;
-                        }
-                    }
-                    if (bIds != null && bIds.length == 1 && bIds[0] < 30) {
-                        int singleBId = bIds[0];
-                        int foundSlot = -1;
-                        for (int k = 0; k < biomeCandidatesUsed; k++) {
-                            if (biomeCandidateIds[k] == singleBId) {
-                                foundSlot = k;
-                                break;
-                            }
-                        }
-                        if (foundSlot < 0 && biomeCandidatesUsed < biomeCandidateIds.length) {
-                            foundSlot = biomeCandidatesUsed++;
-                            biomeCandidateIds[foundSlot] = singleBId;
-                        }
-                        if (foundSlot >= 0) {
-                            int cnt = ++biomeCandidateCounts[foundSlot];
-                            if (cnt > bestBiomeCount) {
-                                bestBiomeCount = cnt;
-                                chunkDefaultBiomeDictId = singleBId;
-                            }
-                        }
-                    }
+                    biomeAcc.observeSection(i, bIds, bData, useSlabLocalPalette);
                 }
 
-                List<LcaSectionCodec.BiomeTemplate> sortedBiomeTemplates = Collections.emptyList();
-                int[] oldToSortedTemplate = null;
-                if (useSlabLocalPalette && !rawTemplates.isEmpty()) {
-                    int tSize = rawTemplates.size();
-                    Integer[] tOrder = new Integer[tSize];
-                    for (int t = 0; t < tSize; t++) {
-                        tOrder[t] = t;
-                    }
-                    Arrays.sort(tOrder, (a, b) -> Integer.compare(rawTemplateCounts[b], rawTemplateCounts[a]));
-                    sortedBiomeTemplates = new ArrayList<>(tSize);
-                    oldToSortedTemplate = new int[tSize];
-                    for (int newIdx = 0; newIdx < tSize; newIdx++) {
-                        int oldIdx = tOrder[newIdx];
-                        oldToSortedTemplate[oldIdx] = newIdx;
-                        sortedBiomeTemplates.add(rawTemplates.get(oldIdx));
-                    }
-                }
+                biomeAcc.finalizeTemplates(useSlabLocalPalette);
+                int chunkDefaultBiomeDictId = biomeAcc.chunkDefaultBiomeDictId;
+                List<LcaSectionCodec.BiomeTemplate> sortedBiomeTemplates = biomeAcc.sortedTemplates;
+                int[] oldToSortedTemplate = biomeAcc.oldToSortedTemplate;
 
-                byte[] slabLocalPaletteBytes;
-                if (!useSlabLocalPalette) {
-                    slabLocalPaletteBytes = new byte[0];
-                } else if (factoredV3) {
-                    int[] localStateGlobalIdArr = new int[localStateGlobalIds.size()];
-                    for (int k = 0; k < localStateGlobalIdArr.length; k++) {
-                        localStateGlobalIdArr[k] = localStateGlobalIds.get(k);
-                    }
-                    int[] localBiomeGlobalIdArr = new int[localBiomeGlobalIds.size()];
-                    for (int k = 0; k < localBiomeGlobalIdArr.length; k++) {
-                        localBiomeGlobalIdArr[k] = localBiomeGlobalIds.get(k);
-                    }
-                    slabLocalPaletteBytes = LcaSectionCodec.encodePureIdMicroPalette(
-                            localStateGlobalIdArr, localStateGlobalIdArr.length,
-                            localBiomeGlobalIdArr, localBiomeGlobalIdArr.length,
-                            sortedBiomeTemplates);
-                } else {
-                    int[] localStateGlobalIdArr = new int[localStateGlobalIds.size()];
-                    for (int k = 0; k < localStateGlobalIdArr.length; k++) {
-                        localStateGlobalIdArr[k] = localStateGlobalIds.get(k);
-                    }
-                    slabLocalPaletteBytes = LcaSectionCodec.encodeSlabLocalPalette(
-                            localStateList, localStateGlobalIdArr, localBiomeList, sortedBiomeTemplates);
-                }
+                byte[] slabLocalPaletteBytes = encodeSlabLocalPaletteBytes(
+                        useSlabLocalPalette, factoredV3,
+                        localStateList, localStateGlobalIds,
+                        localBiomeList, localBiomeGlobalIds,
+                        sortedBiomeTemplates);
 
                 byte[] residualBytes = residualMetadataTailBytes != null ? residualMetadataTailBytes : new byte[0];
                 int headerLen = 24 + (sectionCount << 1);
-                int inlineBiomeExtraBytes = 0;
-                for (int i = 0; i < sectionCount; i++) {
-                    if (sectionBlockDictIds[i] == null || sectionBlockDictIds[i].length == 0) {
-                        continue;
-                    }
-                    int secTmplIdx = (oldToSortedTemplate != null && sectionRawTemplateIdx[i] >= 0)
-                            ? oldToSortedTemplate[sectionRawTemplateIdx[i]]
-                            : -1;
-                    if (secTmplIdx < 0 && sectionBiomeIds[i] != null && sectionBiomeIds[i].length > 1) {
-                        inlineBiomeExtraBytes += LcaSectionCodec.maxEncodedBiomeBytes(
-                                sectionBiomeIds[i], resolvedBiomeData[i]);
-                    }
-                }
+                int inlineBiomeExtraBytes = computeInlineBiomeExtraBytes(
+                        sectionCount, sectionBlockDictIds, sectionBiomeIds, resolvedBiomeData,
+                        sectionRawTemplateIdx, oldToSortedTemplate);
                 int worstCaseFramingCap = headerLen
                         + slabLocalPaletteBytes.length
                         + (nonEmptySections * 4608)
@@ -5991,16 +5967,8 @@ public final class LcaRegionWriter {
 
             int[][] sectionBiomeIds = new int[sectionCount][];
             long[][] resolvedBiomeData = new long[sectionCount][];
-            int chunkDefaultBiomeDictId = -1;
-            int bestBiomeCount = 0;
-            int[] biomeCandidateIds = new int[8];
-            int[] biomeCandidateCounts = new int[8];
-            int biomeCandidatesUsed = 0;
-
-            List<LcaSectionCodec.BiomeTemplate> rawTemplates = useSlabLocalPalette ? new ArrayList<>(8) : Collections.emptyList();
-            int[] rawTemplateCounts = useSlabLocalPalette ? new int[24] : null;
-            int[] sectionRawTemplateIdx = new int[sectionCount];
-            Arrays.fill(sectionRawTemplateIdx, -1);
+            BiomeTemplateAccumulator biomeAcc = new BiomeTemplateAccumulator(sectionCount, useSlabLocalPalette);
+            int[] sectionRawTemplateIdx = biomeAcc.sectionRawTemplateIdx;
 
             for (int i = 0; i < sectionCount; i++) {
                 String[] bp = (sectionBlockPalettes != null && i < sectionBlockPalettes.length) ? sectionBlockPalettes[i] : null;
@@ -6008,88 +5976,18 @@ public final class LcaRegionWriter {
                     continue;
                 }
                 String[] biomeNames = (sectionBiomePalettes != null && i < sectionBiomePalettes.length) ? sectionBiomePalettes[i] : null;
-                int[] bIds = null;
-                if (biomeNames != null && biomeNames.length > 0) {
-                    bIds = new int[biomeNames.length];
-                    for (int b = 0; b < biomeNames.length; b++) {
-                        String bName = biomeNames[b] != null ? biomeNames[b] : "minecraft:plains";
-                        if (useSlabLocalPalette) {
-                            Integer existing = localBiomeMap.get(bName);
-                            if (existing != null) {
-                                bIds[b] = existing;
-                            } else {
-                                int localIdx = localBiomeList.size();
-                                localBiomeMap.put(bName, localIdx);
-                                localBiomeList.add(bName);
-                                if (localBiomeGlobalIds != null) {
-                                    localBiomeGlobalIds.add(registerOrGetBiomeId(bName));
-                                }
-                                bIds[b] = localIdx;
-                            }
-                        } else {
-                            bIds[b] = registerOrGetBiomeId(bName);
-                        }
-                    }
-                }
+                int[] bIds = resolveSectionBiomeNames(
+                        biomeNames, useSlabLocalPalette, localBiomeMap, localBiomeList, localBiomeGlobalIds);
                 long[] bData = (sectionBiomeData != null && i < sectionBiomeData.length) ? sectionBiomeData[i] : null;
                 sectionBiomeIds[i] = bIds;
                 resolvedBiomeData[i] = bData;
-
-                if (useSlabLocalPalette && bIds != null && bIds.length > 0) {
-                    int foundT = -1;
-                    for (int t = 0; t < rawTemplates.size(); t++) {
-                        if (rawTemplates.get(t).matches(bIds, bData)) {
-                            foundT = t;
-                            break;
-                        }
-                    }
-                    if (foundT < 0 && rawTemplates.size() < 24) {
-                        foundT = rawTemplates.size();
-                        rawTemplates.add(new LcaSectionCodec.BiomeTemplate(bIds, bData, Collections.emptyList(), null));
-                    }
-                    if (foundT >= 0) {
-                        rawTemplateCounts[foundT]++;
-                        sectionRawTemplateIdx[i] = foundT;
-                    }
-                }
-                if (bIds != null && bIds.length == 1 && bIds[0] < 30) {
-                    int singleBId = bIds[0];
-                    int foundSlot = -1;
-                    for (int k = 0; k < biomeCandidatesUsed; k++) {
-                        if (biomeCandidateIds[k] == singleBId) {
-                            foundSlot = k;
-                            break;
-                        }
-                    }
-                    if (foundSlot < 0 && biomeCandidatesUsed < biomeCandidateIds.length) {
-                        foundSlot = biomeCandidatesUsed++;
-                        biomeCandidateIds[foundSlot] = singleBId;
-                    }
-                    if (foundSlot >= 0) {
-                        int cnt = ++biomeCandidateCounts[foundSlot];
-                        if (cnt > bestBiomeCount) {
-                            bestBiomeCount = cnt;
-                            chunkDefaultBiomeDictId = singleBId;
-                        }
-                    }
-                }
+                biomeAcc.observeSection(i, bIds, bData, useSlabLocalPalette);
             }
 
-            List<LcaSectionCodec.BiomeTemplate> sortedBiomeTemplates = Collections.emptyList();
-            int[] oldToSortedTemplate = null;
-            if (useSlabLocalPalette && !rawTemplates.isEmpty()) {
-                int tSize = rawTemplates.size();
-                Integer[] tOrder = new Integer[tSize];
-                for (int t = 0; t < tSize; t++) tOrder[t] = t;
-                Arrays.sort(tOrder, (a, b) -> Integer.compare(rawTemplateCounts[b], rawTemplateCounts[a]));
-                sortedBiomeTemplates = new ArrayList<>(tSize);
-                oldToSortedTemplate = new int[tSize];
-                for (int newIdx = 0; newIdx < tSize; newIdx++) {
-                    int oldIdx = tOrder[newIdx];
-                    oldToSortedTemplate[oldIdx] = newIdx;
-                    sortedBiomeTemplates.add(rawTemplates.get(oldIdx));
-                }
-            }
+            biomeAcc.finalizeTemplates(useSlabLocalPalette);
+            int chunkDefaultBiomeDictId = biomeAcc.chunkDefaultBiomeDictId;
+            List<LcaSectionCodec.BiomeTemplate> sortedBiomeTemplates = biomeAcc.sortedTemplates;
+            int[] oldToSortedTemplate = biomeAcc.oldToSortedTemplate;
 
             LcaSectionCodec.EncodedSection[] encodedSections = new LcaSectionCodec.EncodedSection[sectionCount];
             int totalSectionPayloadBytes = 0;
@@ -6308,118 +6206,10 @@ public final class LcaRegionWriter {
          * `Mode B` word-0 `SEC-DED` syndrome) to match `(rx, rz)`.
          */
         public synchronized int commitPreEncodedChunkCoW(int rx, int rz, byte[] payload) throws IOException {
-            if (payload == null || payload.length < 24) {
+            if (payload == null) {
                 return 0;
             }
-            boolean prevDirty = this.dirty;
-            dirty = true;
-            int chunkIdx = (rx & 31) | ((rz & 31) << 5);
-            patchChunkFrameSelfTag(payload, chunkIdx);
-
-            if (bufferedWritesEnabled && headerOnlyChannelMode && channel != null && channel.isOpen()) {
-                int headerLen = 24 + (sectionCount << 1);
-                int headerWords = (headerLen + 7) >>> 3;
-                boolean payloadModeB = writeModeBLcd2
-                        || LcaRegionReader.probeLooksLikeModeB(payload, headerLen, headerWords, payload.length);
-                if (pendingPayloads == null) {
-                    pendingPayloads = new byte[1024][];
-                    pendingPayloadModeB = new boolean[1024];
-                }
-                if (pendingGatherChunks != null && pendingGatherChunks[chunkIdx] != null) {
-                    PendingGatherChunk oldGather = pendingGatherChunks[chunkIdx];
-                    pendingGatherChunks[chunkIdx] = null;
-                    pendingWriteBytes -= oldGather.exactByteLen;
-                    coalescedWriteCount++;
-                    oldGather.releasePins();
-                } else if (pendingPayloads[chunkIdx] != null) {
-                    pendingWriteBytes -= pendingPayloads[chunkIdx].length;
-                    coalescedWriteCount++;
-                } else {
-                    pendingWriteCount++;
-                }
-                pendingPayloads[chunkIdx] = payload;
-                pendingPayloadModeB[chunkIdx] = payloadModeB;
-                pendingWriteBytes += payload.length;
-                if (pendingWriteCount >= writeBackMaxChunks || pendingWriteBytes >= writeBackMaxBytes) {
-                    flushPendingWrites();
-                }
-                return payload.length;
-            }
-
-            int ptrByteOffset = LcaRegionReader.POINTER_DIRECTORY_OFFSET + (chunkIdx << 3);
-            long oldPtr = LcaRegionReader.getVolatileLongBE(buffer, ptrByteOffset);
-            byte oldSyn = buffer[secDedTableOffset + chunkIdx];
-            int oldSlabStart = (int) (oldPtr >>> 29);
-            int oldByteLen = (int) ((oldPtr >>> 8) & 0xFFFFFL);
-            int oldGen = (int) (oldPtr & 0xFFL);
-
-            int newSlabs = Math.max(1, (payload.length + 255) >>> LcaRegionReader.SLAB_SHIFT);
-
-            // Reclaim any unpinned deferred slabs and the oldest 4-epoch grace slot BEFORE allocating
-            // so 4-epoch CoW rotation needs only 4x chunk slabs of headroom with 0 EOF appends.
-            if (!deferredRetireSlabs.isEmpty()) {
-                for (int i = deferredRetireSlabs.size() - 1; i >= 0; i--) {
-                    long[] item = deferredRetireSlabs.get(i);
-                    int defStart = (int) item[0];
-                    int defCount = (int) item[1];
-                    if (!LcaRegionReader.isSlabRangePinned(defStart, defCount)) {
-                        returnFreeSlabs(defStart, defCount);
-                        deferredRetireSlabs.remove(i);
-                    }
-                }
-            }
-            if (oldSlabStart > 0 && oldByteLen > 0) {
-                int evictedStart = graceSlabStarts[graceCursor];
-                int evictedCount = graceSlabCounts[graceCursor];
-                if (evictedStart > 0 && evictedCount > 0) {
-                    graceSlabStarts[graceCursor] = 0;
-                    graceSlabCounts[graceCursor] = 0;
-                    if (!LcaRegionReader.isSlabRangePinned(evictedStart, evictedCount)) {
-                        returnFreeSlabs(evictedStart, evictedCount);
-                    } else {
-                        deferredRetireSlabs.add(new long[] {evictedStart, evictedCount, 0L});
-                    }
-                }
-            }
-
-            int prevActiveEndSlab = this.activeEndSlab;
-            int prevLastSyncedFooter = this.lastSyncedFooterOffset;
-            int newSlabStart = allocateSlabs(newSlabs, true);
-            try {
-                writeSlabBytes(newSlabStart, payload);
-                writeFooterCanary();
-
-                VarHandle.releaseFence();
-                int nextGen = (oldGen + 1) & 0xFF;
-                int headerLen = 24 + (sectionCount << 1);
-                int headerWords = (headerLen + 7) >>> 3;
-                boolean payloadModeB = writeModeBLcd2
-                        || LcaRegionReader.probeLooksLikeModeB(payload, headerLen, headerWords, payload.length);
-                long newPtr = packChunkPointer64(newSlabStart, payloadModeB, payload.length, nextGen);
-                buffer[secDedTableOffset + chunkIdx] = (byte) LcaSectionCodec.computeHammingSecDed8(newPtr);
-                LcaRegionReader.setVolatileLongBE(buffer, ptrByteOffset, newPtr);
-                persistPointerAndSecDed(chunkIdx);
-                this.readAheadRef = null;
-                this.directReadAheadRef = null;
-            } catch (RuntimeException | Error e) {
-                buffer[secDedTableOffset + chunkIdx] = oldSyn;
-                LcaRegionReader.setVolatileLongBE(buffer, ptrByteOffset, oldPtr);
-                rollbackAllocatedSlabs(newSlabStart, newSlabs, prevActiveEndSlab, prevLastSyncedFooter, true);
-                this.dirty = prevDirty;
-                if (e instanceof UncheckedIOException uio) {
-                    throw uio.getCause() != null ? uio.getCause() : new IOException(uio);
-                }
-                throw e;
-            }
-
-            if (oldSlabStart > 0 && oldByteLen > 0) {
-                prevChunkPointers[chunkIdx] = oldPtr;
-                int oldSlabs = (oldByteLen + 255) >>> LcaRegionReader.SLAB_SHIFT;
-                graceSlabStarts[graceCursor] = oldSlabStart;
-                graceSlabCounts[graceCursor] = oldSlabs;
-                graceCursor = (graceCursor + 1) & (COW_GRACE_EPOCHS - 1);
-            }
-            return payload.length;
+            return commitPreEncodedChunkCoWSlice(rx, rz, payload, payload.length);
         }
 
         @SuppressWarnings("java:S1168")
@@ -6810,16 +6600,8 @@ public final class LcaRegionWriter {
                     localBiomeGlobalIds.add(registerOrGetBiomeId("minecraft:plains"));
                 }
             }
-            int chunkDefaultBiomeDictId = -1;
-            int bestBiomeCount = 0;
-            int[] biomeCandidateIds = new int[8];
-            int[] biomeCandidateCounts = new int[8];
-            int biomeCandidatesUsed = 0;
-
-            List<LcaSectionCodec.BiomeTemplate> rawTemplates = useSlabLocalPalette ? new ArrayList<>(8) : Collections.emptyList();
-            int[] rawTemplateCounts = useSlabLocalPalette ? new int[24] : null;
-            int[] sectionRawTemplateIdx = new int[sectionCount];
-            Arrays.fill(sectionRawTemplateIdx, -1);
+            BiomeTemplateAccumulator biomeAcc = new BiomeTemplateAccumulator(sectionCount, useSlabLocalPalette);
+            int[] sectionRawTemplateIdx = biomeAcc.sectionRawTemplateIdx;
 
             if (sectionsList != null) {
                 for (Object rawSec : sectionsList.items) {
@@ -6837,44 +6619,7 @@ public final class LcaRegionWriter {
                         long[] bData = extractBiomeDataLongs(sec);
                         sectionBiomeIds[idx] = bIds;
                         sectionBiomeData[idx] = bData;
-                        if (useSlabLocalPalette && bIds != null && bIds.length > 0) {
-                            int foundT = -1;
-                            for (int t = 0; t < rawTemplates.size(); t++) {
-                                if (rawTemplates.get(t).matches(bIds, bData)) {
-                                    foundT = t;
-                                    break;
-                                }
-                            }
-                            if (foundT < 0 && rawTemplates.size() < 24) {
-                                foundT = rawTemplates.size();
-                                rawTemplates.add(new LcaSectionCodec.BiomeTemplate(bIds, bData, Collections.emptyList(), null));
-                            }
-                            if (foundT >= 0) {
-                                rawTemplateCounts[foundT]++;
-                                sectionRawTemplateIdx[idx] = foundT;
-                            }
-                        }
-                        if (bIds != null && bIds.length == 1 && bIds[0] < 30) {
-                            int singleBId = bIds[0];
-                            int foundSlot = -1;
-                            for (int k = 0; k < biomeCandidatesUsed; k++) {
-                                if (biomeCandidateIds[k] == singleBId) {
-                                    foundSlot = k;
-                                    break;
-                                }
-                            }
-                            if (foundSlot < 0 && biomeCandidatesUsed < biomeCandidateIds.length) {
-                                foundSlot = biomeCandidatesUsed++;
-                                biomeCandidateIds[foundSlot] = singleBId;
-                            }
-                            if (foundSlot >= 0) {
-                                int cnt = ++biomeCandidateCounts[foundSlot];
-                                if (cnt > bestBiomeCount) {
-                                    bestBiomeCount = cnt;
-                                    chunkDefaultBiomeDictId = singleBId;
-                                }
-                            }
-                        }
+                        biomeAcc.observeSection(idx, bIds, bData, useSlabLocalPalette);
                     } else if (sy < minSectionY) {
                         if (lowBoundarySections == null) lowBoundarySections = new ArrayList<>(2);
                         lowBoundarySections.add(sec);
@@ -6885,21 +6630,10 @@ public final class LcaRegionWriter {
                 }
             }
 
-            List<LcaSectionCodec.BiomeTemplate> sortedBiomeTemplates = Collections.emptyList();
-            int[] oldToSortedTemplate = null;
-            if (useSlabLocalPalette && !rawTemplates.isEmpty()) {
-                int tSize = rawTemplates.size();
-                Integer[] tOrder = new Integer[tSize];
-                for (int t = 0; t < tSize; t++) tOrder[t] = t;
-                Arrays.sort(tOrder, (a, b) -> Integer.compare(rawTemplateCounts[b], rawTemplateCounts[a]));
-                sortedBiomeTemplates = new ArrayList<>(tSize);
-                oldToSortedTemplate = new int[tSize];
-                for (int newIdx = 0; newIdx < tSize; newIdx++) {
-                    int oldIdx = tOrder[newIdx];
-                    oldToSortedTemplate[oldIdx] = newIdx;
-                    sortedBiomeTemplates.add(rawTemplates.get(oldIdx));
-                }
-            }
+            biomeAcc.finalizeTemplates(useSlabLocalPalette);
+            int chunkDefaultBiomeDictId = biomeAcc.chunkDefaultBiomeDictId;
+            List<LcaSectionCodec.BiomeTemplate> sortedBiomeTemplates = biomeAcc.sortedTemplates;
+            int[] oldToSortedTemplate = biomeAcc.oldToSortedTemplate;
 
             LcaSectionCodec.EncodedSection[] encodedSections = new LcaSectionCodec.EncodedSection[sectionCount];
             int totalSectionPayloadBytes = 0;

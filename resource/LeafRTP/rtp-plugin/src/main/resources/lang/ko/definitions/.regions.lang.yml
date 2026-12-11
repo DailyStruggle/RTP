@@ -6,6 +6,7 @@
 # 이 파일이 존재하지 않으면 플러그인은 좌우가 동일한 영어 버전을 다시 생성합니다.
 world: "월드"
 worldBorderOverride: "월드보더오버라이드"
+skipClaimChecks: "보호검사건너뛰기"
 shape: "모양"
 vert: "수직"
 requirePermission: "권한요구"

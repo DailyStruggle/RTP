@@ -82,6 +82,9 @@ public abstract class FactoryValue<E extends Enum<E>> implements Cloneable {
   // Subclasses may write {@code data} directly only before the instance is shared
   // (constructors); afterwards they must go through set / setData / replaceData.
   protected volatile EnumMap<E, Object> data;
+  // Copy-on-write set of keys configured with an explicit distance unit (e.g. "39999b").
+  // Preserved under dataLock alongside data so getNumber() caching never erases unit provenance.
+  private volatile EnumSet<E> explicitUnitKeys;
   private Set<String> keys = null;
 
   /**
@@ -98,8 +101,28 @@ public abstract class FactoryValue<E extends Enum<E>> implements Cloneable {
       enumLookup.put(constant.name().toLowerCase(), constant);
     }
     data = new EnumMap<>(myClass);
+    explicitUnitKeys = EnumSet.noneOf(myClass);
     desc = new EnumMap<>(myClass);
     this.name = name;
+  }
+
+  /**
+   * Returns whether the current value for {@code key} carried an explicit distance unit suffix
+   * (e.g. {@code "39999b"}), even after {@link #getNumber} caches its numeric form.
+   *
+   * @param key the key to query
+   * @return {@code true} if an explicit distance unit suffix was supplied for {@code key}
+   */
+  public boolean hasExplicitUnit(E key) {
+    if (key == null) return false;
+    return explicitUnitKeys.contains(key) || isExplicitUnitString(data.get(key));
+  }
+
+  private static boolean isExplicitUnitString(Object value) {
+    if (!(value instanceof String s)) return false;
+    net.leaf.units.DistanceParser.ParsedDistance parsed =
+        net.leaf.units.DistanceParser.parse(s.replace(",", ".").trim(), null);
+    return parsed != null && parsed.explicitUnit();
   }
 
   /**
@@ -126,7 +149,14 @@ public abstract class FactoryValue<E extends Enum<E>> implements Cloneable {
    * @param rebuilt fully-populated replacement map
    */
   protected final void replaceData(EnumMap<E, Object> rebuilt) {
+    EnumSet<E> rebuiltExplicit = EnumSet.noneOf(myClass);
+    for (Map.Entry<E, Object> entry : rebuilt.entrySet()) {
+      if (isExplicitUnitString(entry.getValue())) {
+        rebuiltExplicit.add(entry.getKey());
+      }
+    }
     synchronized (dataLock) {
+      this.explicitUnitKeys = rebuiltExplicit;
       this.data = rebuilt;
     }
   }
@@ -168,6 +198,7 @@ public abstract class FactoryValue<E extends Enum<E>> implements Cloneable {
     // a concurrent set() is not lost between the snapshot and the publish.
     synchronized (dataLock) {
       EnumMap<E, Object> rebuilt = this.data.clone();
+      EnumSet<E> rebuiltExplicit = this.explicitUnitKeys.clone();
 
       // Build candidate map from myClass enum constants and the factory value "name" property
       Map<String, Object> candidateMap = new LinkedHashMap<>();
@@ -191,7 +222,13 @@ public abstract class FactoryValue<E extends Enum<E>> implements Cloneable {
 
             if (lookup.isExact()) {
               if (lookup.match() instanceof Enum<?> e && myClass.isInstance(e)) {
-                rebuilt.put(myClass.cast(e), value);
+                E castKey = myClass.cast(e);
+                rebuilt.put(castKey, value);
+                if (isExplicitUnitString(value)) {
+                  rebuiltExplicit.add(castKey);
+                } else {
+                  rebuiltExplicit.remove(castKey);
+                }
               }
               if ("name".equalsIgnoreCase(lookup.matchedKey())
                   && (this.name == null || !this.name.equalsIgnoreCase(String.valueOf(value)))) {
@@ -210,7 +247,13 @@ public abstract class FactoryValue<E extends Enum<E>> implements Cloneable {
                       + lookup.matchedKey()
                       + "'.");
               if (lookup.match() instanceof Enum<?> e && myClass.isInstance(e)) {
-                rebuilt.put(myClass.cast(e), value);
+                E castKey = myClass.cast(e);
+                rebuilt.put(castKey, value);
+                if (isExplicitUnitString(value)) {
+                  rebuiltExplicit.add(castKey);
+                } else {
+                  rebuiltExplicit.remove(castKey);
+                }
               }
               if ("name".equalsIgnoreCase(lookup.matchedKey())
                   && (this.name == null || !this.name.equalsIgnoreCase(String.valueOf(value)))) {
@@ -228,6 +271,7 @@ public abstract class FactoryValue<E extends Enum<E>> implements Cloneable {
                       + "). Ignoring.");
             }
           });
+      this.explicitUnitKeys = rebuiltExplicit;
       this.data = rebuilt;
     }
   }
@@ -268,6 +312,13 @@ public abstract class FactoryValue<E extends Enum<E>> implements Cloneable {
     synchronized (dataLock) {
       EnumMap<E, Object> rebuilt = this.data.clone();
       rebuilt.put(key, value);
+      EnumSet<E> rebuiltExplicit = this.explicitUnitKeys.clone();
+      if (isExplicitUnitString(value)) {
+        rebuiltExplicit.add(key);
+      } else {
+        rebuiltExplicit.remove(key);
+      }
+      this.explicitUnitKeys = rebuiltExplicit;
       this.data = rebuilt;
     }
   }
@@ -281,6 +332,7 @@ public abstract class FactoryValue<E extends Enum<E>> implements Cloneable {
       // Published maps are immutable, so a plain clone is a coherent snapshot. The
       // copy is private to the new instance until clone() returns.
       clone.data = data.clone();
+      clone.explicitUnitKeys = explicitUnitKeys.clone();
       for (Map.Entry<E, Object> entry : clone.data.entrySet()) {
         Object value = entry.getValue();
         if (value instanceof FactoryValue<?>) {
@@ -320,6 +372,7 @@ public abstract class FactoryValue<E extends Enum<E>> implements Cloneable {
     if (resObj instanceof Number n) return n;
 
     Number res;
+    boolean parsedExplicitUnit = false;
     if (resObj instanceof Boolean b) {
       // Tolerant boolean -> int coercion: a YAML author who writes a legacy
       // {@code true}/{@code false} for a knob that is now numeric (e.g.
@@ -331,6 +384,7 @@ public abstract class FactoryValue<E extends Enum<E>> implements Cloneable {
           net.leaf.units.DistanceParser.parse(coerced, null);
       if (parsedDist != null && parsedDist.explicitUnit()) {
         res = parsedDist.toChunks();
+        parsedExplicitUnit = true;
       } else if (coerced.equalsIgnoreCase("auto")) {
         res = def;
       } else {
@@ -357,6 +411,11 @@ public abstract class FactoryValue<E extends Enum<E>> implements Cloneable {
     // writer replaced the map since our read, so a stale parse never overwrites it.
     synchronized (dataLock) {
       if (this.data == snapshot) {
+        if (parsedExplicitUnit && !this.explicitUnitKeys.contains(key)) {
+          EnumSet<E> rebuiltExplicit = this.explicitUnitKeys.clone();
+          rebuiltExplicit.add(key);
+          this.explicitUnitKeys = rebuiltExplicit;
+        }
         EnumMap<E, Object> rebuilt = snapshot.clone();
         rebuilt.put(key, res);
         this.data = rebuilt;

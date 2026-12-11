@@ -564,7 +564,11 @@ final class QueueTask {
 
         // Non-blocking global-region-verifiers stage.
         final RTPLocation fpair = pair;
-        GlobalRegionVerifiers.checkGlobalRegionVerifiers(left)
+        CompletableFuture<Boolean> verifierFuture =
+                (region != null && region.skipClaimChecks())
+                        ? CompletableFuture.completedFuture(Boolean.TRUE)
+                        : GlobalRegionVerifiers.checkGlobalRegionVerifiers(left);
+        verifierFuture
                 .whenComplete((ok, ex) -> {
                     if (ex != null || !Boolean.TRUE.equals(ok)) {
                         finishRejected(reservation);

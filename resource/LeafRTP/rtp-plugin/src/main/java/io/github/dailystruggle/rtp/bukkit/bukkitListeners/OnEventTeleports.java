@@ -157,33 +157,78 @@ public class OnEventTeleports implements Listener {
     io.github.dailystruggle.rtp.common.tools.MemoryTracker.track(teleportData, "TeleportData-" + id.toString(), 120000L);
     TeleportSessions.current().latestTeleportData.put(id, teleportData);
     region.miscPipeline.add(
-        () -> {
-          GenerationContext context = new GenerationContext(
-                  RTPRuntime.serverAccessor().getSender(RTPAPI.serverId),
-                  RTPRuntime.serverAccessor().getPlayer(player.getUniqueId()),
-                  null);
-          GenerationResult res = null;
-          int i = 0;
-          for (; res == null && i < 10; i++) {
-            res = RTPRuntime.serverAccessor().getLocationGenerator().getLocation(region, context).join();
-          }
-          if (res == null) {
-            RTP.log(Level.WARNING, "#0080FF[RTP] failed to generate respawn location");
-            return;
-          }
+        () -> attemptRespawnLocation(region, id, teleportData, future, 0));
+  }
 
-          RTPLocation location = new RTPLocation(res.coords(), res.attempts(), res.reservation());
+  static final int MAX_RESPAWN_GENERATION_ATTEMPTS = 10;
 
-          if (location.coords() == null) {
-            return;
-          }
-
-          RTPCoords coords = location.coords();
-          teleportData.selectedCoords = coords;
-          teleportData.attempts = location.attempts();
-
-          future.complete(location);
-        });
+  /**
+   * Asynchronously generates a respawn destination without blocking the
+   * {@code AsyncTaskProcessing} worker thread (REQ-RTP-S-004, REQ-RTP-S-005).
+   * Closes any unconsumed chunk reservation if the respawn future is already
+   * completed or coords are missing (REQ-RTP-S-002).
+   */
+  static void attemptRespawnLocation(
+      Region region,
+      UUID playerId,
+      TeleportData teleportData,
+      CompletableFuture<RTPLocation> future,
+      int attempt) {
+    if (future.isDone()) return;
+    if (attempt >= MAX_RESPAWN_GENERATION_ATTEMPTS) {
+      RTP.log(Level.WARNING, "#0080FF[RTP] failed to generate respawn location");
+      future.complete(null);
+      return;
+    }
+    RTPPlayer rtpPlayer = RTPRuntime.serverAccessor().getPlayer(playerId);
+    if (rtpPlayer == null) {
+      future.complete(null);
+      return;
+    }
+    GenerationContext context = new GenerationContext(
+        RTPRuntime.serverAccessor().getSender(RTPAPI.serverId),
+        rtpPlayer,
+        null);
+    CompletableFuture<GenerationResult> genFuture;
+    try {
+      genFuture = RTPRuntime.serverAccessor().getLocationGenerator().getLocation(region, context);
+    } catch (Throwable t) {
+      RTP.log(Level.WARNING, "#0080FF[RTP] respawn location generation threw", t);
+      attemptRespawnLocation(region, playerId, teleportData, future, attempt + 1);
+      return;
+    }
+    if (genFuture == null) {
+      attemptRespawnLocation(region, playerId, teleportData, future, attempt + 1);
+      return;
+    }
+    genFuture.whenComplete((res, err) -> {
+      if (err != null) {
+        RTP.log(Level.WARNING, "#0080FF[RTP] respawn location generation failed", err);
+      }
+      if (future.isDone()) {
+        if (res != null && res.reservation() != null) {
+          res.reservation().close();
+        }
+        return;
+      }
+      if (err != null || res == null) {
+        attemptRespawnLocation(region, playerId, teleportData, future, attempt + 1);
+        return;
+      }
+      RTPLocation location = new RTPLocation(res.coords(), res.attempts(), res.reservation());
+      if (location.coords() == null) {
+        if (res.reservation() != null) {
+          res.reservation().close();
+        }
+        future.complete(null);
+        return;
+      }
+      teleportData.selectedCoords = location.coords();
+      teleportData.attempts = location.attempts();
+      if (!future.complete(location) && res.reservation() != null) {
+        res.reservation().close();
+      }
+    });
   }
 
   @EventHandler(priority = EventPriority.HIGH)
@@ -216,7 +261,11 @@ public class OnEventTeleports implements Listener {
           RTP.log(Level.WARNING, e.getMessage(), e);
         }
       } else {
-        future.thenAccept(cachedLocation -> region.queueManager.keptLocations.add(cachedLocation));
+        future.thenAccept(cachedLocation -> {
+          if (cachedLocation != null) {
+            region.queueManager.keptLocations.add(cachedLocation);
+          }
+        });
       }
       RTPTeleportCancel.refund(player.getUniqueId());
       return;
@@ -279,6 +328,10 @@ public class OnEventTeleports implements Listener {
     boolean finalVerbose = verbose;
     future.thenAccept(
         location -> {
+          if (location == null || location.coords() == null) {
+            RTPTeleportCancel.refund(player.getUniqueId());
+            return;
+          }
           if (finalVerbose)
             RTP.log(
                 Level.INFO, "#0080FF[RTP] teleporting player:" + player.getName() + " on respawn");

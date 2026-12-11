@@ -1,20 +1,18 @@
 # Start Here — Core Contributors
 
-**Current Plugin Version:** `@version@`
-
-This page guides developers who contribute to `rtp-core`, `rtp-api`, or a platform adapter module.
+This page guides developers who contribute to the RTP monorepo: standalone SDK modules (`api/*`), shared platform carriers (`platforms/*`), and products under `resource/*` (including `LeafRTP`'s `rtp-core`, `rtp-api`, and platform adapters, as well as sibling plugins/mods such as `LeafAnvil`, `LeafFuzz`, `LeafTreeGen`, `LeafSleuth`, `LeafConfig`, and `LeafSleep`).
 If you are fixing a bug, adding a feature, or updating the architecture, start here.
 
 ---
 
 ## Recommended Reading Order
 
-### 1. [CONTRIBUTING.md](https://github.com/dailystruggle/RTP/blob/V3/CONTRIBUTING.md)
+### 1. [CONTRIBUTING.md](../CONTRIBUTING.md)
 Build instructions, code style rules, branch naming, the four-step requirement workflow, and CI expectations.
 Read this before opening a pull request.
 
 ### 2. [ARCHITECTURE.md](dev/ARCHITECTURE.md)
-Module breakdown and architectural boundaries: what belongs in `rtp-core`, `rtp-api`, and each platform adapter.
+Monorepo module breakdown and architectural boundaries: what belongs in standalone `api/*` SDKs, shared `platforms/*` carriers, and `resource/*` products (`rtp-core`, `rtp-api`, and platform adapters).
 The architecture tests in `RTPArchitectureTest.java` enforce these boundaries — know them before writing code.
 
 ### 3. [CONCEPTS.md](../resource/LeafRTP/docs/dev/CONCEPTS.md)
@@ -52,4 +50,4 @@ The end-to-end pull request lifecycle: branching conventions, local pre-PR verif
 
 - [PULL_REQUEST_PROCESS.md](dev/PULL_REQUEST_PROCESS.md) — pull request lifecycle, pre-PR verification checklist, and CI pipeline reference.
 - [HAZARDS.md](../resource/LeafRTP/docs/dev/HAZARDS.md) — hazard register (also the per-component failure catalog); consult when a change touches chunk loading, scheduling, or memory management, or when writing or reviewing error-handling code.
-- [CHANGELOG.md](https://github.com/dailystruggle/RTP/blob/V3/resource/LeafRTP/CHANGELOG.md) — release history; follow the existing format when adding an Unreleased entry.
+- [CHANGELOG.md](../resource/LeafRTP/CHANGELOG.md) — release history; follow the existing format when adding an Unreleased entry.

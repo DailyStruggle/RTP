@@ -882,10 +882,11 @@ public final class TeleportPipelineTask extends RTPRunnable implements Trackable
                   new RTPLocation(schemWorld, coords.x(), coords.y(), coords.z());
               final String footprintWorld = coords.worldName();
               if (schematicLoad != null) {
+                final boolean skipClaims = region.skipClaimChecks();
                 schematicFootprint = schematicLoad.thenCompose(loaded -> loaded == null
                     ? CompletableFuture.completedFuture(Boolean.FALSE)
                     : schematicFootprintClearAsync(
-                        loaded, footprintAt, arrivalPasteOptions(), footprintWorld));
+                        loaded, footprintAt, arrivalPasteOptions(), footprintWorld, skipClaims));
               }
               // load() never throws (it returns a null-completed future on decode failure),
               // so detect that here and surface it; the underlying cause is logged by the
@@ -1113,7 +1114,8 @@ public final class TeleportPipelineTask extends RTPRunnable implements Trackable
         final CompletableFuture<Boolean> footprintFinal = (schematicFootprint != null)
             ? schematicFootprint
             : schematicFootprintClearAsync(
-                loadedFinal, locFinal, arrivalPasteOptions(), worldNameFinal);
+                loadedFinal, locFinal, arrivalPasteOptions(), worldNameFinal,
+                region != null && region.skipClaimChecks());
         RTPRuntime.scheduler().runTask(locFinal, () -> {
           try {
             boolean pasted = false;
@@ -1539,6 +1541,18 @@ public final class TeleportPipelineTask extends RTPRunnable implements Trackable
       RTPLocation at,
       net.leaf.schematics.schematic.PasteOptions options,
       String fallbackWorldName) {
+    return schematicFootprintClearAsync(schematic, at, options, fallbackWorldName, false);
+  }
+
+  static CompletableFuture<Boolean> schematicFootprintClearAsync(
+      net.leaf.schematics.schematic.LoadedSchematic schematic,
+      RTPLocation at,
+      net.leaf.schematics.schematic.PasteOptions options,
+      String fallbackWorldName,
+      boolean skipClaimChecks) {
+    if (skipClaimChecks) {
+      return CompletableFuture.completedFuture(Boolean.TRUE);
+    }
     int width = schematic.width();
     int length = schematic.length();
     if (width <= 0 || length <= 0) {

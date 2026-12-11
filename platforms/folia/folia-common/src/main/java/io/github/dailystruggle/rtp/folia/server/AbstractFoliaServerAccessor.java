@@ -51,47 +51,50 @@ public abstract class AbstractFoliaServerAccessor implements RTPServerAccessor {
   protected final ConcurrentHashMap<RegionKey, ConcurrentLinkedQueue<io.github.dailystruggle.rtp.common.tasks.RTPRunnable>> regionQueues = new ConcurrentHashMap<>();
   protected final Set<RegionKey> activeProcessors = ConcurrentHashMap.newKeySet();
   protected Function<String, ?> shapeFunction = (s) -> null;
-  protected Function<String, ?> worldBorderFunction = this::createNativeWorldBorder;
-  private final Map<String, WorldBorder> nativeWorldBorderCache = new ConcurrentHashMap<>();
+  private record CachedNativeBorder(RTPWorld<?> world, WorldBorder border) {}
 
-  protected WorldBorder createNativeWorldBorder(String worldName) {
-    return nativeWorldBorderCache.computeIfAbsent(worldName, s -> {
-      RTPWorld<?> rtpWorld = getRTPWorld(s);
-      if (!(rtpWorld instanceof FoliaRTPWorld)) return null;
-      World world = ((FoliaRTPWorld) rtpWorld).world();
-      org.bukkit.WorldBorder worldBorder;
-      try {
-        worldBorder = world.getWorldBorder();
-      } catch (Throwable t) {
-        io.github.dailystruggle.rtp.common.bit.PlatformHookBitComponent.recordWorldBorderDegraded(
-            s, t.getClass().getSimpleName() + ": " + t.getMessage());
-        log(Level.WARNING, "[RTP] (Folia) Failed to resolve native WorldBorder for world " + s + ": " + t.getMessage(), t);
-        return null;
-      }
-      //noinspection ConstantValue
-      if (worldBorder == null) {
-        io.github.dailystruggle.rtp.common.bit.PlatformHookBitComponent.recordWorldBorderDegraded(
-            s, "world.getWorldBorder() returned null");
-        return null;
-      }
-      return new WorldBorder(
-          () -> {
-            Shape<?> shape = (Shape<?>) FactoryRegistry.get(FactoryNames.shape).get("SQUARE");
-            if (shape instanceof io.github.dailystruggle.rtp.common.selection.region.selectors.memory.shapes.MemoryShape<?> ms
-                && ms.myClass == GenericMemoryShapeParams.class) {
-              @SuppressWarnings("unchecked")
-              Shape<GenericMemoryShapeParams> gShape = (Shape<GenericMemoryShapeParams>) shape;
-              gShape.set(GenericMemoryShapeParams.radius, (long) (worldBorder.getSize() / 32.0));
-              gShape.set(GenericMemoryShapeParams.centerX, (long) (worldBorder.getCenter().getBlockX() / 16.0));
-              gShape.set(GenericMemoryShapeParams.centerZ, (long) (worldBorder.getCenter().getBlockZ() / 16.0));
-            }
-            return shape;
-          },
-          rtpLocation -> {
-            Location location = new Location(world, rtpLocation.x(), rtpLocation.y(), rtpLocation.z());
-            return world.getWorldBorder().isInside(location);
-          });
-    });
+  protected Function<String, ?> worldBorderFunction = this::createNativeWorldBorder;
+  private final Map<String, CachedNativeBorder> nativeWorldBorderCache = new ConcurrentHashMap<>();
+
+  protected @Nullable WorldBorder createNativeWorldBorder(String worldName) {
+    if (worldName == null) return null;
+    RTPWorld<?> rtpWorld = getRTPWorld(worldName);
+    if (!(rtpWorld instanceof FoliaRTPWorld foliaWorld)) {
+      nativeWorldBorderCache.remove(worldName);
+      return null;
+    }
+    CachedNativeBorder cached = nativeWorldBorderCache.get(worldName);
+    if (cached != null && cached.world() == rtpWorld) {
+      return cached.border();
+    }
+    World world = foliaWorld.world();
+    org.bukkit.WorldBorder initialBorder;
+    try {
+      initialBorder = world.getWorldBorder();
+    } catch (Throwable t) {
+      io.github.dailystruggle.rtp.common.bit.PlatformHookBitComponent.recordWorldBorderDegraded(
+          worldName, t.getClass().getSimpleName() + ": " + t.getMessage());
+      log(Level.WARNING, "[RTP] (Folia) Failed to resolve native WorldBorder for world " + worldName + ": " + t.getMessage(), t);
+      return null;
+    }
+    //noinspection ConstantValue
+    if (initialBorder == null) {
+      io.github.dailystruggle.rtp.common.bit.PlatformHookBitComponent.recordWorldBorderDegraded(
+          worldName, "world.getWorldBorder() returned null");
+      return null;
+    }
+    WorldBorder border = WorldBorder.fromBlockBounds(
+        () -> {
+          org.bukkit.WorldBorder wb = world.getWorldBorder();
+          Location center = wb.getCenter();
+          return new WorldBorder.BlockBounds(wb.getSize() / 2.0, center.getX(), center.getZ());
+        },
+        rtpLocation -> {
+          Location location = new Location(world, rtpLocation.x(), rtpLocation.y(), rtpLocation.z());
+          return world.getWorldBorder().isInside(location);
+        });
+    nativeWorldBorderCache.put(worldName, new CachedNativeBorder(rtpWorld, border));
+    return border;
   }
   protected Function<RTPWorld<?>, Set<String>> biomes = FoliaRTPWorld::getBiomes;
 
@@ -153,7 +156,7 @@ public abstract class AbstractFoliaServerAccessor implements RTPServerAccessor {
   public @Nullable RTPWorld<?> getRTPWorld(String name) {
     World world = Bukkit.getWorld(name);
     if (world == null) return null;
-    return worldMap.computeIfAbsent(world.getUID(), uuid -> new FoliaRTPWorld(world));
+    return resolveFoliaWorld(world);
   }
 
   @Override
@@ -161,7 +164,16 @@ public abstract class AbstractFoliaServerAccessor implements RTPServerAccessor {
   public @Nullable RTPWorld<?> getRTPWorld(UUID id) {
     World world = Bukkit.getWorld(id);
     if (world == null) return null;
-    return worldMap.computeIfAbsent(id, uuid -> new FoliaRTPWorld(world));
+    return resolveFoliaWorld(world);
+  }
+
+  private FoliaRTPWorld resolveFoliaWorld(World world) {
+    return worldMap.compute(world.getUID(), (uuid, existing) -> {
+      if (existing != null && existing.world() == world && !existing.isInactive()) {
+        return existing;
+      }
+      return new FoliaRTPWorld(world);
+    });
   }
 
   @Override
@@ -180,6 +192,17 @@ public abstract class AbstractFoliaServerAccessor implements RTPServerAccessor {
     Object res = worldBorderFunction.apply(worldName);
     if (res == null) res = createNativeWorldBorder(worldName);
     return res;
+  }
+
+  @Override
+  public void invalidateWorldCache(String worldName) {
+    if (worldName == null) return;
+    CachedNativeBorder removedBorder = nativeWorldBorderCache.remove(worldName);
+    if (removedBorder != null) {
+      worldMap.remove(removedBorder.world().id());
+      nativeWorldBorderCache.values().removeIf(entry -> entry.world() == removedBorder.world());
+    }
+    worldMap.values().removeIf(w -> worldName.equals(w.name()));
   }
 
   @Override
@@ -474,6 +497,7 @@ public abstract class AbstractFoliaServerAccessor implements RTPServerAccessor {
   @GlobalRegionThread
   public void stop() {
     for (RTPWorld<?> rtpWorld : worldMap.values()) {rtpWorld.forgetChunks();}
+    nativeWorldBorderCache.clear();
   }
 
   @Override
