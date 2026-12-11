@@ -83,14 +83,14 @@ dependencies {
     //     and is fully loadable from this Java 25 module's runtime.
     api project(':rtp-api')
     api project(':rtp-core')
-    api project(':commands-api')
+    api "io.github.leafcraftdev:commands-api:1.0.0"
     api project(':fabric:fabric-common')
     // ADR-009 step 4 -- unobf carrier of NM-typed common surfaces (FabricEffectsHandlerUnobf,
     // FabricRTP{World,Chunk,Player}Unobf). Edge is `api` because v26.x adapters call into
     // these types directly from Mojmap-typed shims (see V26_2_R1FabricVersionAdapter#installEffectsWiring).
     api project(':fabric:fabric-common-unobf')
     // See V26_2_R1FabricEffectDispatchers -- Loom-compiled effect dispatchers.
-    compileOnly project(':effects-api')
+    compileOnly "io.github.leafcraftdev:effects-api:1.0.0"
     // ADR-006 amendment 2026-05-09 -- unobf carrier of NM-typed effect runtime.
-    compileOnly project(':effects-api:effects-api-fabric-unobf')
+    compileOnly "io.github.leafcraftdev:effects-api-fabric-unobf:1.0.0"
 }

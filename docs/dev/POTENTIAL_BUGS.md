@@ -62,6 +62,16 @@ Entries in the *Open* section are ordered by **priority** (highest first): runti
 - **Impact:** Native compilation of `resource/LeafVideo/native/lcv_codec_system_plugins.c` fails in `:leaf-video:compileAndRunNativeGate1` and `:resource:LeafVideo:compileNativeAccel`.
 - **Suggested next step:** In `lcv_vlc_demux_open`, open `psz_file` with `fopen(psz_file, "rb")`, determine `file_size` via `fseeko`/`ftello`, allocate `sb_offs`/`sb_lens`/`sb_ks` up to `LCV_MAX_SCAN_SUPERBLOCKS`, call the 7-argument `lcv_sys_index_file_superblocks(fp, (uint64_t)fsz, sb_offs, sb_lens, sb_ks, hdr0, LCV_MAX_SCAN_SUPERBLOCKS)`, and parse `w`, `h`, `fps_num`, `fps_den` from `hdr0` + `lcv_sys_resolve_tracks_or_obs_fps`.
 
+### 2026-12-10 — `resource/LeafDesk/` missing from `scripts/pre_push_guard.py` private markers
+
+- **Severity:** Medium
+- **Status:** Open
+- **Discovered during:** Maven-mode public product export validation (`LeafAnvil` projection)
+- **Location:** `scripts/pre_push_guard.py` (`PRIVATE_PATH_PREFIXES` and `PRIVATE_GRADLE_MARKERS`) vs. `settings.gradle` line 568 (`include 'resource:LeafDesk'`)
+- **Symptom / hypothesis:** `resource/LeafDesk` is a private resource included in `settings.gradle`, but `scripts/pre_push_guard.py` does not yet list `"resource/LeafDesk/"` in `PRIVATE_PATH_PREFIXES` or `"resource:LeafDesk"` in `PRIVATE_GRADLE_MARKERS`. `sync_public_oss_pr.py` now strips non-target `resource:<Other>` includes structurally, so projected repos do not include it, but `pre_push_guard.py` itself will not flag an accidental commit touching `resource/LeafDesk/`.
+- **Impact:** Missing defense-in-depth leak audit coverage for `resource/LeafDesk/` in `pre_push_guard.py`.
+- **Suggested next step:** Add `"resource/LeafDesk/"` to `PRIVATE_PATH_PREFIXES` and `"resource:LeafDesk"` / `"resource/LeafDesk"` to `PRIVATE_GRADLE_MARKERS` in `scripts/pre_push_guard.py`, with a corresponding assertion in `scripts/tests/test_sync_public_oss_pr.py`.
+
 ### 2026-10-08 — Probe governor's probe time includes coalescer queue wait
 
 - **Severity:** Medium

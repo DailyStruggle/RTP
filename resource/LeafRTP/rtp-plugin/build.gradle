@@ -242,7 +242,7 @@ dependencies {
     // and Mojmap-named LocalEffects). Consumed by FabricEffectsHandlerUnobf
     // on MC 26.1.2 via the v26_1_R1 adapter's installEffectsWiring path.
     // See effects-api-ADR-006 and POTENTIAL_BUGS.md 2026-05-08.
-    effectsApiFabricUnobfBytecode project(':effects-api:effects-api-fabric-unobf')
+    effectsApiFabricUnobfBytecode "io.github.leafcraftdev:effects-api-fabric-unobf:1.0.0"
 
     // NeoForge platform carriers, merged into the unified jar post-remap (see
     // the neoforgeBytecode configuration and mergeNeoForgeBytecodeIntoJar
@@ -274,8 +274,8 @@ dependencies {
     implementation project(':paper:paper-v26_1_R1')
     implementation project(':folia:folia-v26_1_R1')
     implementation project(':folia:folia-v1_21_R1')
-    implementation project(':commands-api')
-    implementation project(':effects-api')
+    implementation "io.github.leafcraftdev:commands-api:1.0.0"
+    implementation "io.github.leafcraftdev:effects-api:1.0.0"
 
     // Unified single-JAR per MULTI_SERVER_PLAN.md > Intended Usage & Deployment
     // Model: the same artifact loads on Bukkit/Paper/Folia (plugin.yml),

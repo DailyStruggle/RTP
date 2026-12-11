@@ -25,7 +25,7 @@ dependencies {
     compileOnly project(':rtp-api')
     compileOnly project(':rtp-core')
     // Effect registry + platform-neutral target handles the demo builds against.
-    compileOnly project(':effects-api')
+    compileOnly "io.github.leafcraftdev:effects-api:1.0.0"
     // NOTE: no platform (spigot/paper/fabric) dependency. The RIFT effect is fully
     // platform-neutral - it drives the dissolve through the rtp-api client block-change
     // SPI (RTPPlayer#getClientBlock / #sendClientBlockChanges) and effects-api's
@@ -34,7 +34,7 @@ dependencies {
 
     testImplementation project(':rtp-api')
     testImplementation project(':rtp-core')
-    testImplementation project(':effects-api')
+    testImplementation "io.github.leafcraftdev:effects-api:1.0.0"
 }
 
 test {

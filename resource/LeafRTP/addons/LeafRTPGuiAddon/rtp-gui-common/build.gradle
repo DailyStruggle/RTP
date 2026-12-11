@@ -19,7 +19,7 @@ dependencies {
     compileOnly project(':rtp-core')
     // Exposed transitively by rtp-api; declared so the MetricsSnapshot import is
     // self-documenting.
-    compileOnly project(':metrics-api')
+    compileOnly "io.github.leafcraftdev:metrics-api:1.0.0"
 
     testImplementation project(':rtp-api')
     testImplementation project(':rtp-core')
