@@ -50,15 +50,20 @@ pluginManagement {
     // path. Both IDs come from the same plugin artifact, so a single version
     // pin keeps every Loom-using subproject in one classloader and avoids
     // the LoomGradleExtension ClassCastException.
+    def excludeJdk25Plugin = startParameter.projectProperties.containsKey('excludeJdk25') ||
+            System.getenv('JITPACK') != null
+    // Bumped from 1.15.5 to 1.19.7 for Minecraft 26.4 final (Fabric requires
+    // Loom 1.19+ on Gradle 9.8.0 to parse 26.4's Mojang version metadata;
+    // Loom 1.15.5 threw NumberFormatException: For input string: "3-mojang").
+    // Loom 1.19+ requires a Java 25 runtime JVM, whereas reduced/JitPack
+    // builds (-PexcludeJdk25 / JITPACK) run on JDK 21 and exclude all 26.x
+    // modules; pin Loom 1.15.5 on that path so JDK-21 hosts keep building
+    // the 1.20/1.21 Fabric carriers and addon API closure cleanly.
+    def loomVersion = excludeJdk25Plugin ? '1.15.5' : '1.19.7'
     plugins {
-        // Bumped from 1.15.5 to 1.19.7 for Minecraft 26.4 final (Fabric requires
-        // Loom 1.19+ on Gradle 9.8.0 to parse 26.4's Mojang version metadata;
-        // Loom 1.15.5 threw NumberFormatException: For input string: "3-mojang").
-        // Covers both the obfuscated-remap path (1.21.11 and older) and the
-        // unobfuscated deobf 26.x path (JDK 25).
-        id 'fabric-loom'                       version '1.19.7'
-        id 'net.fabricmc.fabric-loom'          version '1.19.7'
-        id 'net.fabricmc.fabric-loom-remap'    version '1.19.7'
+        id 'fabric-loom'                       version "${loomVersion}"
+        id 'net.fabricmc.fabric-loom'          version "${loomVersion}"
+        id 'net.fabricmc.fabric-loom-remap'    version "${loomVersion}"
         // NeoForge ModDevGradle: pin the version once here so the default
         // NeoForge carriers (rtp-neoforge-common + rtp-neoforge-v1_21_R1, the
         // JDK-21 1.21.x line that ships in the unified jar) share a single
