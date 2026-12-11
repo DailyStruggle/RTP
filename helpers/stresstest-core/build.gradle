@@ -12,7 +12,7 @@ java {
 
 dependencies {
     // ADR-122 Decision 3: StressHost extends server-api's ServerAccessor for identity and logging.
-    api project(path: ':server-api')
+    api "io.github.leafcraftdev:server-api:1.0.0"
     // Decodes the JaCoCo agent's execution-data byte[] in CoverageProbe (ADR-111 section 2.6, leafsleuth-ADR-006).
     compileOnly 'org.jacoco:org.jacoco.core:0.8.12'
     testImplementation 'org.jacoco:org.jacoco.core:0.8.12'

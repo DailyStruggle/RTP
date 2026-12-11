@@ -42,5 +42,5 @@ dependencies {
     // Stable SPI + engine are provided at runtime by the RTP mod (single jar).
     compileOnly project(':rtp-api')
     compileOnly project(':rtp-core')
-    compileOnly project(':metrics-api')
+    compileOnly "io.github.leafcraftdev:metrics-api:1.0.0"
 }

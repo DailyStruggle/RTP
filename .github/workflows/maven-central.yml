@@ -50,32 +50,12 @@ on:
       - 'resource/LeafRTP/rtp-core/**'
       - 'rtp-api/**'
       - 'rtp-core/**'
-      - 'api/server-api/**'
-      - 'api/anvil-api/**'
-      - 'api/bit-api/**'
-      - 'api/bytecode-api/**'
-      - 'api/commands-api/**'
-      - 'api/config-bit-api/**'
-      - 'api/effects-api/**'
-      - 'api/yaml-api/**'
-      - 'api/units-api/**'
-      - 'api/metrics-api/**'
-      - 'api/bstats-api/**'
-      - 'api/maps-api/**'
-      - 'api/menu-api/**'
-      - 'api/predict-api/**'
-      - 'api/tags-api/**'
-      - 'api/database-api/**'
-      - 'api/schematics-api/**'
-      - 'platforms/bukkit/bukkit-common/**'
-      - 'platforms/paper/paper-common/**'
       - 'platforms/folia/folia-common/**'
       - 'platforms/proxy/proxy-common/**'
       - 'build.gradle'
       - 'settings.gradle'
       - 'gradle.properties'
       - 'gradle/**'
-      - '!api/effects-api/effects-api-fabric-unobf/**'
       - '!**/src/test/**'
       - '!**/src/testFixtures/**'
       - '!**/docs/**'
@@ -85,7 +65,7 @@ on:
       namespace:
         description: 'Namespace to publish (all, leafcraftdev, or dailystruggle)'
         required: false
-        default: 'all'
+        default: 'dailystruggle'
         type: choice
         options:
           - all
@@ -119,7 +99,7 @@ jobs:
         env:
           CENTRAL_TOKEN_USER: ${{ secrets.CENTRAL_TOKEN_USER }}
           CENTRAL_TOKEN_PASS: ${{ secrets.CENTRAL_TOKEN_PASS }}
-          REQ_NS: ${{ github.event.inputs.namespace || 'all' }}
+          REQ_NS: ${{ github.event.inputs.namespace || 'dailystruggle' }}
           REQ_MODULE: ${{ github.event.inputs.module || '' }}
         run: |
           python3 - <<'PY'
@@ -169,6 +149,7 @@ jobs:
               parts = [seg for seg in gradle_path.split(":") if seg]
               candidates = [
                   root.joinpath(*parts),
+                  root / "api" / pathlib.Path(*parts),
                   root / "api" / parts[-1],
                   root / "platforms" / pathlib.Path(*parts),
                   root / "resource" / "LeafRTP" / parts[-1],
@@ -218,7 +199,7 @@ jobs:
               mod_dir = resolve_module_dir(gp)
               if mod_dir is None:
                   continue
-              is_rtp = gp in (":rtp-api", ":rtp-core")
+              is_rtp = gp in (":rtp-api", ":rtp-core", ":proxy:proxy-common", ":folia:folia-common")
               ns = "io.github.dailystruggle" if is_rtp else "io.github.leafcraftdev"
               if req_ns == "leafcraftdev" and is_rtp:
                   continue

@@ -34,6 +34,8 @@ def rtpModulePaths = [
         ':rtp-core',
         ':rtp-plugin',
         ':rtp-neoforge',
+        ':proxy:proxy-common',
+        ':folia:folia-common',
 ] as Set
 
 allprojects {
@@ -591,26 +593,8 @@ subprojects {
 // published alongside rtp-api, rtp-core, and rtp-proxy:rtp-proxy-common.
 def publishedModulePaths = [
         ':rtp-api',
-        ':server-api',
         ':rtp-core',
-        ':anvil-api',
-        ':bit-api',
-        ':commands-api',
-        ':effects-api',
-        ':yaml-api',
-        ':units-api',
-        ':metrics-api',
-        ':bstats-api',
-        ':maps-api',
-        ':predict-api',
-        ':config-bit-api',
-        ':menu-api',
-        ':tags-api',
-        ':database-api',
-        ':schematics-api',
         ':proxy:proxy-common',
-        ':bukkit:bukkit-common',
-        ':paper:paper-common',
         ':folia:folia-common',
 ]
 
@@ -1115,6 +1099,12 @@ tasks.register('publishLeafSdkToMavenLocal') {
     group = 'publishing'
     description = 'Publishes all present io.github.leafcraftdev SDK and platform-common modules to Maven Local (~/.m2).'
     dependsOn existingLeafSdkProjects.collect { "${it.path}:publishToMavenLocal" }
+}
+
+tasks.register('publishRtpApiToMavenLocal') {
+    group = 'publishing'
+    description = 'Publishes all present io.github.dailystruggle RTP API and platform-common modules to Maven Local (~/.m2).'
+    dependsOn existingRtpApiProjects.collect { "${it.path}:publishToMavenLocal" }
 }
 
 tasks.register('printPublishedCoordinates') {

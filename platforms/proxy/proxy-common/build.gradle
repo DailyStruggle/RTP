@@ -12,15 +12,13 @@ plugins {
     id 'java-library'
 }
 
-version = '1.0.0'
-
 base {
     archivesName = 'rtp-proxy-common'
 }
 
 dependencies {
     api project(':rtp-api')
-    api project(':database-api')
+    api "io.github.leafcraftdev:database-api:1.0.0"
     compileOnly 'org.slf4j:slf4j-api:2.0.12'
     testImplementation 'org.slf4j:slf4j-api:2.0.12'
     testRuntimeOnly 'org.slf4j:slf4j-simple:2.0.12'

@@ -1,6 +1,6 @@
 # effects-api-ADR-006 — Fabric obf/unobf split: relocate `effectsapi/fabric/*` to a Mojmap-unobfuscated common layer
 
-- **Status:** Accepted (2026-05-09); section *`effects-api/build.gradle` change* and section *Implementation checklist* step 2–4 amended in-place 2026-05-09 to reflect the **nested sibling Gradle module** mechanism (`effects-api/effects-api-fabric-unobf/`) instead of a second source set inside `effects-api`. See *Amendment 2026-05-09 — sibling module, not source set* below for rationale.
+- **Status:** Accepted (2026-05-09); amended 2026-05-09 to use the **nested sibling Gradle module** mechanism (`effects-api/effects-api-fabric-unobf/`) instead of a second source set inside `effects-api`, and amended 2026-12-10 to publish `io.github.leafcraftdev:effects-api-fabric-unobf` to Maven Central from `LeafCraftDev/LeafSDK` with `compileOnly` Fabric dependencies.
 - **Supersedes:** —
 - **Superseded by:** —
 - **Related:**
@@ -124,14 +124,25 @@ The original draft proposed a `fabricUnobf` *source set* inside `effects-api/bui
 
 The structurally correct mechanism is the **same precedent `rtp-fabric-ADR-009` set in lockstep**: a separate Gradle module with its own Loom plugin instance, its own MC pin, and no `mappings` line. To honour ADR-003's "no new root directories" constraint, the new module is *nested* under `effects-api/` rather than promoted to a top-level repo-root sibling. Same nesting pattern as `platforms/rtp-fabric/rtp-fabric-common-unobf/`. Net repo-root delta: zero new top-level directories.
 
+### Amendment 2026-12-10 — Maven Central publication via `LeafCraftDev/LeafSDK`
+
+With public product repositories (`DailyStruggle/RTP`, `LeafCraftDev/LeafSleep`, `LeafCraftDev/LeafTreeGen`, `LeafCraftDev/LeafSleuth`, `LeafCraftDev/LeafFuzz`, `LeafCraftDev/LeafAnvil`) defaulting to `--sdk-mode maven` (`ADR-126` Decision 4), `:effects-api:effects-api-fabric-unobf` is published to Maven Central from `LeafCraftDev/LeafSDK` as `io.github.leafcraftdev:effects-api-fabric-unobf:<version>` (explicit `version = '1.0.0'`):
+
+- `net.fabricmc:fabric-loader` and `net.fabricmc.fabric-api:fabric-api` use `compileOnly` (not `implementation`) so non-Central Fabric coordinates from `maven.fabricmc.net` never leak into the published Maven Central POM or Gradle module metadata; runtime Fabric hosts provide both dependencies.
+- Published artifacts ship unremapped Mojmap classfile-69 bytecode, `-sources.jar`, `-javadoc.jar`, and `org.gradle.jvm.version = 25` Gradle metadata.
+- Projected product repositories rewrite `project(':effects-api:effects-api-fabric-unobf')` to `"io.github.leafcraftdev:effects-api-fabric-unobf:<version>"` (and `--import-pr` restores the nested `project(':effects-api:effects-api-fabric-unobf')` reference).
+- JDK-21-only builds (`-PexcludeJdk25` / `JITPACK`) continue excluding `:effects-api:effects-api-fabric-unobf` in `settings.gradle`, and root `build.gradle` filters `publishedModulePaths` with `findProject(it) != null`.
+
 ### `effects-api/effects-api-fabric-unobf/build.gradle` shape
 
-Mirrors `platforms/rtp-fabric/rtp-fabric-common-unobf/build.gradle` (and therefore `platforms/rtp-fabric/rtp-fabric-v26_1_R1/build.gradle`) including the **Java 25** toolchain pin, for the same reason recorded in `rtp-fabric-ADR-009`: `com.mojang:minecraft:26.1.2` is Java-25 bytecode and Loom reads it at *configuration* time, so Java 21 fails with `UnsupportedClassVersionError` before any source compiles.
+Mirrors `platforms/fabric/fabric-common-unobf/build.gradle` (and therefore `platforms/fabric/fabric-v26_1_R1/build.gradle`) including the **Java 25** toolchain pin, for the same reason recorded in `rtp-fabric-ADR-009`: `com.mojang:minecraft:26.1.2` is Java-25 bytecode and Loom reads it at *configuration* time, so Java 21 fails with `UnsupportedClassVersionError` before any source compiles.
 
 ```groovy
 plugins {
     id 'net.fabricmc.fabric-loom'
 }
+
+version = '1.0.0'
 
 ext {
     minecraftVersion       = '26.1.2'
@@ -151,16 +162,13 @@ java {
 dependencies {
     minecraft "com.mojang:minecraft:${minecraftVersion}"
     // No `mappings` line — 26.1+ ships deobfuscated.
-    implementation "net.fabricmc:fabric-loader:${loaderVersion}"
-    implementation "net.fabricmc.fabric-api:fabric-api:${fabricApiVersion}"
+    // compileOnly prevents non-Central Fabric deps from leaking into the published POM.
+    compileOnly "net.fabricmc:fabric-loader:${loaderVersion}"
+    compileOnly "net.fabricmc.fabric-api:fabric-api:${fabricApiVersion}"
 
-    // The unobf carrier names types from effects-api's common/ SPI
-    // (Effect, EffectFactory, EffectRuntime). compileOnly keeps it off
-    // this module's runtime classpath; consumers (rtp-fabric-common-unobf)
-    // bring effects-api in via their own classpath.
-    compileOnly project(':effects-api')
-    compileOnly project(':rtp-api')
     compileOnly "me.lucko:fabric-permissions-api:${permissionsApiVersion}"
+    compileOnly project(':server-api')
+    compileOnly project(':effects-api')
 }
 ```
 

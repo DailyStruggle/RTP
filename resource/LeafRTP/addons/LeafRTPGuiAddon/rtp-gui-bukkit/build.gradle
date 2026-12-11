@@ -35,7 +35,7 @@ dependencies {
     compileOnly project(':rtp-core')
     testImplementation project(':rtp-core')
     testImplementation project(':helpers:MockItemPlugins')
-    compileOnly project(':metrics-api')
+    compileOnly "io.github.leafcraftdev:metrics-api:1.0.0"
 }
 // NOTE: plugin.yml carries its `version:` literally (1.0.0), NOT a `${version}`
 // token. The GUI addon ships on its own version line, independent of RTP core

@@ -41,5 +41,5 @@ dependencies {
     // so compileOnly - never bundled by this carrier.
     compileOnly project(':rtp-api')
     compileOnly project(':rtp-core')
-    compileOnly project(':metrics-api')
+    compileOnly "io.github.leafcraftdev:metrics-api:1.0.0"
 }
