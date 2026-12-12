@@ -22,12 +22,12 @@ dependencies {
     // ServiceLoader on every RTP platform (Paper, Folia, Fabric, NeoForge).
     compileOnly project(':rtp-api')
     compileOnly project(':rtp-core')
-    compileOnly project(':commands-api')
+    compileOnly "io.github.leafcraftdev:commands-api:1.0.1"
 
     testImplementation project(':rtp-api')
     testImplementation project(':rtp-core')
     testImplementation testFixtures(project(':rtp-core'))
-    testImplementation project(':commands-api')
+    testImplementation "io.github.leafcraftdev:commands-api:1.0.1"
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }

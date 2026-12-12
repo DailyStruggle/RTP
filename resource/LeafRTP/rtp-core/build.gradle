@@ -13,23 +13,23 @@ plugins {
 
 dependencies {
     api project(':rtp-api')
-    api project(':database-api')
-    api project(':predict-api')
-    api project(':config-bit-api')
-    api project(':menu-api')
+    api "io.github.leafcraftdev:database-api:1.0.0"
+    api "io.github.leafcraftdev:predict-api:1.0.0"
+    api "io.github.leafcraftdev:config-bit-api:1.0.0"
+    api "io.github.leafcraftdev:menu-api:1.0.0"
     // anvil-api -- platform-neutral vanilla Anvil region-file decode (ADR-016).
     // rtp-core hosts the platform-neutral palette reconciler (PaletteNormalizer)
     // and the ColumnProbe -> ChunkColumnProbe adapter (AnvilColumnProbeAdapter)
     // so every non-Bukkit platform adapter can reference them generically
     // instead of carrying a per-carrier copy. The reverse edge stays forbidden:
     // anvil-api must not depend on any RTP module.
-    api project(':anvil-api')
+    api "io.github.leafcraftdev:anvil-api:1.0.5"
     // bit-api -- generic built-in test contract (ADR-121); action config findings use it.
-    api project(':bit-api')
+    api "io.github.leafcraftdev:bit-api:1.0.0"
     // yaml-api -- in-house zero-dependency YAML substrate (ADR-025), extracted
     // from this module so rtp-api can host the configurable selection model.
     // 'api' so downstream consumers keep seeing the YAML types transitively.
-    api project(':yaml-api')
+    api "io.github.leafcraftdev:yaml-api:1.0.1"
 
     // Core logic dependencies (platform agnostic)
     // snakeyaml is provided at runtime by Spigot/Paper/Folia, but NOT by
@@ -43,20 +43,20 @@ dependencies {
     // Bukkit-side reflection probes -- never to ship the library.
     compileOnly 'org.yaml:snakeyaml:2.3'
     testRuntimeOnly 'org.yaml:snakeyaml:2.3'
-    api project(':commands-api')
+    api "io.github.leafcraftdev:commands-api:1.0.1"
     // effects-api is an in-tree module (api/effects-api). 'api' so downstream
     // platform adapters and addons keep seeing the effectsapi types transitively.
-    api project(':effects-api')
-    api project(':metrics-api')
+    api "io.github.leafcraftdev:effects-api:1.0.0"
+    api "io.github.leafcraftdev:metrics-api:1.0.0"
     // bstats-api (bstats-api-ADR-001): dependency-free bStats client. 'api' so
     // platform adapters can implement RtpBStatsCatalogue.Host (returns ServerInfo).
-    api project(':bstats-api')
+    api "io.github.leafcraftdev:bstats-api:1.0.0"
     // maps-api SPI (ADR-046, ADR-047). rtp-core composes ChartSpec -> ChartModel
     // via the ChartSpecResolver registry; concrete platform MapBinding
     // implementations live in rtp-bukkit / rtp-fabric (Stage 2+). 'api' so
     // downstream platform adapters and addons can author resolvers without
     // re-declaring the dependency.
-    api project(':maps-api')
+    api "io.github.leafcraftdev:maps-api:1.0.0"
     // Phase 2e-SQL slice (rtp-proxy-ADR-011 section Module Dependencies): backend-side
     // wiring (BackendStatePublisher + BackendStateSampler) lives in rtp-core so
     // every backend platform adapter inherits it without re-implementing.

@@ -98,6 +98,26 @@ class TestCmdSelectorSyntaxTest {
     assertNull(command.selectors);
   }
 
+  @Test
+  @DisplayName("REQ-RTP-S-004: bare /rtp test emits help output instead of silently returning")
+  void bareTestCommandEmitsHelp() {
+    messages.clear();
+    assertTrue(dispatch());
+    assertFalse(messages.isEmpty(), "bare /rtp test must emit help lines instead of returning silently");
+    assertTrue(
+        messages.stream().anyMatch(m -> m.contains("Subcommands:") || m.contains("Command:")),
+        "expected help output, got: " + messages);
+
+    messages.clear();
+    CompletableFuture<Boolean> denied =
+        command.onCommand(RTPAPI.serverId, permission -> false, messages::add, new String[0], 0, null);
+    assertTrue(denied.isDone());
+    assertFalse(denied.join(), "bare /rtp test must fail closed without permission");
+    assertTrue(
+        messages.stream().noneMatch(m -> m.contains("Subcommands:")),
+        "denied caller must not receive subcommand help: " + messages);
+  }
+
   private boolean dispatch(String... args) {
     CompletableFuture<Boolean> future =
         command.onCommand(RTPAPI.serverId, permission -> true, messages::add, args, 0, null);

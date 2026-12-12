@@ -67,6 +67,9 @@ if (!hasRtpCore) {
                 include 'io/github/dailystruggle/rtp/neoforge/tools/NeoForgeLegacyText.java'
                 include 'io/github/dailystruggle/rtp/neoforge/tools/NeoForgeResourceIds.java'
             }
+            resources {
+                exclude 'META-INF/services/io.github.dailystruggle.rtp.**'
+            }
         }
         test {
             java {
@@ -77,8 +80,8 @@ if (!hasRtpCore) {
 }
 
 dependencies {
-    api project(':server-api')
-    api project(':effects-api')
+    api "io.github.leafcraftdev:server-api:1.0.0"
+    api "io.github.leafcraftdev:effects-api:1.0.0"
     // Platform-free abstractions consumed by every NeoForge adapter class.
     // Reused 1:1 from the platform-neutral modules (NEOFORGE_NOTES.md section 3).
     if (hasRtpCore) {
@@ -88,11 +91,11 @@ dependencies {
     // commands-api-ADR-001 — Brigadier Bridge. The bridge classes live in
     // :commands-api; this module supplies the NeoForge-side registration
     // trampoline (RegisterCommandsEvent), see NeoForgeCommandRegistrar.
-    api project(':commands-api')
+    api "io.github.leafcraftdev:commands-api:1.0.1"
     // ADR-016 — anvil pre-filter. Platform-neutral .mca decoder; same .mca
     // substrate as Fabric (NEOFORGE_NOTES.md section 3), reused unchanged.
-    if (findProject(':anvil-api') != null) {
-        api project(':anvil-api')
+    if (hasRtpCore) {
+        api "io.github.leafcraftdev:anvil-api:1.0.5"
     }
     testImplementation 'com.mojang:brigadier:1.2.9'
 }

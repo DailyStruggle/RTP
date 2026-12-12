@@ -1,8 +1,12 @@
 package io.github.dailystruggle.rtp.common.tasks.tick;
 
+import io.github.dailystruggle.bit.BitHealth;
+import io.github.dailystruggle.bit.BitReport;
 import io.github.dailystruggle.rtp.common.RTP;
+import io.github.dailystruggle.rtp.common.bit.PipelineCbitCounters;
 import io.github.dailystruggle.rtp.common.configuration.ActiveConfigs;
 import io.github.dailystruggle.rtp.common.governor.ComputeGovernor;
+import io.github.dailystruggle.rtp.common.mock.MockRTPServerAccessor;
 import io.github.dailystruggle.rtp.common.mock.MockRTPWorld;
 import io.github.dailystruggle.rtp.common.mock.RTPTestSetup;
 import io.github.dailystruggle.rtp.common.selection.ActiveSelection;
@@ -39,9 +43,11 @@ class AsyncTaskProcessingTest {
     @TempDir
     File tempDir;
 
+    private MockRTPServerAccessor accessor;
+
     @BeforeEach
     void setUp() {
-        RTPTestSetup.install(tempDir);
+        accessor = RTPTestSetup.install(tempDir);
         RTP.futures.clear();
         ActiveSelection.get().permRegionLookup.clear();
         ActiveSelection.get().selectionPipelineUrgent.clear();
@@ -216,8 +222,8 @@ class AsyncTaskProcessingTest {
     @DisplayName("performance.yml period: autoTune false refills once per `period` pulses; autoTune true refills every pulse with credit")
     void period_singleRegion_runsOncePerPeriod() {
         @SuppressWarnings("unchecked")
-        io.github.dailystruggle.rtp.common.configuration.ConfigParser<io.github.dailystruggle.rtp.common.configuration.enums.PerformanceKeys> perf =
-                (io.github.dailystruggle.rtp.common.configuration.ConfigParser<io.github.dailystruggle.rtp.common.configuration.enums.PerformanceKeys>)
+        net.leaf.yaml.configuration.ConfigParser<io.github.dailystruggle.rtp.common.configuration.enums.PerformanceKeys> perf =
+                (net.leaf.yaml.configuration.ConfigParser<io.github.dailystruggle.rtp.common.configuration.enums.PerformanceKeys>)
                         ActiveConfigs.get().getParser(io.github.dailystruggle.rtp.common.configuration.enums.PerformanceKeys.class);
         if (perf != null) {
             perf.set(io.github.dailystruggle.rtp.common.configuration.enums.PerformanceKeys.autoTune, false);
@@ -305,5 +311,150 @@ class AsyncTaskProcessingTest {
         } finally {
             ActiveConfigs.set(saved);
         }
+    }
+
+    @Test
+    @Timeout(value = 5, unit = TimeUnit.SECONDS)
+    @DisplayName("REQ-RTP-S-004: uncaught non-VM Throwable in runPulse is logged and does not kill repeating timer")
+    void run_catchesNonVmThrowableAndClearsPulseActive() {
+        Region base = newRegion("linkageErrorRegion");
+        Region broken = new Region("linkageErrorRegion", base.getSettings()) {
+            @Override
+            public void execute(long allottedTime) {
+                throw new NoSuchMethodError("simulated platform linkage error");
+            }
+        };
+        ActiveSelection.get().permRegionLookup.put("linkageErrorRegion", broken);
+
+        accessor.logMessages.clear();
+        assertDoesNotThrow(() -> new AsyncTaskProcessing(Long.MAX_VALUE).run());
+        assertFalse(AsyncTaskProcessing.isPulseActive(), "pulseActive must clear after uncaught Throwable");
+        assertTrue(
+                accessor.logMessages.stream().anyMatch(m -> m.contains("SEVERE:") && m.contains("Uncaught error in async pulse")),
+                "expected SEVERE log for uncaught Throwable, got: " + accessor.logMessages);
+    }
+
+    @Test
+    @Timeout(value = 10, unit = TimeUnit.SECONDS)
+    @DisplayName("REQ-RTP-S-004: stalled pulse logs owner stack trace with rate limit and surfaces PipelineCbitCounters warning")
+    void stalledPulse_logsOwnerStackTraceRateLimited_andSurfacesPipelineCbit() throws Exception {
+        PipelineCbitCounters.reset();
+        CountDownLatch entered = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        Region base = newRegion("stalledRegion");
+        Region blocking = new Region("stalledRegion", base.getSettings()) {
+            @Override
+            public void execute(long allottedTime) {
+                entered.countDown();
+                try {
+                    release.await(5, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        };
+        ActiveSelection.get().permRegionLookup.put("stalledRegion", blocking);
+
+        Thread owner = new Thread(() -> new AsyncTaskProcessing(Long.MAX_VALUE).run(), "rtp-stall-owner");
+        owner.start();
+        try {
+            assertTrue(entered.await(5, TimeUnit.SECONDS), "owner pulse never reached region");
+            assertEquals("rtp-stall-owner", AsyncTaskProcessing.pulseOwnerName());
+            assertFalse(AsyncTaskProcessing.isPulseStalled(System.nanoTime()));
+
+            // Simulate >5s elapsed stall deterministically.
+            AsyncTaskProcessing.shiftPulseStartForTesting(AsyncTaskProcessing.STALL_WARN_NANOS + TimeUnit.SECONDS.toNanos(1));
+            assertTrue(AsyncTaskProcessing.isPulseStalled(System.nanoTime()));
+
+            accessor.logMessages.clear();
+            new AsyncTaskProcessing(Long.MAX_VALUE).run();
+            long warnCountAfterFirst = accessor.logMessages.stream()
+                    .filter(m -> m.contains("async pulse has not completed"))
+                    .count();
+            assertEquals(1L, warnCountAfterFirst, "expected initial stall warning: " + accessor.logMessages);
+            assertTrue(
+                    accessor.logMessages.stream().anyMatch(m ->
+                            m.contains("owner=rtp-stall-owner") && m.contains("state=") && m.contains("at ")),
+                    "stall warning must include owner thread, state, and stack frames: " + accessor.logMessages);
+
+            // Immediate follow-up tick stays rate-limited.
+            new AsyncTaskProcessing(Long.MAX_VALUE).run();
+            long warnCountWhileRateLimited = accessor.logMessages.stream()
+                    .filter(m -> m.contains("async pulse has not completed"))
+                    .count();
+            assertEquals(1L, warnCountWhileRateLimited, "repeat stall warning must be rate-limited");
+
+            // After STALL_REPEAT_WARN_NANOS, a second diagnostic warning is emitted.
+            AsyncTaskProcessing.shiftLastStallWarnForTesting(AsyncTaskProcessing.STALL_REPEAT_WARN_NANOS + TimeUnit.SECONDS.toNanos(1));
+            new AsyncTaskProcessing(Long.MAX_VALUE).run();
+            long warnCountAfterInterval = accessor.logMessages.stream()
+                    .filter(m -> m.contains("async pulse has not completed"))
+                    .count();
+            assertEquals(2L, warnCountAfterInterval, "expected repeat stall warning after interval");
+
+            // PipelineCbitCounters surfaces RTP_CBIT_ASYNC_PULSE_STALLED while wedged.
+            BitReport stalledReport = PipelineCbitCounters.report();
+            assertEquals(BitHealth.DEGRADED, stalledReport.health());
+            assertTrue(
+                    stalledReport.findings().stream().anyMatch(f ->
+                            PipelineCbitCounters.ASYNC_PULSE_STALLED.key().equals(f.code())
+                                    && f.message().contains("owner=rtp-stall-owner")),
+                    "expected RTP_CBIT_ASYNC_PULSE_STALLED finding: " + stalledReport.findings());
+        } finally {
+            release.countDown();
+            owner.join(5_000);
+        }
+
+        assertFalse(AsyncTaskProcessing.isPulseActive());
+        assertFalse(AsyncTaskProcessing.isPulseStalled(System.nanoTime()));
+        assertEquals("<unknown>", AsyncTaskProcessing.pulseOwnerName());
+        assertTrue(AsyncTaskProcessing.lastPulseCompletedNanos() != 0L);
+        assertEquals(BitHealth.HEALTHY, PipelineCbitCounters.report().health());
+    }
+
+    @Test
+    @Timeout(value = 5, unit = TimeUnit.SECONDS)
+    @DisplayName("REQ-RTP-S-004: VirtualMachineError in runPulse is logged, rethrown, and still clears pulseActive")
+    void run_rethrowsVirtualMachineErrorAndClearsPulseActive() {
+        Region base = newRegion("vmErrorRegion");
+        Region broken = new Region("vmErrorRegion", base.getSettings()) {
+            @Override
+            public void execute(long allottedTime) {
+                throw new OutOfMemoryError("simulated oom");
+            }
+        };
+        ActiveSelection.get().permRegionLookup.put("vmErrorRegion", broken);
+
+        accessor.logMessages.clear();
+        assertThrows(OutOfMemoryError.class, () -> new AsyncTaskProcessing(Long.MAX_VALUE).run());
+        assertFalse(AsyncTaskProcessing.isPulseActive(), "pulseActive must clear even on VirtualMachineError");
+        assertTrue(
+                accessor.logMessages.stream().anyMatch(m -> m.contains("SEVERE:") && m.contains("Uncaught error in async pulse")));
+    }
+
+    @Test
+    @Timeout(value = 5, unit = TimeUnit.SECONDS)
+    @DisplayName("formatStallMessage handles null owner and deep stack truncation, and shift helpers are safe when idle")
+    void stallMessageEdgeBranchesAndIdleShiftGuards() throws Exception {
+        // Idle shift calls should be safe no-ops (started == 0 / prev == 0).
+        AsyncTaskProcessing.shiftPulseStartForTesting(1_000L);
+        AsyncTaskProcessing.shiftLastStallWarnForTesting(1_000L);
+
+        java.lang.reflect.Method fmt = AsyncTaskProcessing.class.getDeclaredMethod(
+                "formatStallMessage", long.class, Thread.class);
+        fmt.setAccessible(true);
+
+        String unknownOwner = (String) fmt.invoke(null, TimeUnit.SECONDS.toNanos(6), null);
+        assertTrue(unknownOwner.contains("owner=<unknown>)"), unknownOwner);
+
+        String deepMsg = invokeFormatAtDepth(fmt, 25);
+        assertTrue(deepMsg.contains("more frames)"), "deep stack should include truncation footer: " + deepMsg);
+    }
+
+    private static String invokeFormatAtDepth(java.lang.reflect.Method fmt, int depth) throws Exception {
+        if (depth <= 0) {
+            return (String) fmt.invoke(null, TimeUnit.SECONDS.toNanos(7), Thread.currentThread());
+        }
+        return invokeFormatAtDepth(fmt, depth - 1);
     }
 }

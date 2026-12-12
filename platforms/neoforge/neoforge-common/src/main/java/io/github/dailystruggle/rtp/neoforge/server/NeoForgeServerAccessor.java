@@ -11,7 +11,7 @@ import io.github.dailystruggle.rtp.api.world.RTPWorld;
 import io.github.dailystruggle.rtp.common.RTP;
 import io.github.dailystruggle.rtp.common.bit.PlatformHookBitComponent;
 import io.github.dailystruggle.rtp.common.configuration.ActiveConfigs;
-import io.github.dailystruggle.rtp.common.configuration.ConfigParser;
+import net.leaf.yaml.configuration.ConfigParser;
 import io.github.dailystruggle.rtp.common.factory.FactoryNames;
 import io.github.dailystruggle.rtp.common.factory.FactoryRegistry;
 import io.github.dailystruggle.rtp.common.metrics.CoreMetrics;
@@ -62,8 +62,10 @@ public final class NeoForgeServerAccessor
         extends io.github.dailystruggle.server.api.AbstractModServerAccessor
         implements RTPServerAccessor {
 
+    private record CachedNativeBorder(RTPWorld<?> world, WorldBorder border) {}
+
     private final NeoForgeScheduler scheduler = new NeoForgeScheduler();
-    private final Map<String, WorldBorder> nativeWorldBorderCache = new ConcurrentHashMap<>();
+    private final Map<String, CachedNativeBorder> nativeWorldBorderCache = new ConcurrentHashMap<>();
     private Function<String, ?> worldBorderFunction = this::createNativeWorldBorder;
     private Function<String, ?> shapeFunction = this::createNativeShape;
     private Function<RTPWorld<?>, Set<String>> biomesGetter = this::defaultBiomesFor;
@@ -107,6 +109,7 @@ public final class NeoForgeServerAccessor
         this.playersByName.clear();
         this.worldsByName.clear();
         this.worldsById.clear();
+        this.nativeWorldBorderCache.clear();
     }
 
     // ---------------------------------------------------------------------------
@@ -127,8 +130,10 @@ public final class NeoForgeServerAccessor
         // identifier accessor returns null).
         String name = NeoForgeRTPWorld.resolveDimensionName(level, false);
         RTPWorld<?> removed = worldsByName.remove(name);
+        nativeWorldBorderCache.remove(name);
         if (removed != null) {
             worldsById.remove(removed.id());
+            nativeWorldBorderCache.values().removeIf(entry -> entry.world() == removed);
             try {
                 removed.forgetChunks();
             } catch (Throwable ignored) {
@@ -725,25 +730,27 @@ public final class NeoForgeServerAccessor
     // ---------------------------------------------------------------------------
 
     protected @Nullable WorldBorder createNativeWorldBorder(String worldName) {
-        return nativeWorldBorderCache.computeIfAbsent(worldName, s -> {
-            RTPWorld<?> rtpWorld = getRTPWorld(s);
-            if (!(rtpWorld instanceof NeoForgeRTPWorld nw)) return null;
-            ServerLevel level = nw.level();
-            net.minecraft.world.level.border.WorldBorder mcBorder = level.getWorldBorder();
-            return new WorldBorder(
-                    () -> {
-                        Shape<?> shape =
-                                (Shape<?>) FactoryRegistry.get(FactoryNames.shape).get("SQUARE");
-                        if (shape instanceof Square square) {
-                            square.set(GenericMemoryShapeParams.radius, (long) (mcBorder.getSize() / 32.0));
-                            square.set(GenericMemoryShapeParams.centerX, (long) (mcBorder.getCenterX() / 16.0));
-                            square.set(GenericMemoryShapeParams.centerZ, (long) (mcBorder.getCenterZ() / 16.0));
-                        }
-                        return shape;
-                    },
-                    rtpLocation ->
-                            level.getWorldBorder().isWithinBounds((double) rtpLocation.x(), (double) rtpLocation.z()));
-        });
+        if (worldName == null) return null;
+        RTPWorld<?> rtpWorld = getRTPWorld(worldName);
+        if (!(rtpWorld instanceof NeoForgeRTPWorld nw)) {
+            nativeWorldBorderCache.remove(worldName);
+            return null;
+        }
+        CachedNativeBorder cached = nativeWorldBorderCache.get(worldName);
+        if (cached != null && cached.world() == rtpWorld) {
+            return cached.border();
+        }
+        ServerLevel level = nw.level();
+        WorldBorder border = WorldBorder.fromBlockBounds(
+                () -> {
+                    net.minecraft.world.level.border.WorldBorder mcBorder = level.getWorldBorder();
+                    return new WorldBorder.BlockBounds(
+                            mcBorder.getSize() / 2.0, mcBorder.getCenterX(), mcBorder.getCenterZ());
+                },
+                rtpLocation ->
+                        level.getWorldBorder().isWithinBounds((double) rtpLocation.x(), (double) rtpLocation.z()));
+        nativeWorldBorderCache.put(worldName, new CachedNativeBorder(rtpWorld, border));
+        return border;
     }
 
     @Override
@@ -753,18 +760,21 @@ public final class NeoForgeServerAccessor
         return res;
     }
 
+    @Override
+    public void invalidateWorldCache(String worldName) {
+        if (worldName == null) return;
+        CachedNativeBorder removed = nativeWorldBorderCache.remove(worldName);
+        if (removed != null) {
+            nativeWorldBorderCache.values().removeIf(entry -> entry.world() == removed.world());
+        }
+    }
+
     protected @Nullable Shape<?> createNativeShape(String worldName) {
         RTPWorld<?> rtpWorld = getRTPWorld(worldName);
         if (!(rtpWorld instanceof NeoForgeRTPWorld nw)) return null;
-        ServerLevel level = nw.level();
-        net.minecraft.world.level.border.WorldBorder mcBorder = level.getWorldBorder();
-        Shape<?> shape = (Shape<?>) FactoryRegistry.get(FactoryNames.shape).get("SQUARE");
-        if (shape instanceof Square square) {
-            square.set(GenericMemoryShapeParams.radius, (long) (mcBorder.getSize() / 32.0));
-            square.set(GenericMemoryShapeParams.centerX, (long) (mcBorder.getCenterX() / 16.0));
-            square.set(GenericMemoryShapeParams.centerZ, (long) (mcBorder.getCenterZ() / 16.0));
-        }
-        return shape;
+        net.minecraft.world.level.border.WorldBorder mcBorder = nw.level().getWorldBorder();
+        return WorldBorder.createNativeSquareShape(
+                mcBorder.getSize(), mcBorder.getCenterX(), mcBorder.getCenterZ());
     }
 
     @Override
@@ -824,6 +834,8 @@ public final class NeoForgeServerAccessor
 
     @Override
     public void stop() {
+        io.github.dailystruggle.rtp.common.runtime.RTPRuntime.closeColumnProbeCoalescer();
+        shutdownBlockingIo(java.time.Duration.ofSeconds(5));
         unbindServer();
     }
 

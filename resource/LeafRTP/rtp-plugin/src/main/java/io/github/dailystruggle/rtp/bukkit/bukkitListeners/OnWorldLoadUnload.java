@@ -2,8 +2,8 @@ package io.github.dailystruggle.rtp.bukkit.bukkitListeners;
 
 import io.github.dailystruggle.rtp.common.RTP;
 import io.github.dailystruggle.rtp.common.configuration.ActiveConfigs;
-import io.github.dailystruggle.rtp.common.configuration.ConfigParser;
-import io.github.dailystruggle.rtp.common.configuration.MultiConfigParser;
+import net.leaf.yaml.configuration.ConfigParser;
+import net.leaf.yaml.configuration.MultiConfigParser;
 import io.github.dailystruggle.rtp.common.configuration.enums.RegionKeys;
 import io.github.dailystruggle.rtp.common.configuration.enums.WorldKeys;
 import io.github.dailystruggle.rtp.common.runtime.RTPRuntime;
@@ -90,6 +90,11 @@ public class OnWorldLoadUnload implements Listener {
     public void onWorldUnload(WorldUnloadEvent event) {
         if (event.isCancelled()) return;
         String worldName = event.getWorld().getName();
+
+        // 0. Evict cached per-world wrappers (e.g. native WorldBorder) so reloads bind fresh instances
+        if (RTPRuntime.serverAccessor() != null) {
+            RTPRuntime.serverAccessor().invalidateWorldCache(worldName);
+        }
 
         // 1. Remove the world's parser from MultiConfigParser internal maps
         @SuppressWarnings("unchecked")

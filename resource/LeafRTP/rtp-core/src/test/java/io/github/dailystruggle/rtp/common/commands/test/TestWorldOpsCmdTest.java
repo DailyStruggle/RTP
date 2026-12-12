@@ -13,6 +13,7 @@ import io.github.dailystruggle.rtp.common.mock.MockRTPWorld;
 import io.github.dailystruggle.rtp.common.mock.RTPTestSetup;
 import io.github.dailystruggle.rtp.common.runtime.RTPRuntime;
 import io.github.dailystruggle.rtp.common.selection.region.selectors.memory.shapes.Square;
+import io.github.dailystruggle.rtp.common.selection.region.selectors.memory.shapes.SquareOptimizedDualLayer;
 import io.github.dailystruggle.rtp.common.selection.region.selectors.memory.shapes.enums.GenericMemoryShapeParams;
 import io.github.dailystruggle.rtp.common.selection.worldborder.WorldBorder;
 import java.io.File;
@@ -177,5 +178,37 @@ class TestWorldOpsCmdTest {
     assertTrue(
         new TestWorldOpsCmd(null)
             .onCommand(RTPAPI.serverId, noArgs(), new TestWorldOpsCmd(null)));
+  }
+
+  @Test
+  void runProbe_nonZeroCenterWithSquareOptimizedDualLayer_probesBorderCenter() {
+    SquareOptimizedDualLayer dualLayer = new SquareOptimizedDualLayer("SQUARE");
+    dualLayer.set(GenericMemoryShapeParams.radius, 64L);
+    dualLayer.set(GenericMemoryShapeParams.centerX, 100L); // block X = 1600
+    dualLayer.set(GenericMemoryShapeParams.centerZ, -200L); // block Z = -3200
+
+    // Border centered at (1600, -3200) with radius 500 blocks; origin (0, 0) is OUTSIDE
+    WorldBorder dualLayerBorder =
+        new WorldBorder(
+            () -> dualLayer,
+            loc -> Math.abs(loc.x() - 1600) <= 500 && Math.abs(loc.z() - (-3200)) <= 500);
+    accessor.setWorldBorderFunction(w -> dualLayerBorder);
+
+    TestWorldOpsCmd.Result r = TestWorldOpsCmd.runProbe();
+    assertTrue(r.pass, "Expected pass probing (1600, -3200), got: " + r.message);
+    assertTrue(r.centerInside);
+    assertFalse(r.farInside);
+
+    // Also verify exact BlockBounds center takes precedence for non-chunk-aligned centers
+    WorldBorder exactBoundsBorder =
+        WorldBorder.fromBlockBounds(
+            () -> new WorldBorder.BlockBounds(10.0, 1605.0, -3205.0),
+            loc -> Math.abs(loc.x() - 1605) <= 10 && Math.abs(loc.z() - (-3205)) <= 10);
+    accessor.setWorldBorderFunction(w -> exactBoundsBorder);
+
+    TestWorldOpsCmd.Result r2 = TestWorldOpsCmd.runProbe();
+    assertTrue(r2.pass, "Expected pass probing exact BlockBounds center (1605, -3205), got: " + r2.message);
+    assertTrue(r2.centerInside);
+    assertFalse(r2.farInside);
   }
 }

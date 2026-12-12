@@ -8,11 +8,13 @@ import io.github.dailystruggle.rtp.api.world.RTPWorld;
 import io.github.dailystruggle.metrics.api.MetricsSnapshot;
 import io.github.dailystruggle.rtp.common.RTP;
 import io.github.dailystruggle.rtp.common.configuration.ActiveConfigs;
+import io.github.dailystruggle.rtp.common.configuration.Configs;
 import io.github.dailystruggle.rtp.common.database.ActiveDatabase;
 import io.github.dailystruggle.rtp.common.metrics.CoreMetrics;
 import io.github.dailystruggle.rtp.common.metrics.RTPMetricsExtension;
-import io.github.dailystruggle.rtp.common.configuration.ConfigParser;
-import io.github.dailystruggle.rtp.common.configuration.MultiConfigParser;
+import net.leaf.yaml.configuration.ConfigParser;
+import net.leaf.yaml.configuration.MultiConfigParser;
+import net.leaf.yaml.factory.FactoryValue;
 import io.github.dailystruggle.rtp.common.configuration.enums.ConfigKeys;
 import io.github.dailystruggle.rtp.common.configuration.enums.RegionKeys;
 import io.github.dailystruggle.rtp.common.configuration.enums.WorldKeys;
@@ -1075,34 +1077,38 @@ public class PlaceholderProvider {
                 }
                 return String.valueOf(req);
             }
-            RTPWorld world = RegionContext.world().get();
+            RTPWorld<?> world = RegionContext.world().get();
             if (world != null) {
-                MultiConfigParser<WorldKeys> worlds =
-                        (MultiConfigParser<WorldKeys>) ActiveConfigs.get().getParser(WorldKeys.class);
-                ConfigParser<WorldKeys> parser = worlds.getParser(world.name());
-                return ActiveConfigs.get().getConfigValue(WorldKeys.requirePermission, false).toString();
+                ConfigParser<WorldKeys> parser = resolveWorldParser(world);
+                if (parser != null) {
+                    Object value = parser.getConfigValue(WorldKeys.requirePermission, false);
+                    return value != null ? value.toString() : "false";
+                }
             }
             return "false";
         });
 
         placeholders.put("override", uuid -> {
-            RTPWorld world = RegionContext.world().get();
+            RTPWorld<?> world = RegionContext.world().get();
             if (world != null) {
-                MultiConfigParser<WorldKeys> worlds =
-                        (MultiConfigParser<WorldKeys>) ActiveConfigs.get().getParser(WorldKeys.class);
-                ConfigParser<WorldKeys> parser = worlds.getParser(world.name());
-                String override = ActiveConfigs.get().getConfigValue(WorldKeys.override, "[0]").toString();
-                if (override.startsWith("[") && override.endsWith("]")) {
-                    try {
-                        int num = Integer.parseInt(override.substring(1, override.length() - 1));
-                        List<RTPWorld<?>> rtpWorlds = RTPRuntime.serverAccessor().getRTPWorlds();
-                        if (num >= 0 && num < rtpWorlds.size()) {
-                            return rtpWorlds.get(num).name();
+                ConfigParser<WorldKeys> parser = resolveWorldParser(world);
+                if (parser != null) {
+                    Object raw = parser.getConfigValue(WorldKeys.override, "[0]");
+                    String override = raw != null ? raw.toString() : "[0]";
+                    if (override.startsWith("[") && override.endsWith("]")) {
+                        try {
+                            int num = Integer.parseInt(override.substring(1, override.length() - 1));
+                            if (RTPRuntime.serverAccessor() != null) {
+                                List<RTPWorld<?>> rtpWorlds = RTPRuntime.serverAccessor().getRTPWorlds();
+                                if (num >= 0 && num < rtpWorlds.size()) {
+                                    return rtpWorlds.get(num).name();
+                                }
+                            }
+                        } catch (NumberFormatException ignored) {
                         }
-                    } catch (NumberFormatException ignored) {
                     }
+                    return override;
                 }
-                return override;
             }
             return "0";
         });
@@ -1322,6 +1328,17 @@ public class PlaceholderProvider {
         placeholders.put(
                 "govRegionRefillShares",
                 uuid -> resolveGovRegionRefillShares());
+    }
+
+    private static ConfigParser<WorldKeys> resolveWorldParser(RTPWorld<?> world) {
+        if (world == null) return null;
+        Configs configs = ActiveConfigs.get();
+        if (configs == null) return null;
+        FactoryValue<WorldKeys> fv = configs.getParser(WorldKeys.class);
+        if (fv instanceof MultiConfigParser<WorldKeys> worlds) {
+            return worlds.getParser(world.name());
+        }
+        return null;
     }
 
     private static int resolveGovHotCapConfigured() {

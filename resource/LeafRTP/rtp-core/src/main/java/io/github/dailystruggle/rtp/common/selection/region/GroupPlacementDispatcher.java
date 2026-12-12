@@ -201,13 +201,13 @@ public final class GroupPlacementDispatcher implements GroupPlacementService {
     }
     String name = distribution.trim().toLowerCase(java.util.Locale.ROOT);
     try {
-      io.github.dailystruggle.rtp.common.factory.Factory<io.github.dailystruggle.rtp.common.selection.region.selectors.shapes.Shape<?>> factory =
-          (io.github.dailystruggle.rtp.common.factory.Factory<io.github.dailystruggle.rtp.common.selection.region.selectors.shapes.Shape<?>>)
+      net.leaf.yaml.factory.Factory<io.github.dailystruggle.rtp.common.selection.region.selectors.shapes.Shape<?>> factory =
+          (net.leaf.yaml.factory.Factory<io.github.dailystruggle.rtp.common.selection.region.selectors.shapes.Shape<?>>)
               FactoryRegistry.get(FactoryNames.shape);
       if (factory == null || !factory.contains(name)) {
         return null;
       }
-      io.github.dailystruggle.rtp.common.factory.FactoryValue<?> fVal = factory.get(name);
+      net.leaf.yaml.factory.FactoryValue<?> fVal = factory.get(name);
       if (fVal instanceof io.github.dailystruggle.rtp.common.selection.region.selectors.shapes.Shape<?> shape) {
         io.github.dailystruggle.rtp.common.selection.region.selectors.shapes.Shape<?> clone = shape.clone();
         Map<String, Object> data = new LinkedHashMap<>();
@@ -417,16 +417,20 @@ public final class GroupPlacementDispatcher implements GroupPlacementService {
               final int candidateSize = candidates.size();
               final boolean[] verified = new boolean[candidateSize];
               final List<CompletableFuture<Void>> stages = new ArrayList<>(candidateSize);
-              for (int i = 0; i < candidateSize; i++) {
-                final int idx = i;
-                final RTPCoords slotCoords = candidates.get(i).coords();
-                stages.add(
-                    GlobalRegionVerifiers.checkGlobalRegionVerifiers(slotCoords)
-                        .handle(
-                            (ok, ex) -> {
-                              verified[idx] = (ex == null) && Boolean.TRUE.equals(ok);
-                              return null;
-                            }));
+              if (region.skipClaimChecks()) {
+                java.util.Arrays.fill(verified, true);
+              } else {
+                for (int i = 0; i < candidateSize; i++) {
+                  final int idx = i;
+                  final RTPCoords slotCoords = candidates.get(i).coords();
+                  stages.add(
+                      GlobalRegionVerifiers.checkGlobalRegionVerifiers(slotCoords)
+                          .handle(
+                              (ok, ex) -> {
+                                verified[idx] = (ex == null) && Boolean.TRUE.equals(ok);
+                                return null;
+                              }));
+                }
               }
 
               return CompletableFuture.allOf(stages.toArray(new CompletableFuture[0]))

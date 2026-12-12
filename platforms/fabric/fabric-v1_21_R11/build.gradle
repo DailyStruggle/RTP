@@ -46,7 +46,7 @@ dependencies {
 
     api project(':rtp-api')
     api project(':rtp-core')
-    api project(':commands-api')
+    api "io.github.leafcraftdev:commands-api:1.0.1"
     api project(':fabric:fabric-common')
     // V1_21_R11FabricEffectDispatchers registers Loom-compiled Sound /
     // Particle / Potion dispatchers on rtp-fabric-common's
@@ -54,5 +54,5 @@ dependencies {
     // version. compileOnly: effects-api is shaded into the rtp-plugin jar, so it
     // is on the runtime classpath there; using compileOnly here avoids
     // double-shading and keeps this submodule's own jar slim.
-    compileOnly project(':effects-api')
+    compileOnly "io.github.leafcraftdev:effects-api:1.0.0"
 }

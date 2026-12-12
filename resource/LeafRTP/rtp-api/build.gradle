@@ -7,8 +7,8 @@ configurations {
 }
 
 dependencies {
-    api project(':server-api')
-    api project(':menu-api')
+    api "io.github.leafcraftdev:server-api:1.0.0"
+    api "io.github.leafcraftdev:menu-api:1.0.0"
     // commands-api + yaml-api: rtp-api hosts the extensible selection model
     // (FactoryValue + the Shape / VerticalAdjustor hierarchy). Shapes expose
     // CommandParameter-typed config (commands-api) and FactoryValue loads its
@@ -16,21 +16,21 @@ dependencies {
     // pure-Java and depend on nothing in this graph, so the DAG stays acyclic:
     // commands-api, yaml-api <- rtp-api <- rtp-core. 'api' so addon authors and
     // platform adapters see these types transitively.
-    api project(':commands-api')
-    api project(':yaml-api')
+    api "io.github.leafcraftdev:commands-api:1.0.1"
+    api "io.github.leafcraftdev:yaml-api:1.0.1"
     // units-api is the dependency-free shared unit/duration parser module.
     // Re-export it so core, proxy, and addon-facing consumers share one parser.
-    api project(':units-api')
-    api project(':tags-api')
-    api project(':schematics-api')
-    api project(':anvil-api')
+    api "io.github.leafcraftdev:units-api:1.0.1"
+    api "io.github.leafcraftdev:tags-api:1.0.0"
+    api "io.github.leafcraftdev:schematics-api:1.0.0"
+    api "io.github.leafcraftdev:anvil-api:1.0.5"
     // metrics-api: the GUI-author SPI exposes runtime-health reads
     // (RTPAPI.getMetricsSnapshot / getRegionSamples) returning MetricsSnapshot
     // and FoliaRegionSample. metrics-api is a pure-Java, dependency-free SPI
     // module (metrics-api-ADR-001), so this edge keeps the DAG acyclic:
     // metrics-api <- rtp-api <- rtp-core. 'api' so addon authors see the
     // snapshot types transitively.
-    api project(':metrics-api')
+    api "io.github.leafcraftdev:metrics-api:1.0.0"
 
     compileOnly 'org.jetbrains:annotations:24.1.0'
     // Checker Framework processor - runs during compileJava only, not shipped in the JAR.

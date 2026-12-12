@@ -4,7 +4,7 @@ import io.github.dailystruggle.rtp.api.server.RTPServerAccessor;
 import io.github.dailystruggle.rtp.api.world.RTPWorld;
 import io.github.dailystruggle.rtp.common.RTP;
 import io.github.dailystruggle.rtp.common.configuration.ActiveConfigs;
-import io.github.dailystruggle.rtp.common.configuration.ConfigParser;
+import net.leaf.yaml.configuration.ConfigParser;
 import io.github.dailystruggle.rtp.common.configuration.Configs;
 import io.github.dailystruggle.rtp.common.configuration.enums.LoggingKeys;
 import io.github.dailystruggle.rtp.common.configuration.enums.RegionKeys;
@@ -321,23 +321,23 @@ public class RegionConfigLoaderTest {
         setupDefaultMocks(parser);
 
         // Mock factoryMap
-        io.github.dailystruggle.rtp.common.factory.Factory<io.github.dailystruggle.rtp.common.selection.region.selectors.shapes.Shape<?>> shapeFactory = new io.github.dailystruggle.rtp.common.factory.Factory<>();
+        net.leaf.yaml.factory.Factory<io.github.dailystruggle.rtp.common.selection.region.selectors.shapes.Shape<?>> shapeFactory = new net.leaf.yaml.factory.Factory<>();
         io.github.dailystruggle.rtp.common.selection.region.selectors.memory.shapes.Square square = new io.github.dailystruggle.rtp.common.selection.region.selectors.memory.shapes.Square("SQUARE");
         shapeFactory.add("SQUARE", square);
         FactoryRegistry.map().put(FactoryNames.shape, shapeFactory);
 
-        io.github.dailystruggle.rtp.common.factory.Factory<io.github.dailystruggle.rtp.common.selection.region.selectors.verticalAdjustors.VerticalAdjustor<?>> vertFactory = new io.github.dailystruggle.rtp.common.factory.Factory<>();
+        net.leaf.yaml.factory.Factory<io.github.dailystruggle.rtp.common.selection.region.selectors.verticalAdjustors.VerticalAdjustor<?>> vertFactory = new net.leaf.yaml.factory.Factory<>();
         io.github.dailystruggle.rtp.common.selection.region.selectors.verticalAdjustors.linear.LinearAdjustor linear = new io.github.dailystruggle.rtp.common.selection.region.selectors.verticalAdjustors.linear.LinearAdjustor(new java.util.ArrayList<>());
         vertFactory.add("LINEAR", linear);
         FactoryRegistry.map().put(FactoryNames.vert, vertFactory);
 
-        io.github.dailystruggle.rtp.common.configuration.yaml.RtpYamlSection shapeSection = mock(io.github.dailystruggle.rtp.common.configuration.yaml.RtpYamlSection.class);
+        net.leaf.yaml.RtpYamlSection shapeSection = mock(net.leaf.yaml.RtpYamlSection.class);
         java.util.Map<String, Object> shapeMap = new java.util.HashMap<>();
         shapeMap.put("name", "SQUARE");
         when(shapeSection.getMapValues(false)).thenReturn(shapeMap);
         doReturn(shapeSection).when(parser).getConfigValue(eq(RegionKeys.shape), any());
 
-        io.github.dailystruggle.rtp.common.configuration.yaml.RtpYamlSection vertSection = mock(io.github.dailystruggle.rtp.common.configuration.yaml.RtpYamlSection.class);
+        net.leaf.yaml.RtpYamlSection vertSection = mock(net.leaf.yaml.RtpYamlSection.class);
         java.util.Map<String, Object> vertMap = new java.util.HashMap<>();
         vertMap.put("name", "LINEAR");
         when(vertSection.getMapValues(false)).thenReturn(vertMap);
@@ -357,11 +357,11 @@ public class RegionConfigLoaderTest {
         parser.name = "fallback_region.yml";
         setupDefaultMocks(parser);
 
-        io.github.dailystruggle.rtp.common.factory.Factory<io.github.dailystruggle.rtp.common.selection.region.selectors.shapes.Shape<?>> shapeFactory = new io.github.dailystruggle.rtp.common.factory.Factory<>();
+        net.leaf.yaml.factory.Factory<io.github.dailystruggle.rtp.common.selection.region.selectors.shapes.Shape<?>> shapeFactory = new net.leaf.yaml.factory.Factory<>();
         shapeFactory.add("CIRCLE", new io.github.dailystruggle.rtp.common.selection.region.selectors.memory.shapes.Circle());
         FactoryRegistry.map().put(FactoryNames.shape, shapeFactory);
 
-        io.github.dailystruggle.rtp.common.factory.Factory<io.github.dailystruggle.rtp.common.selection.region.selectors.verticalAdjustors.VerticalAdjustor<?>> vertFactory = new io.github.dailystruggle.rtp.common.factory.Factory<>();
+        net.leaf.yaml.factory.Factory<io.github.dailystruggle.rtp.common.selection.region.selectors.verticalAdjustors.VerticalAdjustor<?>> vertFactory = new net.leaf.yaml.factory.Factory<>();
         vertFactory.add("LINEAR", new io.github.dailystruggle.rtp.common.selection.region.selectors.verticalAdjustors.linear.LinearAdjustor(new java.util.ArrayList<>()));
         vertFactory.add("JUMP", new io.github.dailystruggle.rtp.common.selection.region.selectors.verticalAdjustors.jump.JumpAdjustor(new java.util.ArrayList<>()));
         FactoryRegistry.map().put(FactoryNames.vert, vertFactory);
@@ -387,7 +387,7 @@ public class RegionConfigLoaderTest {
         RegionConfigLoader.applyPolygonVertices(polygon, mapWithObjectArrays);
 
         // 2. RtpYamlSection for vertices
-        io.github.dailystruggle.rtp.common.configuration.yaml.RtpYamlSection yamlVertices = mock(io.github.dailystruggle.rtp.common.configuration.yaml.RtpYamlSection.class);
+        net.leaf.yaml.RtpYamlSection yamlVertices = mock(net.leaf.yaml.RtpYamlSection.class);
         java.util.Map<String, Object> vertexEntries = new java.util.HashMap<>();
         vertexEntries.put("0", java.util.List.of(0, 0));
         vertexEntries.put("1", java.util.List.of(100, 0));
@@ -418,12 +418,12 @@ public class RegionConfigLoaderTest {
         setupDefaultMocks(parser);
 
         // Factory with defaults available
-        io.github.dailystruggle.rtp.common.factory.Factory<io.github.dailystruggle.rtp.common.selection.region.selectors.shapes.Shape<?>> shapeFactory = new io.github.dailystruggle.rtp.common.factory.Factory<>();
+        net.leaf.yaml.factory.Factory<io.github.dailystruggle.rtp.common.selection.region.selectors.shapes.Shape<?>> shapeFactory = new net.leaf.yaml.factory.Factory<>();
         shapeFactory.add("SQUARE", new io.github.dailystruggle.rtp.common.selection.region.selectors.memory.shapes.Square());
         shapeFactory.add("CIRCLE", new io.github.dailystruggle.rtp.common.selection.region.selectors.memory.shapes.Circle());
         FactoryRegistry.map().put(FactoryNames.shape, shapeFactory);
 
-        io.github.dailystruggle.rtp.common.factory.Factory<io.github.dailystruggle.rtp.common.selection.region.selectors.verticalAdjustors.VerticalAdjustor<?>> vertFactory = new io.github.dailystruggle.rtp.common.factory.Factory<>();
+        net.leaf.yaml.factory.Factory<io.github.dailystruggle.rtp.common.selection.region.selectors.verticalAdjustors.VerticalAdjustor<?>> vertFactory = new net.leaf.yaml.factory.Factory<>();
         vertFactory.add("LINEAR", new io.github.dailystruggle.rtp.common.selection.region.selectors.verticalAdjustors.linear.LinearAdjustor(new java.util.ArrayList<>()));
         FactoryRegistry.map().put(FactoryNames.vert, vertFactory);
 
@@ -459,5 +459,102 @@ public class RegionConfigLoaderTest {
 
         long nullShapeRes = RegionConfigLoader.resolveSpatialResolution("auto", null);
         assertEquals(1L, nullShapeRes);
+    }
+
+    @org.junit.jupiter.api.Test
+    @org.junit.jupiter.api.DisplayName("dormant world rebind preserves explicit 'b' units while auto-interpreting dimensionless values")
+    void testDormantWorldRebindPreservesExplicitUnitsAndAutoInterpretsDimensionless() {
+        RTPServerAccessor accessor = RTPRuntime.serverAccessor();
+        RTPWorld<?> lateWorld = mock(RTPWorld.class);
+        when(lateWorld.name()).thenReturn("late_world");
+
+        io.github.dailystruggle.rtp.common.selection.worldborder.WorldBorder border =
+                io.github.dailystruggle.rtp.common.selection.worldborder.WorldBorder.fromBlockBounds(
+                        () -> new io.github.dailystruggle.rtp.common.selection.worldborder.WorldBorder.BlockBounds(
+                                10_000.0, 0.0, 0.0),
+                        loc -> true);
+        when(accessor.getWorldBorder("late_world")).thenReturn(border);
+
+        // 1) Explicit-unit region ("39999b"): world == null during startup load, spatialResolution="auto"
+        ConfigParser<RegionKeys> explicitParser = mock(ConfigParser.class);
+        explicitParser.name = "explicit_dormant.yml";
+        setupDefaultMocks(explicitParser);
+        doReturn("late_world").when(explicitParser).getConfigValue(eq(RegionKeys.world), any());
+        doReturn("auto").when(explicitParser).getConfigValue(eq(RegionKeys.spatialResolution), any());
+
+        java.util.Map<String, Object> explicitShapeMap = new java.util.HashMap<>();
+        explicitShapeMap.put("name", "SQUARE");
+        explicitShapeMap.put("radius", "39999b");
+        java.util.concurrent.atomic.AtomicReference<Object> explicitShapeSlot =
+                new java.util.concurrent.atomic.AtomicReference<>(explicitShapeMap);
+        doAnswer(inv -> explicitShapeSlot.get()).when(explicitParser).getConfigValue(eq(RegionKeys.shape), any());
+        doAnswer(inv -> {
+            explicitShapeSlot.set(inv.getArgument(1));
+            return null;
+        }).when(explicitParser).set(eq(RegionKeys.shape), any());
+
+        // Dormant startup load: resolveSpatialResolution("auto", shape) invokes getNumber() and caches Double
+        RegionSettings dormantExplicit = RegionConfigLoader.load(explicitParser);
+        org.junit.jupiter.api.Assertions.assertNull(dormantExplicit.world());
+        org.junit.jupiter.api.Assertions.assertInstanceOf(
+                io.github.dailystruggle.rtp.common.selection.region.selectors.shapes.Shape.class,
+                explicitShapeSlot.get());
+
+        // 2) Dimensionless region (5000): world == null during startup load
+        ConfigParser<RegionKeys> dimParser = mock(ConfigParser.class);
+        dimParser.name = "dim_dormant.yml";
+        setupDefaultMocks(dimParser);
+        doReturn("late_world").when(dimParser).getConfigValue(eq(RegionKeys.world), any());
+        doReturn("auto").when(dimParser).getConfigValue(eq(RegionKeys.spatialResolution), any());
+
+        java.util.Map<String, Object> dimShapeMap = new java.util.HashMap<>();
+        dimShapeMap.put("name", "SQUARE");
+        dimShapeMap.put("radius", 5000L);
+        java.util.concurrent.atomic.AtomicReference<Object> dimShapeSlot =
+                new java.util.concurrent.atomic.AtomicReference<>(dimShapeMap);
+        doAnswer(inv -> dimShapeSlot.get()).when(dimParser).getConfigValue(eq(RegionKeys.shape), any());
+        doAnswer(inv -> {
+            dimShapeSlot.set(inv.getArgument(1));
+            return null;
+        }).when(dimParser).set(eq(RegionKeys.shape), any());
+
+        RegionSettings dormantDim = RegionConfigLoader.load(dimParser);
+        org.junit.jupiter.api.Assertions.assertNull(dormantDim.world());
+
+        // World now loads (simulating OnWorldLoadUnload rebind)
+        when(accessor.getRTPWorld("late_world")).thenReturn((RTPWorld) lateWorld);
+
+        RegionSettings reboundExplicit = RegionConfigLoader.load(explicitParser);
+        org.junit.jupiter.api.Assertions.assertSame(lateWorld, reboundExplicit.world());
+        @SuppressWarnings("unchecked")
+        io.github.dailystruggle.rtp.common.selection.region.selectors.memory.shapes.MemoryShape<
+                io.github.dailystruggle.rtp.common.selection.region.selectors.memory.shapes.enums.GenericMemoryShapeParams>
+                reboundExplicitShape =
+                (io.github.dailystruggle.rtp.common.selection.region.selectors.memory.shapes.MemoryShape<
+                        io.github.dailystruggle.rtp.common.selection.region.selectors.memory.shapes.enums.GenericMemoryShapeParams>)
+                        reboundExplicit.shape();
+        assertEquals(
+                39999.0 / 16.0,
+                reboundExplicitShape.getNumber(
+                        io.github.dailystruggle.rtp.common.selection.region.selectors.memory.shapes.enums.GenericMemoryShapeParams.radius,
+                        0).doubleValue(),
+                1e-6,
+                "Explicit '39999b' must not be shrunk on dormant-world rebind");
+
+        RegionSettings reboundDim = RegionConfigLoader.load(dimParser);
+        @SuppressWarnings("unchecked")
+        io.github.dailystruggle.rtp.common.selection.region.selectors.memory.shapes.MemoryShape<
+                io.github.dailystruggle.rtp.common.selection.region.selectors.memory.shapes.enums.GenericMemoryShapeParams>
+                reboundDimShape =
+                (io.github.dailystruggle.rtp.common.selection.region.selectors.memory.shapes.MemoryShape<
+                        io.github.dailystruggle.rtp.common.selection.region.selectors.memory.shapes.enums.GenericMemoryShapeParams>)
+                        reboundDim.shape();
+        assertEquals(
+                312.5,
+                reboundDimShape.getNumber(
+                        io.github.dailystruggle.rtp.common.selection.region.selectors.memory.shapes.enums.GenericMemoryShapeParams.radius,
+                        0).doubleValue(),
+                1e-6,
+                "Dimensionless 5000 must still auto-interpret against late-loaded 10,000-block border");
     }
 }

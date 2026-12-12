@@ -2,6 +2,7 @@ package io.github.dailystruggle.rtp.bukkit.bukkitListeners;
 
 import io.github.dailystruggle.rtp.common.RTP;
 import io.github.dailystruggle.rtp.common.action.ActionServices;
+import io.github.dailystruggle.rtp.common.playerData.FileBinStore;
 import io.github.dailystruggle.rtp.common.playerData.TeleportData;
 import io.github.dailystruggle.rtp.common.playerData.TeleportSessions;
 import io.github.dailystruggle.rtp.common.runtime.RTPRuntime;
@@ -47,9 +48,20 @@ public final class OnPlayerQuit implements Listener {
           }
         }
       } else {
-        // Player completed teleport: offload to disk file bin and evict from local heap
-        if (RTP.getInstance().fileBinStore != null) {
-          RTP.getInstance().fileBinStore.save(data);
+        // Player completed teleport: stage in memory, evict live session maps, then persist asynchronously
+        FileBinStore store = RTP.getInstance().fileBinStore;
+        if (store != null) {
+          TeleportData toSave = data;
+          store.stagePendingSave(toSave);
+          try {
+            RTPRuntime.scheduler().runTaskAsynchronously(() -> store.save(toSave));
+          } catch (RuntimeException e) {
+            store.clearPendingSave(toSave);
+            RTP.log(
+                java.util.logging.Level.WARNING,
+                "[RTP] Failed to schedule offline cooldown save for " + uuid + ": " + e.getMessage(),
+                e);
+          }
         }
         TeleportSessions.current().latestTeleportData.remove(uuid);
         TeleportSessions.current().priorTeleportData.remove(uuid);

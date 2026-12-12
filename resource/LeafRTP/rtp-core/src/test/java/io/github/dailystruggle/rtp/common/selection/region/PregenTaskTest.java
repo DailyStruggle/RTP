@@ -4,7 +4,7 @@ import io.github.dailystruggle.rtp.api.selection.GenerationResult;
 import io.github.dailystruggle.rtp.api.world.RTPChunk;
 import io.github.dailystruggle.rtp.api.world.RTPWorld;
 import io.github.dailystruggle.rtp.common.configuration.ActiveConfigs;
-import io.github.dailystruggle.rtp.common.configuration.ConfigParser;
+import net.leaf.yaml.configuration.ConfigParser;
 import io.github.dailystruggle.rtp.common.configuration.enums.LoggingKeys;
 import io.github.dailystruggle.rtp.common.configuration.enums.PerformanceKeys;
 import io.github.dailystruggle.rtp.common.configuration.enums.SafetyKeys;
@@ -495,7 +495,7 @@ class PregenTaskTest {
                 }
 
                 @Override
-                public boolean isSafe(int x, int y, int z, io.github.dailystruggle.rtp.api.safety.CompiledUnsafeSet unsafeBlocks) {
+                public boolean isSafe(int x, int y, int z, net.leaf.tags.safety.CompiledUnsafeSet unsafeBlocks) {
                     return false;
                 }
             };
@@ -647,7 +647,7 @@ class PregenTaskTest {
         MockRTPChunk chunk = new MockRTPChunk(0, 0, spyWorld) {
             @Override public boolean isSelfContained() { return true; }
             @Override public boolean isSafe(int x, int y, int z, Set<String> unsafeBlocks) { return true; }
-            @Override public boolean isSafe(int x, int y, int z, io.github.dailystruggle.rtp.api.safety.CompiledUnsafeSet unsafeBlocks) { return true; }
+            @Override public boolean isSafe(int x, int y, int z, net.leaf.tags.safety.CompiledUnsafeSet unsafeBlocks) { return true; }
         };
         doReturn(CompletableFuture.completedFuture(chunk)).when(spyWorld).getOrLoadChunk(anyInt(), anyInt(), any());
 
@@ -722,7 +722,7 @@ class PregenTaskTest {
         MockRTPChunk chunk = new MockRTPChunk(0, 0, spyWorld) {
             @Override public boolean isSelfContained() { return true; }
             @Override public boolean isSafe(int x, int y, int z, Set<String> unsafeBlocks) { return true; }
-            @Override public boolean isSafe(int x, int y, int z, io.github.dailystruggle.rtp.api.safety.CompiledUnsafeSet unsafeBlocks) { return true; }
+            @Override public boolean isSafe(int x, int y, int z, net.leaf.tags.safety.CompiledUnsafeSet unsafeBlocks) { return true; }
             @Override public String getBiome(int x, int y, int z) { return "PLAINS"; }
         };
 
@@ -762,7 +762,7 @@ class PregenTaskTest {
         MockRTPChunk chunk = new MockRTPChunk(0, 0, spyWorld) {
             @Override public boolean isSelfContained() { return true; }
             @Override public boolean isSafe(int x, int y, int z, Set<String> unsafeBlocks) { return true; }
-            @Override public boolean isSafe(int x, int y, int z, io.github.dailystruggle.rtp.api.safety.CompiledUnsafeSet unsafeBlocks) { return true; }
+            @Override public boolean isSafe(int x, int y, int z, net.leaf.tags.safety.CompiledUnsafeSet unsafeBlocks) { return true; }
             @Override public String getBiome(int x, int y, int z) { return "PLAINS"; }
         };
 
@@ -804,7 +804,7 @@ class PregenTaskTest {
         MockRTPChunk chunk = new MockRTPChunk(0, 0, spyWorld) {
             @Override public boolean isSelfContained() { return true; }
             @Override public boolean isSafe(int x, int y, int z, Set<String> unsafeBlocks) { return true; }
-            @Override public boolean isSafe(int x, int y, int z, io.github.dailystruggle.rtp.api.safety.CompiledUnsafeSet unsafeBlocks) { return true; }
+            @Override public boolean isSafe(int x, int y, int z, net.leaf.tags.safety.CompiledUnsafeSet unsafeBlocks) { return true; }
             @Override public String getBiome(int x, int y, int z) { return "PLAINS"; }
         };
         doReturn(CompletableFuture.completedFuture(chunk)).when(spyWorld).getOrLoadChunk(anyInt(), anyInt(), any());
@@ -1007,5 +1007,117 @@ class PregenTaskTest {
         assertTrue(result.isDone());
         assertNotNull(result.get().coords());
         verify(spyScheduler, atLeastOnce()).runTask(any(io.github.dailystruggle.rtp.api.world.RTPLocation.class), any(Runnable.class));
+    }
+
+    @Test
+    @DisplayName("ADR-121: PregenTask candidate evaluation records PipelineCbitCounters observation")
+    void testPregenAttemptRecordsPipelineCbitObservation() {
+        io.github.dailystruggle.rtp.common.bit.PipelineCbitCounters.reset();
+        assertFalse(io.github.dailystruggle.rtp.common.bit.PipelineCbitCounters.isObserved());
+
+        PregenState state = PregenState.build(region, Set.of());
+        state.maxAttempts = 1L;
+        CompletableFuture<GenerationResult> result = new CompletableFuture<>();
+        new PregenTask(state, result, 1L).run();
+
+        assertTrue(result.isDone());
+        assertTrue(
+                io.github.dailystruggle.rtp.common.bit.PipelineCbitCounters.isObserved(),
+                "PregenTask candidate evaluation must mark pipeline-cbit observed");
+        assertTrue(
+                io.github.dailystruggle.rtp.common.bit.PipelineCbitCounters.candidateEvaluations() >= 1L);
+        assertTrue(
+                io.github.dailystruggle.rtp.common.bit.PipelineCbitCounters.report().findings().isEmpty(),
+                "healthy observed pipeline-cbit should report zero findings");
+    }
+
+    @Test
+    @DisplayName("resolveImmediateLiveChunk reuses cached live chunk and handles null async ChunkSet")
+    void testResolveImmediateLiveChunk_cachedLiveAndNullChunkSet() throws Exception {
+        MockRTPWorld spyWorld = spy(world);
+        doReturn(tempDir.toPath()).when(spyWorld).anvilWorldFolder();
+        doReturn(true).when(spyWorld).isChunkLoaded(3, 4);
+
+        MockRTPChunk liveChunk = spy(new MockRTPChunk(3, 4, spyWorld));
+        doReturn(false).when(liveChunk).isSelfContained();
+        long key = (3 & 0xffffffffL) | (4L << 32);
+        doReturn(liveChunk).when(spyWorld).getCachedChunk(key);
+
+        Region r = createRegionWithWorld(spyWorld, null);
+        PregenState state = PregenState.build(r, Set.of());
+        PregenTask task = new PregenTask(state, new CompletableFuture<>(), 1L);
+
+        java.lang.reflect.Method resolve = PregenTask.class.getDeclaredMethod(
+                "resolveImmediateLiveChunk", int.class, int.class);
+        resolve.setAccessible(true);
+
+        @SuppressWarnings("unchecked")
+        CompletableFuture<RTPChunk<?>> hit = (CompletableFuture<RTPChunk<?>>) resolve.invoke(task, 3, 4);
+        assertSame(liveChunk, hit.join(), "loaded non-self-contained cached chunk should short-circuit");
+
+        // Self-contained cached chunk must fall through to getChunkAtAsync; null ChunkSet yields null.
+        MockRTPChunk snapshotChunk = spy(new MockRTPChunk(3, 4, spyWorld));
+        doReturn(true).when(snapshotChunk).isSelfContained();
+        doReturn(snapshotChunk).when(spyWorld).getCachedChunk(key);
+        doReturn(CompletableFuture.completedFuture(null)).when(spyWorld).getChunkAtAsync(3, 4);
+
+        @SuppressWarnings("unchecked")
+        CompletableFuture<RTPChunk<?>> miss = (CompletableFuture<RTPChunk<?>>) resolve.invoke(task, 3, 4);
+        assertNull(miss.join(), "null ChunkSet from getChunkAtAsync must resolve to null");
+    }
+
+    @Test
+    @DisplayName("applyProbe SCAN_MISS with biomeRecall and verbose records bad chunk and failMap")
+    void testApplyProbe_scanMissWithBiomeRecallAndVerbose() throws Exception {
+        ConfigParser<PerformanceKeys> perf =
+                (ConfigParser<PerformanceKeys>) ActiveConfigs.get().getParser(PerformanceKeys.class);
+        perf.set(PerformanceKeys.biomeRecall, true);
+        PregenState state = createState(1L, true);
+        CompletableFuture<GenerationResult> result = new CompletableFuture<>();
+        PregenTask task = new PregenTask(state, result, 1L);
+
+        FakeChunkColumnProbe emptyProbe = new FakeChunkColumnProbe(0, 0, -1, 320)
+                .setAirRange(-1, 320);
+        java.lang.reflect.Method evaluateProbe = PregenTask.class.getDeclaredMethod(
+                "evaluateProbe",
+                io.github.dailystruggle.rtp.api.world.ChunkColumnProbe.class,
+                int.class, int.class, long.class);
+        evaluateProbe.setAccessible(true);
+        evaluateProbe.invoke(task, emptyProbe, 0, 0, 5L);
+
+        assertEquals(1L, state.failMap.get(FailTypes.vert).getOrDefault("biome=", 0L));
+    }
+
+    @Test
+    @DisplayName("completeSuccess with transferReservation reuses pin at radius=0 and replaces pin at radius=1")
+    void testCompleteSuccess_transferReservationPinReuseAndReplacement() {
+        ConfigParser<PerformanceKeys> perf =
+                (ConfigParser<PerformanceKeys>) ActiveConfigs.get().getParser(PerformanceKeys.class);
+
+        // 1. radius=0 with transferReservation=true reuses existing reservation pin directly.
+        perf.set(PerformanceKeys.viewDistanceSelect, 0L);
+        PregenState state0 = PregenState.build(region, Set.of());
+        state0.transferReservation = true;
+        state0.maxAttempts = 1L;
+        CompletableFuture<GenerationResult> res0 = new CompletableFuture<>();
+        new PregenTask(state0, res0, 1L).run();
+        assertTrue(res0.isDone());
+        GenerationResult gr0 = res0.join();
+        assertNotNull(gr0.coords());
+        assertNotNull(gr0.reservation(), "transferReservation=true should transfer pin to GenerationResult");
+        gr0.reservation().close();
+
+        // 2. radius=1 with transferReservation=true creates new pin covering ring and closes per-attempt reservation.
+        perf.set(PerformanceKeys.viewDistanceSelect, 1L);
+        PregenState state1 = PregenState.build(region, Set.of());
+        state1.transferReservation = true;
+        state1.maxAttempts = 1L;
+        CompletableFuture<GenerationResult> res1 = new CompletableFuture<>();
+        new PregenTask(state1, res1, 1L).run();
+        assertTrue(res1.isDone());
+        GenerationResult gr1 = res1.join();
+        assertNotNull(gr1.coords());
+        assertNotNull(gr1.reservation(), "radius>0 transferReservation=true should return new ring reservation");
+        gr1.reservation().close();
     }
 }

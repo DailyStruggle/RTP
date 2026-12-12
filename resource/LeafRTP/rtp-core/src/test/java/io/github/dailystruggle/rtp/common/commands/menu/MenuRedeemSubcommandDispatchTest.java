@@ -234,6 +234,42 @@ public class MenuRedeemSubcommandDispatchTest {
                 Map.of(MenuRedeemSubcommand.PARAM_PAGE, List.of("notanumber"))));
     }
 
+    @Test
+    void tryAmendNetherEndSeed_skipsAmendCleanlyWhenWorldIsNull() throws Exception {
+        io.github.dailystruggle.rtp.common.mock.MockRTPServerAccessor accessor =
+                (io.github.dailystruggle.rtp.common.mock.MockRTPServerAccessor)
+                        io.github.dailystruggle.rtp.common.runtime.RTPRuntime.serverAccessor();
+        @SuppressWarnings("unchecked")
+        net.leaf.yaml.configuration.MultiConfigParser<io.github.dailystruggle.rtp.common.configuration.enums.RegionKeys> regions =
+                (net.leaf.yaml.configuration.MultiConfigParser<io.github.dailystruggle.rtp.common.configuration.enums.RegionKeys>)
+                        io.github.dailystruggle.rtp.common.configuration.ActiveConfigs.get()
+                                .multiConfigParserMap
+                                .get(io.github.dailystruggle.rtp.common.configuration.enums.RegionKeys.class);
+        net.leaf.yaml.configuration.ConfigParser<io.github.dailystruggle.rtp.common.configuration.enums.RegionKeys> regionParser =
+                new net.leaf.yaml.configuration.ConfigParser<>(
+                        io.github.dailystruggle.rtp.common.configuration.enums.RegionKeys.class,
+                        "missing_nether",
+                        "1.0",
+                        regions.myDirectory,
+                        regions.fileDatabase);
+        regions.addParser(regionParser);
+        accessor.logMessages.clear();
+        try {
+            java.lang.reflect.Method method = MenuRedeemSubcommand.class.getDeclaredMethod(
+                    "tryAmendNetherEndSeed",
+                    net.leaf.yaml.configuration.MultiConfigParser.class,
+                    String.class);
+            method.setAccessible(true);
+            method.invoke(null, regions, "missing_nether");
+        } finally {
+            regions.removeParser("missing_nether");
+        }
+        assertFalse(
+                accessor.logMessages.stream().anyMatch(m -> m.contains("post-amend failed")),
+                "Null world must skip NetherEndConfigAmender.amend without triggering NPE warning: "
+                        + accessor.logMessages);
+    }
+
     // ------------------------------------------------------------------------
     // Helpers
     // ------------------------------------------------------------------------

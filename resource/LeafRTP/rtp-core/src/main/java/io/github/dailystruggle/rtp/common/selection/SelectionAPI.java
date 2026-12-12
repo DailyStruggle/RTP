@@ -4,12 +4,12 @@ import io.github.dailystruggle.rtp.api.entity.RTPPlayer;
 import io.github.dailystruggle.rtp.api.world.RTPWorld;
 import io.github.dailystruggle.rtp.common.RTP;
 import io.github.dailystruggle.rtp.common.configuration.ActiveConfigs;
-import io.github.dailystruggle.rtp.common.configuration.ConfigParser;
-import io.github.dailystruggle.rtp.common.configuration.MultiConfigParser;
+import net.leaf.yaml.configuration.ConfigParser;
+import net.leaf.yaml.configuration.MultiConfigParser;
 import io.github.dailystruggle.rtp.common.configuration.enums.PerformanceKeys;
 import io.github.dailystruggle.rtp.common.configuration.enums.RegionKeys;
 import io.github.dailystruggle.rtp.common.configuration.enums.WorldKeys;
-import io.github.dailystruggle.rtp.common.factory.Factory;
+import net.leaf.yaml.factory.Factory;
 import io.github.dailystruggle.rtp.common.factory.FactoryNames;
 import io.github.dailystruggle.rtp.common.factory.FactoryRegistry;
 import io.github.dailystruggle.rtp.common.governor.ComputeBudget;
@@ -384,6 +384,7 @@ public class SelectionAPI {
     Shape<?> shape = (Shape<?>) regionParams.getOrDefault(RegionKeys.shape.name(), baseSettings.shape());
     VerticalAdjustor<?> vert = (VerticalAdjustor<?>) regionParams.getOrDefault(RegionKeys.vert.name(), baseSettings.vert());
     boolean worldBorderOverride = (boolean) regionParams.getOrDefault(RegionKeys.worldBorderOverride.name(), baseSettings.worldBorderOverride());
+    boolean skipClaimChecks = (boolean) regionParams.getOrDefault(RegionKeys.skipClaimChecks.name(), baseSettings.skipClaimChecks());
     boolean requirePermission = (boolean) regionParams.getOrDefault(RegionKeys.requirePermission.name(), baseSettings.requirePermission());
     long cacheCap = ((Number) regionParams.getOrDefault(RegionKeys.cacheCap.name(), baseSettings.cacheCap())).longValue();
     long backlogCacheCap = ((Number) regionParams.getOrDefault(RegionKeys.backlogCacheCap.name(), baseSettings.backlogCacheCap())).longValue();
@@ -407,7 +408,10 @@ public class SelectionAPI {
             price,
             spatialResolution,
             override,
-            baseSettings.detailedRegionInit()
+            baseSettings.detailedRegionInit(),
+            baseSettings.cooldownMillis(),
+            baseSettings.delayMillis(),
+            skipClaimChecks
     );
 
     return new Region("temp", newSettings);
@@ -457,7 +461,10 @@ public class SelectionAPI {
           base.price(),
           base.spatialResolution(),
           base.override(),
-          base.detailedRegionInit());
+          base.detailedRegionInit(),
+          base.cooldownMillis(),
+          base.delayMillis(),
+          base.skipClaimChecks());
       return new Region(name, newSettings);
     });
   }

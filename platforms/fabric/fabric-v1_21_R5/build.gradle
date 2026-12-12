@@ -33,8 +33,8 @@ dependencies {
 
     api project(':rtp-api')
     api project(':rtp-core')
-    api project(':commands-api')
+    api "io.github.leafcraftdev:commands-api:1.0.1"
     api project(':fabric:fabric-common')
     // See V1_21_R5FabricEffectDispatchers -- Loom-compiled effect dispatchers.
-    compileOnly project(':effects-api')
+    compileOnly "io.github.leafcraftdev:effects-api:1.0.0"
 }

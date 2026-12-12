@@ -1146,10 +1146,12 @@ public final class ActionManager implements ActionService {
         revalidationChecks.add(standableCheck);
       }
 
-      // 2. External claim verification recheck (S-003)
-      RTPCoords coords = new RTPCoords(loc.world().name(), loc.x(), loc.y(), loc.z());
-      revalidationChecks.add(
-          io.github.dailystruggle.rtp.common.selection.region.GlobalRegionVerifiers.checkGlobalRegionVerifiers(coords));
+      // 2. External claim verification recheck (S-003), unless explicitly skipped on parentRegion
+      if (parentRegion == null || !parentRegion.skipClaimChecks()) {
+        RTPCoords coords = new RTPCoords(loc.world().name(), loc.x(), loc.y(), loc.z());
+        revalidationChecks.add(
+            io.github.dailystruggle.rtp.common.selection.region.GlobalRegionVerifiers.checkGlobalRegionVerifiers(coords));
+      }
     }
 
     // Accumulate all revalidation checks asynchronously without calling .join() (S-005 non-blocking)

@@ -12,20 +12,20 @@ import io.github.dailystruggle.rtp.api.world.ChunkSet;
 import io.github.dailystruggle.rtp.api.world.RTPCoords;
 import io.github.dailystruggle.rtp.api.world.RTPWorld;
 import io.github.dailystruggle.rtp.common.configuration.ActiveConfigs;
-import io.github.dailystruggle.rtp.common.configuration.ConfigParser;
-import io.github.dailystruggle.rtp.common.configuration.MultiConfigParser;
+import net.leaf.yaml.configuration.ConfigParser;
+import net.leaf.yaml.configuration.MultiConfigParser;
 import io.github.dailystruggle.rtp.common.configuration.enums.RegionKeys;
-import io.github.dailystruggle.rtp.common.factory.Factory;
+import net.leaf.yaml.factory.Factory;
 import io.github.dailystruggle.rtp.common.factory.FactoryNames;
 import io.github.dailystruggle.rtp.common.factory.FactoryRegistry;
-import io.github.dailystruggle.rtp.common.factory.FactoryValue;
+import net.leaf.yaml.factory.FactoryValue;
 import io.github.dailystruggle.rtp.common.governor.ComputeBudget;
 import io.github.dailystruggle.rtp.common.governor.ComputeGovernor;
 import io.github.dailystruggle.rtp.common.governor.RegionShareAllocator;
 import io.github.dailystruggle.rtp.common.network.NetworkHooks;
 import io.github.dailystruggle.rtp.common.playerData.TeleportData;
 import io.github.dailystruggle.rtp.common.playerData.TeleportSessions;
-import io.github.dailystruggle.rtp.common.predict.BudgetPacer;
+import net.leaf.predict.BudgetPacer;
 import io.github.dailystruggle.rtp.common.runtime.RTPRuntime;
 import io.github.dailystruggle.rtp.common.selection.ActiveSelection;
 import io.github.dailystruggle.rtp.common.selection.region.selectors.memory.shapes.MemoryShape;
@@ -336,7 +336,10 @@ public class Region extends FactoryValue<RegionKeys> {
           settings.price(),
           settings.spatialResolution(),
           settings.override(),
-          settings.detailedRegionInit()
+          settings.detailedRegionInit(),
+          settings.cooldownMillis(),
+          settings.delayMillis(),
+          settings.skipClaimChecks()
       );
       settings = this.settings;
     }
@@ -436,6 +439,14 @@ public class Region extends FactoryValue<RegionKeys> {
     return settings;
   }
 
+  /**
+   * Returns whether external claim/verifier checks are bypassed for this region.
+   * Defaults to {@code false} (fail-closed per REQ-RTP-S-003).
+   */
+  public boolean skipClaimChecks() {
+    return settings != null && settings.skipClaimChecks();
+  }
+
   @Override
   public void set(RegionKeys key, Object value) {
     super.set(key, value);
@@ -456,7 +467,10 @@ public class Region extends FactoryValue<RegionKeys> {
             settings.price(),
             settings.spatialResolution(),
             settings.override(),
-            settings.detailedRegionInit()
+            settings.detailedRegionInit(),
+            settings.cooldownMillis(),
+            settings.delayMillis(),
+            settings.skipClaimChecks()
         );
       }
     }
@@ -529,7 +543,7 @@ public class Region extends FactoryValue<RegionKeys> {
    */
   public String cacheKey() {
     RTPWorld<?> world = getWorld();
-    return RegionCacheKey.cacheKey(world, this.shape, getVert());
+    return RegionCacheKey.cacheKey(world, this.shape, getVert(), skipClaimChecks());
   }
 
   /**
@@ -537,7 +551,7 @@ public class Region extends FactoryValue<RegionKeys> {
    */
   public long cacheKeyLong() {
     RTPWorld<?> world = getWorld();
-    return RegionCacheKey.cacheKeyLong(world, this.shape, getVert());
+    return RegionCacheKey.cacheKeyLong(world, this.shape, getVert(), skipClaimChecks());
   }
 
   public void hydrateCacheFromDatabase(List<? extends RegionLocationStore.StoredEntry> storedLocations) {
@@ -925,8 +939,8 @@ public class Region extends FactoryValue<RegionKeys> {
     int safe = 0;
     Set<String> unsafe = new HashSet<>();
     @SuppressWarnings("unchecked")
-    io.github.dailystruggle.rtp.common.configuration.ConfigParser<io.github.dailystruggle.rtp.common.configuration.enums.SafetyKeys> safety =
-        (io.github.dailystruggle.rtp.common.configuration.ConfigParser<io.github.dailystruggle.rtp.common.configuration.enums.SafetyKeys>)
+    net.leaf.yaml.configuration.ConfigParser<io.github.dailystruggle.rtp.common.configuration.enums.SafetyKeys> safety =
+        (net.leaf.yaml.configuration.ConfigParser<io.github.dailystruggle.rtp.common.configuration.enums.SafetyKeys>)
             ActiveConfigs.get().getParser(io.github.dailystruggle.rtp.common.configuration.enums.SafetyKeys.class);
     if (safety != null) {
       safe = Math.max(0, safety.getNumber(
@@ -964,6 +978,9 @@ public class Region extends FactoryValue<RegionKeys> {
     java.util.function.Supplier<CompletableFuture<FailTypes>> scanThenClaims = () -> {
       if (!SafetyScan.isColumnSafe(resolved, world, grid, L, ccx, ccz, r, unsafeBlocks)) {
         return CompletableFuture.completedFuture(FailTypes.safety);
+      }
+      if (skipClaimChecks()) {
+        return CompletableFuture.completedFuture(null);
       }
       CompletableFuture<Boolean> claims = GlobalRegionVerifiers.checkGlobalRegionVerifiers(resolved);
       if (claims == null) return CompletableFuture.completedFuture(FailTypes.safetyExternal);
@@ -1928,8 +1945,8 @@ public class Region extends FactoryValue<RegionKeys> {
   private double readBacklogRefillThreshold() {
     try {
       @SuppressWarnings("unchecked")
-      io.github.dailystruggle.rtp.common.configuration.ConfigParser<io.github.dailystruggle.rtp.common.configuration.enums.PerformanceKeys> perf =
-          (io.github.dailystruggle.rtp.common.configuration.ConfigParser<io.github.dailystruggle.rtp.common.configuration.enums.PerformanceKeys>)
+      net.leaf.yaml.configuration.ConfigParser<io.github.dailystruggle.rtp.common.configuration.enums.PerformanceKeys> perf =
+          (net.leaf.yaml.configuration.ConfigParser<io.github.dailystruggle.rtp.common.configuration.enums.PerformanceKeys>)
               ActiveConfigs.get().getParser(io.github.dailystruggle.rtp.common.configuration.enums.PerformanceKeys.class);
       if (perf == null) return 0.5d;
       Object o = perf.getConfigValue(
@@ -1947,8 +1964,8 @@ public class Region extends FactoryValue<RegionKeys> {
   private String readBacklogGenerationStrategy() {
     try {
       @SuppressWarnings("unchecked")
-      io.github.dailystruggle.rtp.common.configuration.ConfigParser<io.github.dailystruggle.rtp.common.configuration.enums.PerformanceKeys> perf =
-          (io.github.dailystruggle.rtp.common.configuration.ConfigParser<io.github.dailystruggle.rtp.common.configuration.enums.PerformanceKeys>)
+      net.leaf.yaml.configuration.ConfigParser<io.github.dailystruggle.rtp.common.configuration.enums.PerformanceKeys> perf =
+          (net.leaf.yaml.configuration.ConfigParser<io.github.dailystruggle.rtp.common.configuration.enums.PerformanceKeys>)
               ActiveConfigs.get().getParser(io.github.dailystruggle.rtp.common.configuration.enums.PerformanceKeys.class);
       if (perf == null) return "FLAT_STRIDE";
       Object o = perf.getConfigValue(
@@ -1965,8 +1982,8 @@ public class Region extends FactoryValue<RegionKeys> {
     double pref;
     try {
       @SuppressWarnings("unchecked")
-      io.github.dailystruggle.rtp.common.configuration.ConfigParser<io.github.dailystruggle.rtp.common.configuration.enums.PerformanceKeys> perf =
-          (io.github.dailystruggle.rtp.common.configuration.ConfigParser<io.github.dailystruggle.rtp.common.configuration.enums.PerformanceKeys>)
+      net.leaf.yaml.configuration.ConfigParser<io.github.dailystruggle.rtp.common.configuration.enums.PerformanceKeys> perf =
+          (net.leaf.yaml.configuration.ConfigParser<io.github.dailystruggle.rtp.common.configuration.enums.PerformanceKeys>)
               ActiveConfigs.get().getParser(io.github.dailystruggle.rtp.common.configuration.enums.PerformanceKeys.class);
       if (perf == null) return false;
       Object o = perf.getConfigValue(
@@ -1993,11 +2010,11 @@ public class Region extends FactoryValue<RegionKeys> {
    * Check if observational cache-fill mode is enabled.
    */
   private boolean isObservationalModeEnabled() {
-    io.github.dailystruggle.rtp.common.configuration.ConfigParser<io.github.dailystruggle.rtp.common.configuration.enums.PerformanceKeys> perf;
+    net.leaf.yaml.configuration.ConfigParser<io.github.dailystruggle.rtp.common.configuration.enums.PerformanceKeys> perf;
     try {
       @SuppressWarnings("unchecked")
-      io.github.dailystruggle.rtp.common.configuration.ConfigParser<io.github.dailystruggle.rtp.common.configuration.enums.PerformanceKeys> p =
-          (io.github.dailystruggle.rtp.common.configuration.ConfigParser<io.github.dailystruggle.rtp.common.configuration.enums.PerformanceKeys>)
+      net.leaf.yaml.configuration.ConfigParser<io.github.dailystruggle.rtp.common.configuration.enums.PerformanceKeys> p =
+          (net.leaf.yaml.configuration.ConfigParser<io.github.dailystruggle.rtp.common.configuration.enums.PerformanceKeys>)
               ActiveConfigs.get().getParser(io.github.dailystruggle.rtp.common.configuration.enums.PerformanceKeys.class);
       perf = p;
     } catch (Throwable t) {
@@ -2184,7 +2201,10 @@ public class Region extends FactoryValue<RegionKeys> {
             settings.price(),
             settings.spatialResolution(),
             settings.override(),
-            settings.detailedRegionInit()
+            settings.detailedRegionInit(),
+            settings.cooldownMillis(),
+            settings.delayMillis(),
+            settings.skipClaimChecks()
         );
         for (Map.Entry<UUID, java.util.concurrent.ConcurrentLinkedQueue<RTPLocation>>
             entry : queueManager.perPlayerLocationQueue.entrySet()) {
@@ -2292,12 +2312,14 @@ public class Region extends FactoryValue<RegionKeys> {
     if (!java.util.Objects.equals(getShape(), region.getShape())) return false;
     if (!java.util.Objects.equals(getVert(), region.getVert())) return false;
     if (!java.util.Objects.equals(getWorld(), region.getWorld())) return false;
-    return region.settings.worldBorderOverride() == settings.worldBorderOverride();
+    if (region.settings.worldBorderOverride() != settings.worldBorderOverride()) return false;
+    return region.settings.skipClaimChecks() == settings.skipClaimChecks();
   }
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(getShape(), getVert(), getWorld(), settings.worldBorderOverride());
+    return java.util.Objects.hash(
+        getShape(), getVert(), getWorld(), settings.worldBorderOverride(), settings.skipClaimChecks());
   }
 
 }

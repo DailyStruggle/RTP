@@ -3,9 +3,9 @@ package io.github.dailystruggle.rtp.common.tasks.teleport;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.dailystruggle.rtp.api.schematic.LoadedSchematic;
-import io.github.dailystruggle.rtp.api.schematic.PasteOptions;
-import io.github.dailystruggle.rtp.api.schematic.SchematicSource;
+import net.leaf.schematics.schematic.LoadedSchematic;
+import net.leaf.schematics.schematic.PasteOptions;
+import net.leaf.schematics.schematic.SchematicSource;
 import io.github.dailystruggle.rtp.api.world.RTPLocation;
 import io.github.dailystruggle.rtp.common.selection.region.GlobalRegionVerifiers;
 import org.junit.jupiter.api.AfterEach;
@@ -130,5 +130,28 @@ class ReqRtpS003SchematicFootprintClaimTest {
         CompletableFuture.failedFuture(new IllegalStateException("verifier down"))));
     assertFalse(TeleportPipelineTask.footprintVerdictClear(
         CompletableFuture.completedFuture(Boolean.FALSE)));
+  }
+
+  @Test
+  @DisplayName("per-region skipClaimChecks bypasses schematic footprint claim verifiers")
+  void skipClaimChecksBypassesFootprintVerifiers() throws Exception {
+    java.util.concurrent.atomic.AtomicInteger verifierCalls = new java.util.concurrent.atomic.AtomicInteger();
+    GlobalRegionVerifiers.addGlobalRegionVerifier(c -> {
+      verifierCalls.incrementAndGet();
+      return false;
+    });
+    LoadedSchematic schem = new FixedSizeSchematic(3, 1, 3);
+    RTPLocation at = new RTPLocation(null, 100, 64, 200);
+
+    assertFalse(TeleportPipelineTask.schematicFootprintClearAsync(
+        schem, at, PasteOptions.defaults(), WORLD, false).get(5, TimeUnit.SECONDS));
+    assertTrue(verifierCalls.get() > 0);
+
+    verifierCalls.set(0);
+    CompletableFuture<Boolean> skipped = TeleportPipelineTask.schematicFootprintClearAsync(
+        schem, at, PasteOptions.defaults(), WORLD, true);
+    assertTrue(skipped.get(5, TimeUnit.SECONDS));
+    org.junit.jupiter.api.Assertions.assertEquals(
+        0, verifierCalls.get(), "skipClaimChecks=true must not invoke global verifiers");
   }
 }

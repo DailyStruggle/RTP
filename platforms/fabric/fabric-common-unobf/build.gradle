@@ -59,14 +59,12 @@ dependencies {
     implementation "net.fabricmc.fabric-api:fabric-api:${fabricApiVersion}"
     compileOnly "me.lucko:fabric-permissions-api:${permissionsApiVersion}"
 
-    api project(':server-api')
-    api project(':commands-api')
+    api "io.github.leafcraftdev:server-api:1.0.0"
+    api "io.github.leafcraftdev:commands-api:1.0.1"
     if (hasRtpCore) {
         api project(':rtp-api')
         api project(':rtp-core')
-    }
-    if (findProject(':anvil-api') != null) {
-        api project(':anvil-api')
+        api "io.github.leafcraftdev:anvil-api:1.0.5"
     }
     // Compile-only against fabric-common so the unobf carrier can reuse
     // platform-neutral types (interfaces, base classes that don't name NM)
@@ -78,8 +76,8 @@ dependencies {
     // the unobf carrier (effectsapi.fabric_unobf.*). The unobf source set
     // from effects-api-ADR-006 is the actual artifact consumed at runtime;
     // see that ADR for the source-set wiring.
-    compileOnly project(':effects-api')
+    compileOnly "io.github.leafcraftdev:effects-api:1.0.0"
     // Names effectsapi.fabric_unobf.FabricEffectRuntimeUnobf and
     // effectsapi.fabric_unobf.FabricEffectsInitializer from FabricEffectsHandlerUnobf.
-    compileOnly project(':effects-api:effects-api-fabric-unobf')
+    compileOnly "io.github.leafcraftdev:effects-api-fabric-unobf:1.0.0"
 }

@@ -4,10 +4,10 @@ import io.github.dailystruggle.rtp.api.world.RTPWorld;
 import io.github.dailystruggle.rtp.common.RTP;
 import io.github.dailystruggle.rtp.common.configuration.ActiveConfigs;
 import io.github.dailystruggle.rtp.common.configuration.ConfigDefaultResolver;
-import io.github.dailystruggle.rtp.common.configuration.ConfigParser;
+import net.leaf.yaml.configuration.ConfigParser;
 import io.github.dailystruggle.rtp.common.configuration.enums.LoggingKeys;
 import io.github.dailystruggle.rtp.common.configuration.enums.RegionKeys;
-import io.github.dailystruggle.rtp.common.factory.Factory;
+import net.leaf.yaml.factory.Factory;
 import io.github.dailystruggle.rtp.common.factory.FactoryNames;
 import io.github.dailystruggle.rtp.common.factory.FactoryRegistry;
 import io.github.dailystruggle.rtp.common.runtime.RTPRuntime;
@@ -15,8 +15,8 @@ import io.github.dailystruggle.rtp.common.selection.region.selectors.memory.shap
 import io.github.dailystruggle.rtp.common.selection.region.selectors.memory.shapes.Polygon;
 import io.github.dailystruggle.rtp.common.selection.region.selectors.shapes.Shape;
 import io.github.dailystruggle.rtp.common.selection.region.selectors.verticalAdjustors.VerticalAdjustor;
-import io.github.dailystruggle.rtp.common.configuration.yaml.RtpYamlSection;
-import io.github.dailystruggle.rtp.common.search.FuzzySearchEngine;
+import net.leaf.yaml.RtpYamlSection;
+import net.leaf.yaml.search.FuzzySearchEngine;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Collections;
@@ -144,35 +144,25 @@ public class RegionConfigLoader {
         }
 
         boolean worldBorderOverride = getBoolean(resolveScalar(regionParser, RegionKeys.worldBorderOverride, false));
+        boolean skipClaimChecks = getBoolean(resolveScalar(regionParser, RegionKeys.skipClaimChecks, false));
         boolean requirePermission = getBoolean(resolveScalar(regionParser, RegionKeys.requirePermission, false));
-        long cacheCap = io.github.dailystruggle.rtp.common.selection.region.util.CacheMemoryCost.resolveCapacity(
+        long cacheCap = net.leaf.units.CacheMemoryCost.resolveCapacity(
                 resolveScalar(regionParser, RegionKeys.cacheCap, 10L),
                 10L,
-                io.github.dailystruggle.rtp.common.selection.region.util.CacheMemoryCost.COLD_CACHE_BYTES_PER_ENTRY);
-        long backlogCacheCap = io.github.dailystruggle.rtp.common.selection.region.util.CacheMemoryCost.resolveCapacity(
+                net.leaf.units.CacheMemoryCost.COLD_CACHE_BYTES_PER_ENTRY);
+        long backlogCacheCap = net.leaf.units.CacheMemoryCost.resolveCapacity(
                 resolveScalar(regionParser, RegionKeys.backlogCacheCap, 0L),
                 0L,
-                io.github.dailystruggle.rtp.common.selection.region.util.CacheMemoryCost.BACKLOG_CACHE_BYTES_PER_ENTRY);
+                net.leaf.units.CacheMemoryCost.BACKLOG_CACHE_BYTES_PER_ENTRY);
         long networkReserveSize = getNumber(resolveScalar(regionParser, RegionKeys.networkReserveSize, 0L)).longValue();
-        int activeChunkCap = io.github.dailystruggle.rtp.common.selection.region.util.CacheMemoryCost.resolveCapacityInt(
+        int activeChunkCap = net.leaf.units.CacheMemoryCost.resolveCapacityInt(
                 resolveScalar(regionParser, RegionKeys.activeChunkCap, 3),
                 3,
-                io.github.dailystruggle.rtp.common.selection.region.util.CacheMemoryCost.HOT_CACHE_BYTES_PER_ENTRY);
+                net.leaf.units.CacheMemoryCost.HOT_CACHE_BYTES_PER_ENTRY);
         double price = getNumber(resolveScalar(regionParser, RegionKeys.price, 0.0)).doubleValue();
-        long spatialResolution = resolveSpatialResolution(resolveScalar(regionParser, RegionKeys.spatialResolution, "auto"), shape);
 
-        if (shape != null && shape instanceof MemoryShape<?> memoryShape) memoryShape.setSpatialResolution(spatialResolution);
-        String override = String.valueOf(regionParser.getConfigValue(RegionKeys.override, "default"));
-
-        if (shape instanceof MemoryShape<?> && world != null) {
-            // Filename keyed by RegionCacheKey: any change to seed/shape/vert invalidates the cache.
-            ((MemoryShape<?>) shape).load(
-                name + "_" + RegionCacheKey.cacheKey(world, shape, vert) + ".bin", world.name());
-        }
-        // If world is null here, the region is dormant; the MemoryShape (if any) is loaded
-        // later via OnWorldLoadUnload -> RegionConfigLoader.load(...) at rebind time.
-
-        // Auto-interpret dimensionless shape parameters vs world border
+        // Auto-interpret dimensionless shape parameters vs world border BEFORE resolveSpatialResolution
+        // calls shape.getNumber(radius) and caches a raw Number over an explicit-unit string (e.g. "16384b").
         if (!worldBorderOverride) {
             io.github.dailystruggle.rtp.common.selection.region.util.WorldBorderAuditor.autoInterpretShape(
                 name, world, shape);
@@ -181,6 +171,19 @@ public class RegionConfigLoader {
         // Audit world border vs configured shape bounds
         io.github.dailystruggle.rtp.common.selection.region.util.WorldBorderAuditor.checkRegionWorldBorder(
             name, world, shape, worldBorderOverride);
+
+        long spatialResolution = resolveSpatialResolution(resolveScalar(regionParser, RegionKeys.spatialResolution, "auto"), shape);
+
+        if (shape != null && shape instanceof MemoryShape<?> memoryShape) memoryShape.setSpatialResolution(spatialResolution);
+        String override = String.valueOf(regionParser.getConfigValue(RegionKeys.override, "default"));
+
+        if (shape instanceof MemoryShape<?> && world != null) {
+            // Filename keyed by RegionCacheKey: any change to seed/shape/vert/skipClaimChecks invalidates the cache.
+            ((MemoryShape<?>) shape).load(
+                name + "_" + RegionCacheKey.cacheKey(world, shape, vert, skipClaimChecks) + ".bin", world.name());
+        }
+        // If world is null here, the region is dormant; the MemoryShape (if any) is loaded
+        // later via OnWorldLoadUnload -> RegionConfigLoader.load(...) at rebind time.
 
         Object rawCooldown = resolveScalar(regionParser, RegionKeys.cooldown, null);
         Long cooldownMillis = parseDurationSetting(rawCooldown);
@@ -204,7 +207,8 @@ public class RegionConfigLoader {
                 override,
                 detailedRegionInit,
                 cooldownMillis,
-                delayMillis
+                delayMillis,
+                skipClaimChecks
         );
     }
 
@@ -432,9 +436,9 @@ public class RegionConfigLoader {
         if (o instanceof Number number) return (int) Math.round(number.doubleValue());
         if (o == null) throw new NumberFormatException("null");
         String s = o.toString().trim();
-        io.github.dailystruggle.rtp.common.selection.region.util.DistanceParser.ParsedDistance parsed =
-            io.github.dailystruggle.rtp.common.selection.region.util.DistanceParser.parse(
-                s, io.github.dailystruggle.rtp.common.selection.region.util.SpatialUnit.CHUNK);
+        net.leaf.units.DistanceParser.ParsedDistance parsed =
+            net.leaf.units.DistanceParser.parse(
+                s, net.leaf.units.SpatialUnit.CHUNK);
         if (parsed != null) {
             return (int) Math.round(parsed.toChunks());
         }
@@ -575,7 +579,7 @@ public class RegionConfigLoader {
         try {
             return Double.parseDouble(o.toString());
         } catch (NumberFormatException e) {
-            long parsedSize = io.github.dailystruggle.rtp.common.selection.region.util.DataSizeParser.parseBytes(o, Long.MIN_VALUE);
+            long parsedSize = net.leaf.units.DataSizeParser.parseBytes(o, Long.MIN_VALUE);
             if (parsedSize != Long.MIN_VALUE) {
                 return parsedSize;
             }

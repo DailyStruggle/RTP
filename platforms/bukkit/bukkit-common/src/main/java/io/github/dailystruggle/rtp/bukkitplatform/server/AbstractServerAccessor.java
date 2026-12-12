@@ -10,7 +10,7 @@ import io.github.dailystruggle.rtp.api.world.RTPWorld;
 import io.github.dailystruggle.rtp.common.RTP;
 import io.github.dailystruggle.rtp.common.bit.PlatformHookBitComponent;
 import io.github.dailystruggle.rtp.common.configuration.ActiveConfigs;
-import io.github.dailystruggle.rtp.common.configuration.ConfigParser;
+import net.leaf.yaml.configuration.ConfigParser;
 import io.github.dailystruggle.rtp.common.configuration.enums.RegionKeys;
 import io.github.dailystruggle.rtp.common.factory.FactoryNames;
 import io.github.dailystruggle.rtp.common.factory.FactoryRegistry;
@@ -61,46 +61,52 @@ public abstract class AbstractServerAccessor extends BukkitPluginServerAccessor
   protected Function<String, Shape<?>> shapeFunction;
   protected String version = null;
   protected Function<RTPWorld<?>, Set<String>> biomes = BukkitRTPWorld::getBiomes;
+  private record CachedNativeBorder(RTPWorld<?> world, WorldBorder border) {}
+
   protected Function<String, ?> worldBorderFunction = this::createNativeWorldBorder;
-  private final Map<String, WorldBorder> nativeWorldBorderCache = new ConcurrentHashMap<>();
+  private final Map<String, CachedNativeBorder> nativeWorldBorderCache = new ConcurrentHashMap<>();
 
   private File dataFolder;
 
-  protected WorldBorder createNativeWorldBorder(String worldName) {
-    return nativeWorldBorderCache.computeIfAbsent(worldName, s -> {
-      RTPWorld<?> rtpWorld = getRTPWorld(s);
-      if (!(rtpWorld instanceof BukkitRTPWorld)) return null;
-      World world = ((BukkitRTPWorld) rtpWorld).world();
-      org.bukkit.WorldBorder worldBorder;
-      try {
-        worldBorder = world.getWorldBorder();
-      } catch (Throwable t) {
-        io.github.dailystruggle.rtp.common.bit.PlatformHookBitComponent.recordWorldBorderDegraded(
-            s, t.getClass().getSimpleName() + ": " + t.getMessage());
-        log(Level.WARNING, "[RTP] Failed to resolve native WorldBorder for world " + s + ": " + t.getMessage(), t);
-        return null;
-      }
-      //noinspection ConstantValue
-      if (worldBorder == null) {
-        io.github.dailystruggle.rtp.common.bit.PlatformHookBitComponent.recordWorldBorderDegraded(
-            s, "world.getWorldBorder() returned null");
-        return null;
-      }
-      return new WorldBorder(
-          () -> {
-            Shape<?> shape = (Shape<?>) FactoryRegistry.get(FactoryNames.shape).get("SQUARE");
-            if (shape instanceof Square square) {
-              square.set(GenericMemoryShapeParams.radius, (long) (worldBorder.getSize() / 32.0));
-              square.set(GenericMemoryShapeParams.centerX, (long) (worldBorder.getCenter().getBlockX() / 16.0));
-              square.set(GenericMemoryShapeParams.centerZ, (long) (worldBorder.getCenter().getBlockZ() / 16.0));
-            }
-            return shape;
-          },
-          rtpLocation -> {
-            Location location = new Location(world, rtpLocation.x(), rtpLocation.y(), rtpLocation.z());
-            return world.getWorldBorder().isInside(location);
-          });
-    });
+  protected @Nullable WorldBorder createNativeWorldBorder(String worldName) {
+    if (worldName == null) return null;
+    RTPWorld<?> rtpWorld = getRTPWorld(worldName);
+    if (!(rtpWorld instanceof BukkitRTPWorld bukkitWorld)) {
+      nativeWorldBorderCache.remove(worldName);
+      return null;
+    }
+    CachedNativeBorder cached = nativeWorldBorderCache.get(worldName);
+    if (cached != null && cached.world() == rtpWorld) {
+      return cached.border();
+    }
+    World world = bukkitWorld.world();
+    org.bukkit.WorldBorder initialBorder;
+    try {
+      initialBorder = world.getWorldBorder();
+    } catch (Throwable t) {
+      io.github.dailystruggle.rtp.common.bit.PlatformHookBitComponent.recordWorldBorderDegraded(
+          worldName, t.getClass().getSimpleName() + ": " + t.getMessage());
+      log(Level.WARNING, "[RTP] Failed to resolve native WorldBorder for world " + worldName + ": " + t.getMessage(), t);
+      return null;
+    }
+    //noinspection ConstantValue
+    if (initialBorder == null) {
+      io.github.dailystruggle.rtp.common.bit.PlatformHookBitComponent.recordWorldBorderDegraded(
+          worldName, "world.getWorldBorder() returned null");
+      return null;
+    }
+    WorldBorder border = WorldBorder.fromBlockBounds(
+        () -> {
+          org.bukkit.WorldBorder wb = world.getWorldBorder();
+          Location center = wb.getCenter();
+          return new WorldBorder.BlockBounds(wb.getSize() / 2.0, center.getX(), center.getZ());
+        },
+        rtpLocation -> {
+          Location location = new Location(world, rtpLocation.x(), rtpLocation.y(), rtpLocation.z());
+          return world.getWorldBorder().isInside(location);
+        });
+    nativeWorldBorderCache.put(worldName, new CachedNativeBorder(rtpWorld, border));
+    return border;
   }
 
   public AbstractServerAccessor() {
@@ -207,35 +213,41 @@ public abstract class AbstractServerAccessor extends BukkitPluginServerAccessor
 
   @Override
   public @Nullable RTPWorld<?> getRTPWorld(String name) {
+    World liveWorld = Bukkit.getWorld(name);
     if (worldMapStr.containsKey(name)) {
       RTPWorld<?> rtpWorld = worldMapStr.get(name);
-      if (rtpWorld.isInactive()) {
+      boolean stale = rtpWorld.isInactive()
+          || (rtpWorld instanceof BukkitRTPWorld bw && liveWorld != null && bw.world() != liveWorld);
+      if (stale) {
         worldMapStr.remove(name);
         worldMap.remove(rtpWorld.id());
+        nativeWorldBorderCache.remove(name);
       } else return rtpWorld;
     }
-    World world = Bukkit.getWorld(name);
-    if (world == null) return null;
-    RTPWorld<?> rtpWorld = new BukkitRTPWorld(world);
-    worldMap.put(world.getUID(), rtpWorld);
+    if (liveWorld == null) return null;
+    RTPWorld<?> rtpWorld = new BukkitRTPWorld(liveWorld);
+    worldMap.put(liveWorld.getUID(), rtpWorld);
     worldMapStr.put(name, rtpWorld);
     return rtpWorld;
   }
 
   @Override
   public @Nullable RTPWorld<?> getRTPWorld(UUID id) {
+    World liveWorld = Bukkit.getWorld(id);
     if (worldMap.containsKey(id)) {
       RTPWorld<?> rtpWorld = worldMap.get(id);
-      if (rtpWorld.isInactive()) {
+      boolean stale = rtpWorld.isInactive()
+          || (rtpWorld instanceof BukkitRTPWorld bw && liveWorld != null && bw.world() != liveWorld);
+      if (stale) {
         worldMap.remove(id);
         worldMapStr.remove(rtpWorld.name());
+        nativeWorldBorderCache.remove(rtpWorld.name());
       } else return rtpWorld;
     }
-    World world = Bukkit.getWorld(id);
-    if (world == null) return null;
-    RTPWorld<?> rtpWorld = new BukkitRTPWorld(world);
+    if (liveWorld == null) return null;
+    RTPWorld<?> rtpWorld = new BukkitRTPWorld(liveWorld);
     worldMap.put(id, rtpWorld);
-    worldMapStr.put(world.getName(), rtpWorld);
+    worldMapStr.put(liveWorld.getName(), rtpWorld);
     return rtpWorld;
   }
 
@@ -254,6 +266,20 @@ public abstract class AbstractServerAccessor extends BukkitPluginServerAccessor
     Object res = worldBorderFunction.apply(worldName);
     if (res == null) res = createNativeWorldBorder(worldName);
     return res;
+  }
+
+  @Override
+  public void invalidateWorldCache(String worldName) {
+    if (worldName == null) return;
+    CachedNativeBorder removedBorder = nativeWorldBorderCache.remove(worldName);
+    RTPWorld<?> removedWorld = worldMapStr.remove(worldName);
+    if (removedWorld != null) {
+      worldMap.remove(removedWorld.id());
+      nativeWorldBorderCache.values().removeIf(entry -> entry.world() == removedWorld);
+    } else if (removedBorder != null) {
+      worldMap.remove(removedBorder.world().id());
+      nativeWorldBorderCache.values().removeIf(entry -> entry.world() == removedBorder.world());
+    }
   }
 
   @Override
@@ -604,8 +630,10 @@ public abstract class AbstractServerAccessor extends BukkitPluginServerAccessor
 
   @Override
   public void stop() {
-    // Implementation
+    io.github.dailystruggle.rtp.common.runtime.RTPRuntime.closeColumnProbeCoalescer();
+    shutdownBlockingIo(java.time.Duration.ofSeconds(5));
     for (RTPWorld<?> rtpWorld : worldMap.values()) {rtpWorld.forgetChunks();}
+    nativeWorldBorderCache.clear();
   }
 
   @Override
@@ -625,6 +653,7 @@ public abstract class AbstractServerAccessor extends BukkitPluginServerAccessor
               + plugin.getClass().getName());
     }
     bindPlugin(bukkitPlugin);
+    reopenBlockingIo();
     this.dataFolder = bukkitPlugin.getDataFolder();
     if (!playerLifecycleHookRegistered) {
       playerLifecycleHook.register(bukkitPlugin);

@@ -1,0 +1,107 @@
+{
+  "schemaVersion": "m6-topology-v1",
+  "name": "goldleaf-quicksilver-hybrid-cluster",
+  "description": "Hybrid local/SSH topology template for Milestone 6 Barbell Scorecard (3-4 GoldLeaf shards + 1-2 Quicksilver proxies). Switch hosts[].transport between 'local' and 'ssh' to run on one CPU-pinned workstation or across LAN hosts (e.g., fedora + bamboo).",
+  "clusterSecret": "m6-scorecard-hmac-secret",
+  "forwardingSecret": "m6-scorecard-velocity-forwarding-secret",
+  "worldSeed": 20260601,
+  "hosts": [
+    {
+      "id": "local-primary",
+      "transport": "local",
+      "sshTarget": "",
+      "bindIp": "127.0.0.1",
+      "workDir": "/tmp/m6-scorecard-cluster",
+      "javaBin": "/usr/lib/jvm/java-25-openjdk/bin/java",
+      "cpuCores": 16
+    },
+    {
+      "id": "remote-bamboo-example",
+      "transport": "ssh",
+      "sshTarget": "bamboo",
+      "bindIp": "100.111.32.47",
+      "workDir": "~/m6-scorecard-cluster",
+      "javaBin": "/usr/lib/jvm/java-25-openjdk/bin/java",
+      "cpuCores": 8,
+      "enabled": false
+    }
+  ],
+  "proxies": [
+    {
+      "id": "proxy-a",
+      "hostId": "local-primary",
+      "localeGroup": "na-east",
+      "tcpPort": 36565,
+      "udpPort": 36585,
+      "xmx": "1G",
+      "cpuAffinity": "0-1",
+      "chunkFanoutDedupEnabled": true
+    },
+    {
+      "id": "proxy-b",
+      "hostId": "local-primary",
+      "localeGroup": "eu-west",
+      "tcpPort": 36566,
+      "udpPort": 36586,
+      "xmx": "1G",
+      "cpuAffinity": "2-3",
+      "chunkFanoutDedupEnabled": true
+    }
+  ],
+  "shards": [
+    {
+      "id": "shard-a",
+      "hostId": "local-primary",
+      "localeGroup": "na-east",
+      "tcpPort": 36571,
+      "udpPort": 36591,
+      "rconPort": 36601,
+      "joinProxyId": "proxy-a",
+      "xmx": "3G",
+      "cpuAffinity": "4-6",
+      "viewDistance": 8,
+      "simulationDistance": 6
+    },
+    {
+      "id": "shard-b",
+      "hostId": "local-primary",
+      "localeGroup": "na-east",
+      "tcpPort": 36572,
+      "udpPort": 36592,
+      "rconPort": 36602,
+      "joinProxyId": "proxy-a",
+      "xmx": "3G",
+      "cpuAffinity": "7-9",
+      "viewDistance": 8,
+      "simulationDistance": 6
+    },
+    {
+      "id": "shard-c",
+      "hostId": "local-primary",
+      "localeGroup": "eu-west",
+      "tcpPort": 36573,
+      "udpPort": 36593,
+      "rconPort": 36603,
+      "joinProxyId": "proxy-b",
+      "xmx": "3G",
+      "cpuAffinity": "10-12",
+      "viewDistance": 8,
+      "simulationDistance": 6
+    }
+  ],
+  "swarm": {
+    "hostId": "local-primary",
+    "cpuAffinity": "13-15",
+    "rampSteps": [250, 500, 750, 1000],
+    "scenarios": ["spread_survival", "border_crossing", "crowd_hotspot"],
+    "viewDistance": 6,
+    "seed": 20260601,
+    "stepDurationSec": 20,
+    "maxStableRttP95Ms": 250.0
+  },
+  "floor": {
+    "corePins": ["0-3", "0-7"],
+    "heaps": ["1G", "1536M", "2G"],
+    "arm64Optional": null
+  }
+}

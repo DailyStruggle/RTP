@@ -16,6 +16,10 @@
 // the rest of the project (Java 21) is unaffected. A Java 25 server can
 // load Java 21 bytecode from common / v1_20_R1 / v1_21_R1 in the same
 // shaded jar -- bytecode compatibility is forward-only.
+import net.fabricmc.loom.configuration.providers.minecraft.library.LibraryProcessor
+import net.fabricmc.loom.configuration.providers.minecraft.library.LibraryProcessorManager
+import net.fabricmc.loom.configuration.providers.minecraft.library.processors.LWJGL3UpgradeLibraryProcessor
+
 plugins {
     // Loom 1.15 splits its plugin IDs by obfuscation status: 26.1+ is
     // UNOBFUSCATED so it uses `net.fabricmc.fabric-loom` (no `mappings`
@@ -23,6 +27,30 @@ plugins {
     // IDs are for 1.21.11 and older. Version pinned in root settings.gradle
     // pluginManagement.plugins {} (project-wide bump on 2026-05-07).
     id 'net.fabricmc.fabric-loom'
+}
+
+// MC 26.2 lists `org.lwjgl:lwjgl:3.4.1:unsafe` (4 segments) with no bare 3-segment
+// `org.lwjgl:lwjgl:3.4.1`. Loom 1.15.5's LibraryContext#supportsJava19OrLater() rejects
+// `split.length != 3`, causing LWJGL3UpgradeLibraryProcessor to misfire and lock `org.lwjgl`
+// exclusively to Maven Central (hiding `org.lwjgl:lwjgl-freetype:3.4.1-mojang-2.15.0.3` on
+// libraries.minecraft.net). Suppress that processor here; MC 26.2 already ships LWJGL 3.4.1.
+loom {
+    libraryProcessors.set(
+        LibraryProcessorManager.DEFAULT_LIBRARY_PROCESSORS.collect { factory ->
+            { platform, context ->
+                def processor = factory.apply(platform, context)
+                if (processor instanceof LWJGL3UpgradeLibraryProcessor) {
+                    return new LibraryProcessor(platform, context) {
+                        @Override
+                        LibraryProcessor.ApplicationResult getApplicationResult() {
+                            return LibraryProcessor.ApplicationResult.DONT_APPLY
+                        }
+                    }
+                }
+                return processor
+            } as LibraryProcessorManager.LibraryProcessorFactory
+        }
+    )
 }
 
 ext {
@@ -55,14 +83,14 @@ dependencies {
     //     and is fully loadable from this Java 25 module's runtime.
     api project(':rtp-api')
     api project(':rtp-core')
-    api project(':commands-api')
+    api "io.github.leafcraftdev:commands-api:1.0.1"
     api project(':fabric:fabric-common')
     // ADR-009 step 4 -- unobf carrier of NM-typed common surfaces (FabricEffectsHandlerUnobf,
     // FabricRTP{World,Chunk,Player}Unobf). Edge is `api` because v26.x adapters call into
     // these types directly from Mojmap-typed shims (see V26_2_R1FabricVersionAdapter#installEffectsWiring).
     api project(':fabric:fabric-common-unobf')
     // See V26_2_R1FabricEffectDispatchers -- Loom-compiled effect dispatchers.
-    compileOnly project(':effects-api')
+    compileOnly "io.github.leafcraftdev:effects-api:1.0.0"
     // ADR-006 amendment 2026-05-09 -- unobf carrier of NM-typed effect runtime.
-    compileOnly project(':effects-api:effects-api-fabric-unobf')
+    compileOnly "io.github.leafcraftdev:effects-api-fabric-unobf:1.0.0"
 }

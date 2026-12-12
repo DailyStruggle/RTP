@@ -58,18 +58,37 @@ public final class RegionCacheKey {
    *     (region not yet fully bound) - callers should typically gate on world being non-null.
    */
   public static String cacheKey(RTPWorld<?> world, Shape<?> shape, VerticalAdjustor<?> vert) {
+    return cacheKey(world, shape, vert, false);
+  }
+
+  /**
+   * Compute the human-readable cache key suffix, incorporating per-region claim-check bypass state.
+   * When {@code skipClaimChecks} is {@code false} (the default), the hash is identical to
+   * {@link #cacheKey(RTPWorld, Shape, VerticalAdjustor)} so existing caches stay valid on upgrade.
+   */
+  public static String cacheKey(
+      RTPWorld<?> world, Shape<?> shape, VerticalAdjustor<?> vert, boolean skipClaimChecks) {
     long seed = (world != null) ? world.getSeed() : 0L;
     if (world == null || shape == null || vert == null) return Long.toString(seed);
-    return seed + "_" + sha256Hex12(canonicalize(world, shape, vert));
+    return seed + "_" + sha256Hex12(canonicalize(world, shape, vert, skipClaimChecks));
   }
 
   /**
    * Computes the 64-bit truncated hash key for database column storage.
    */
   public static long cacheKeyLong(RTPWorld<?> world, Shape<?> shape, VerticalAdjustor<?> vert) {
+    return cacheKeyLong(world, shape, vert, false);
+  }
+
+  /**
+   * Computes the 64-bit truncated hash key for database column storage, incorporating per-region
+   * claim-check bypass state so toggling {@code skipClaimChecks} invalidates cached DB entries.
+   */
+  public static long cacheKeyLong(
+      RTPWorld<?> world, Shape<?> shape, VerticalAdjustor<?> vert, boolean skipClaimChecks) {
     if (world == null) return 0L;
     if (shape == null || vert == null) return world.getSeed();
-    byte[] digest = sha256(canonicalize(world, shape, vert));
+    byte[] digest = sha256(canonicalize(world, shape, vert, skipClaimChecks));
     long v = 0L;
     for (int i = 0; i < 8; i++) {
       v = (v << 8) | (digest[i] & 0xFFL);
@@ -78,7 +97,8 @@ public final class RegionCacheKey {
   }
 
   /** Build the canonical, sorted, deterministic string used as hash input. */
-  private static String canonicalize(RTPWorld<?> world, Shape<?> shape, VerticalAdjustor<?> vert) {
+  private static String canonicalize(
+      RTPWorld<?> world, Shape<?> shape, VerticalAdjustor<?> vert, boolean skipClaimChecks) {
     StringBuilder sb = new StringBuilder(256);
     sb.append("v=").append(SCHEMA_VERSION).append(';');
     sb.append("seed=").append(world.getSeed()).append(';');
@@ -87,6 +107,9 @@ public final class RegionCacheKey {
     sb.append("vert.class=").append(vert.getClass().getName()).append(';');
     appendEnumMap(sb, "vert", vert.getData());
     appendSafetySnapshot(sb);
+    if (skipClaimChecks) {
+      sb.append("region.skipclaimchecks=true;");
+    }
     return sb.toString();
   }
 
