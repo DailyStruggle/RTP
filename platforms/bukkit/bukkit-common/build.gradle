@@ -30,7 +30,7 @@ if (!hasRtpCore) {
 
 dependencies {
     api "io.github.leafcraftdev:server-api:1.0.0"
-    api "io.github.leafcraftdev:anvil-api:1.0.4"
+    api "io.github.leafcraftdev:anvil-api:1.0.5"
     api "io.github.leafcraftdev:schematics-api:1.0.0"
     if (hasRtpCore) {
         api project(':rtp-api')

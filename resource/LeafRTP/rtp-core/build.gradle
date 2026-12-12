@@ -23,7 +23,7 @@ dependencies {
     // so every non-Bukkit platform adapter can reference them generically
     // instead of carrying a per-carrier copy. The reverse edge stays forbidden:
     // anvil-api must not depend on any RTP module.
-    api "io.github.leafcraftdev:anvil-api:1.0.4"
+    api "io.github.leafcraftdev:anvil-api:1.0.5"
     // bit-api -- generic built-in test contract (ADR-121); action config findings use it.
     api "io.github.leafcraftdev:bit-api:1.0.0"
     // yaml-api -- in-house zero-dependency YAML substrate (ADR-025), extracted

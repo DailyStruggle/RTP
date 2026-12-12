@@ -23,7 +23,7 @@ dependencies {
     api "io.github.leafcraftdev:units-api:1.0.1"
     api "io.github.leafcraftdev:tags-api:1.0.0"
     api "io.github.leafcraftdev:schematics-api:1.0.0"
-    api "io.github.leafcraftdev:anvil-api:1.0.4"
+    api "io.github.leafcraftdev:anvil-api:1.0.5"
     // metrics-api: the GUI-author SPI exposes runtime-health reads
     // (RTPAPI.getMetricsSnapshot / getRegionSamples) returning MetricsSnapshot
     // and FoliaRegionSample. metrics-api is a pure-Java, dependency-free SPI
