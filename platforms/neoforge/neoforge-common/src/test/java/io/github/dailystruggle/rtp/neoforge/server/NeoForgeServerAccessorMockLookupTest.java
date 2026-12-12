@@ -96,4 +96,27 @@ class NeoForgeServerAccessorMockLookupTest {
                     "RTP-96: NeoForgeServerAccessor must not convert log lines to raw ANSI escapes");
         }
     }
+
+    @Test
+    @DisplayName("MC 26.4: registerCommands resolves Commands#getDispatcher reflectively without direct linkage")
+    void registerCommandsQueuesWithoutDirectGetDispatcherLinkage() throws Exception {
+        NeoForgeServerAccessor accessor = new NeoForgeServerAccessor();
+        Object dummyRoot = new Object();
+        accessor.registerCommands(dummyRoot, "rtp", "wild");
+
+        String resource = NeoForgeServerAccessor.class.getName().replace('.', '/') + ".class";
+        java.net.URL url = NeoForgeServerAccessor.class.getClassLoader().getResource(resource);
+        if (url != null && "file".equals(url.getProtocol())) {
+            java.nio.file.Path classFile = java.nio.file.Paths.get(url.toURI());
+            String classBytes = new String(
+                    java.nio.file.Files.readAllBytes(classFile),
+                    java.nio.charset.StandardCharsets.ISO_8859_1);
+            assertTrue(classBytes.contains("resolveRuntimeDispatcher"),
+                    "NeoForgeServerAccessor must include resolveRuntimeDispatcher helper");
+            assertTrue(classBytes.contains("activeDispatcher"),
+                    "NeoForgeServerAccessor must retain activeDispatcher fallback from RegisterCommandsEvent");
+            assertTrue(classBytes.contains("java/lang/reflect/Method"),
+                    "NeoForgeServerAccessor must look up Commands#getDispatcher reflectively");
+        }
+    }
 }

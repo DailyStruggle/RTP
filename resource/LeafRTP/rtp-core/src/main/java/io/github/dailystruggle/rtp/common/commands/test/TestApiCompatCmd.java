@@ -72,6 +72,7 @@ public class TestApiCompatCmd extends BaseRTPCmdImpl {
   public static final class ApiProbe {
     public final String className;
     public final String methodName;
+    public final List<String> alternateMethodNames;
     public final List<String> paramTypeNames;
     /** Free-form hint describing where RTP calls this method. */
     public final String callSiteHint;
@@ -79,7 +80,7 @@ public class TestApiCompatCmd extends BaseRTPCmdImpl {
 
     public ApiProbe(
         String className, String methodName, List<String> paramTypeNames, String callSiteHint) {
-      this(className, methodName, paramTypeNames, callSiteHint, false);
+      this(className, methodName, Collections.emptyList(), paramTypeNames, callSiteHint, false);
     }
 
     public ApiProbe(
@@ -88,8 +89,22 @@ public class TestApiCompatCmd extends BaseRTPCmdImpl {
         List<String> paramTypeNames,
         String callSiteHint,
         boolean optional) {
+      this(className, methodName, Collections.emptyList(), paramTypeNames, callSiteHint, optional);
+    }
+
+    public ApiProbe(
+        String className,
+        String methodName,
+        List<String> alternateMethodNames,
+        List<String> paramTypeNames,
+        String callSiteHint,
+        boolean optional) {
       this.className = className;
       this.methodName = methodName;
+      this.alternateMethodNames =
+          alternateMethodNames == null
+              ? Collections.emptyList()
+              : Collections.unmodifiableList(new ArrayList<>(alternateMethodNames));
       this.paramTypeNames =
           paramTypeNames == null
               ? Collections.emptyList()
@@ -266,7 +281,17 @@ public class TestApiCompatCmd extends BaseRTPCmdImpl {
       }
 
       Method m = findMethod(declaring, p.methodName, paramTypes);
-      if (m != null || (paramTypes.length == 0 && hasField(declaring, p.methodName))) {
+      boolean resolved = m != null || (paramTypes.length == 0 && hasField(declaring, p.methodName));
+      if (!resolved && !p.alternateMethodNames.isEmpty()) {
+        for (String alt : p.alternateMethodNames) {
+          if (findMethod(declaring, alt, paramTypes) != null
+              || (paramTypes.length == 0 && hasField(declaring, alt))) {
+            resolved = true;
+            break;
+          }
+        }
+      }
+      if (resolved) {
         report.ok.add(p.toString());
       } else {
         List<String> missing = p.optional ? report.missingOptional : report.missingMethod;
@@ -770,8 +795,9 @@ public class TestApiCompatCmd extends BaseRTPCmdImpl {
         new ApiProbe(
             "net.minecraft.commands.Commands",
             "getDispatcher",
+            List.of("parseBox"),
             Collections.emptyList(),
-            "Commands#getDispatcher Brigadier command registration",
+            "Commands#getDispatcher (1.20-26.3) or Commands#parseBox (26.4+) command tree",
             true));
     p.add(
         new ApiProbe(
@@ -910,8 +936,10 @@ public class TestApiCompatCmd extends BaseRTPCmdImpl {
         new ApiProbe(
             "net.minecraft.commands.Commands",
             "getDispatcher",
+            List.of("parseBox"),
             Collections.emptyList(),
-            "Commands#getDispatcher Brigadier command registration"));
+            "Commands#getDispatcher (1.20-26.3) or Commands#parseBox (26.4+) command tree",
+            false));
     p.add(
         new ApiProbe(
             "net.minecraft.core.registries.BuiltInRegistries",

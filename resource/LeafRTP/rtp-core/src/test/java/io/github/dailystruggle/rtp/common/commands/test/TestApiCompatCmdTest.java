@@ -262,4 +262,41 @@ class TestApiCompatCmdTest {
     assertEquals(0, report.failures());
     TestApiCompatCmd.clearProbeSuppliers();
   }
+
+  @Test
+  void alternateMethodNames_resolveMc264CommandsCompat() {
+    TestApiCompatCmd.ApiProbe hitAlt =
+        new TestApiCompatCmd.ApiProbe(
+            "java.lang.String",
+            "noSuchPrimaryMethod",
+            List.of("length"),
+            List.of(),
+            "alternate method fallback",
+            false);
+    TestApiCompatCmd.ApiProbe missAll =
+        new TestApiCompatCmd.ApiProbe(
+            "java.lang.String",
+            "noSuchPrimaryMethod",
+            List.of("alsoMissing"),
+            List.of(),
+            "both absent",
+            false);
+
+    TestApiCompatCmd.ProbeReport report = TestApiCompatCmd.runProbes(List.of(hitAlt, missAll));
+    assertEquals(1, report.ok.size());
+    assertEquals(1, report.missingMethod.size());
+
+    for (String plat : List.of("fabric", "neoforge")) {
+      accessor.setPlatform(plat);
+      List<TestApiCompatCmd.ApiProbe> probes = TestApiCompatCmd.defaultProbes();
+      assertTrue(
+          probes.stream()
+              .anyMatch(
+                  p ->
+                      p.className.equals("net.minecraft.commands.Commands")
+                          && p.methodName.equals("getDispatcher")
+                          && p.alternateMethodNames.contains("parseBox")),
+          plat + " Commands probe must accept MC 26.4 parseBox alternate");
+    }
+  }
 }

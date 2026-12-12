@@ -1647,13 +1647,7 @@ public final class TeleportPipelineTask extends RTPRunnable implements Trackable
             + " handledInFlight=" + handledInFlight.get()
             + " thread=" + Thread.currentThread().getName());
     cleanupPreActions.forEach(consumer -> consumer.accept(this));
-    // Deliver the public-API completion outcome exactly once. Cleanup is the unique
-    // terminal phase for every code path (success, cancel, exception, GC sweep), so
-    // firing here guarantees an RTPAPI.teleport future never hangs (REQ-RTP-S-004).
-    // No-op for teleports not initiated through the public API.
     if (this.teleportData != null) {
-      this.teleportData.fireOnComplete();
-      this.teleportData.onComplete = null;
       if (this.teleportData.sender != null) {
         this.teleportData.sender = this.teleportData.sender.toPureData();
       }
@@ -1700,6 +1694,14 @@ public final class TeleportPipelineTask extends RTPRunnable implements Trackable
       }
       if (this.teleportData != null && this.teleportData.nextTask == this) {
         this.teleportData.nextTask = null;
+      }
+      // Deliver the public-API completion outcome exactly once AFTER untracking
+      // TeleportData/trackingId, releasing chunk reservations, and clearing
+      // in-flight counters so callers waking on RTPAPI.teleport's future never
+      // observe unreleased resources (REQ-RTP-S-002, REQ-RTP-S-004).
+      if (this.teleportData != null) {
+        this.teleportData.fireOnComplete();
+        this.teleportData.onComplete = null;
       }
     }
   }

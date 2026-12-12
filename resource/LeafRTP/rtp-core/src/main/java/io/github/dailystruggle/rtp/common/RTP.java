@@ -120,19 +120,27 @@ public class RTP {
   public static TreeCommand baseCommand;
   public static AtomicBoolean reloading = new AtomicBoolean(false);
 
-  private static final java.util.concurrent.atomic.AtomicReference<Set<String>> AIR_BLOCKS_CACHE =
-      new java.util.concurrent.atomic.AtomicReference<>(Collections.emptySet());
+  private record AirBlocksSnapshot(
+      Configs configInstance,
+      Object rawValue,
+      Map<String, Set<String>> tagSnapshot,
+      Set<String> normalized) {}
+
+  private static final java.util.concurrent.atomic.AtomicReference<AirBlocksSnapshot> AIR_BLOCKS_CACHE =
+      new java.util.concurrent.atomic.AtomicReference<>(null);
 
   /**
    * Returns the reconciled configured air blocks set from {@code BlocksKeys.airBlocks}.
    */
   public static Set<String> getAirBlocks() {
-    Set<String> cached = AIR_BLOCKS_CACHE.get();
+    AirBlocksSnapshot cachedSnap = AIR_BLOCKS_CACHE.get();
+    Set<String> cached = (cachedSnap != null) ? cachedSnap.normalized() : Collections.emptySet();
     try {
-      if (ActiveConfigs.get() == null) return cached;
-      Object value = ActiveConfigs.get().getConfigValue(
+      Configs active = ActiveConfigs.get();
+      if (active == null) return cached;
+      Object value = active.getConfigValue(
           io.github.dailystruggle.rtp.common.configuration.enums.BlocksKeys.airBlocks,
-          new ArrayList<>());
+          Collections.emptyList());
       if (!(value instanceof Collection<?> coll)) return cached;
       Map<String, Set<String>> tagSnapshot = Collections.emptyMap();
       if (RTPRuntime.serverAccessor() != null) {
@@ -143,6 +151,12 @@ public class RTP {
           CoreFallbackCbitCounters.recordConfigLookupDegraded("RTP.getAirBlocks.blockTagSnapshot", e);
         }
       }
+      if (cachedSnap != null
+          && cachedSnap.configInstance() == active
+          && cachedSnap.rawValue() == value
+          && cachedSnap.tagSnapshot() == tagSnapshot) {
+        return cachedSnap.normalized();
+      }
       Set<String> raw = new HashSet<>();
       for (Object o : coll) {
         String token = (o == null) ? "" : o.toString().trim();
@@ -151,8 +165,9 @@ public class RTP {
         if (members != null) raw.addAll(members);
         else raw.add(token);
       }
-      Set<String> reconciled = io.github.dailystruggle.anvil.PaletteIdentifierNormalizer.normalizeAll(raw);
-      AIR_BLOCKS_CACHE.set(reconciled);
+      Set<String> reconciled =
+          Collections.unmodifiableSet(io.github.dailystruggle.anvil.PaletteIdentifierNormalizer.normalizeAll(raw));
+      AIR_BLOCKS_CACHE.set(new AirBlocksSnapshot(active, value, tagSnapshot, reconciled));
       return reconciled;
     } catch (RuntimeException e) {
       CoreFallbackCbitCounters.recordConfigLookupDegraded("RTP.getAirBlocks", e);
@@ -198,7 +213,7 @@ public class RTP {
    */
   public static boolean reload() {
     reloading.set(true);
-    AIR_BLOCKS_CACHE.set(Collections.emptySet());
+    AIR_BLOCKS_CACHE.set(null);
     try {
       if (ActiveConfigs.get() == null) return false;
       return ActiveConfigs.get().reload();
