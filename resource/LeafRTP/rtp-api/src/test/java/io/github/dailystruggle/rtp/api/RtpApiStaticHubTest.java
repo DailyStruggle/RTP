@@ -45,6 +45,7 @@ class RtpApiStaticHubTest {
 
   @AfterEach
   void tearDown() {
+    RTPAPI.closeColumnProbeCoalescer();
     RTPAPI.serverAccessor = originalServerAccessor;
     ServerAccessors.set(originalCommonServerAccessor);
     RTPAPI.serverId = originalServerId;
@@ -376,5 +377,111 @@ class RtpApiStaticHubTest {
         });
 
     assertThrows(UnsupportedOperationException.class, hooks::claimBoundaries);
+  }
+
+  @Test
+  @DisplayName("columnProbeCoalescer lifecycle, replacement, close, and blockingIoExecutor fallbacks (S-002, S-005)")
+  void testColumnProbeCoalescerLifecycleAndExecutorResolution() {
+    RTPAPI.closeColumnProbeCoalescer();
+    // Idempotent close when no coalescer is installed.
+    RTPAPI.closeColumnProbeCoalescer();
+
+    // 1. No serverAccessor and no ServerAccessors -> throws IllegalStateException.
+    RTPAPI.serverAccessor = null;
+    ServerAccessors.set(null);
+    assertThrows(IllegalStateException.class, RTPAPI::columnProbeCoalescer);
+
+    // 2. serverAccessor returns non-null blockingIoExecutor -> creates coalescer and caches it.
+    java.util.concurrent.Executor directExec = Runnable::run;
+    RTPServerAccessor accessorWithExec = (RTPServerAccessor) java.lang.reflect.Proxy.newProxyInstance(
+        getClass().getClassLoader(),
+        new Class<?>[]{RTPServerAccessor.class},
+        (proxy, method, args) -> {
+          if (method.getName().equals("blockingIoExecutor")) return directExec;
+          if (method.isDefault()) return java.lang.reflect.InvocationHandler.invokeDefault(proxy, method, args);
+          return null;
+        });
+    RTPAPI.serverAccessor = accessorWithExec;
+    // Exercise default invalidateWorldCache no-op on RTPServerAccessor.
+    accessorWithExec.invalidateWorldCache("world");
+
+    io.github.dailystruggle.anvil.ColumnProbeCoalescer first = RTPAPI.columnProbeCoalescer();
+    assertNotNull(first);
+    assertFalse(first.isClosed());
+    assertSame(first, RTPAPI.columnProbeCoalescer(), "active coalescer must be reused on fast path");
+
+    // 3. Closing the cached instance directly triggers lazy recreation on next access.
+    first.close();
+    assertTrue(first.isClosed());
+    io.github.dailystruggle.anvil.ColumnProbeCoalescer recreated = RTPAPI.columnProbeCoalescer();
+    assertNotNull(recreated);
+    assertFalse(recreated.isClosed());
+    assertTrue(recreated != first);
+
+    // 4. setColumnProbeCoalescer: setting same instance does not close it; setting different closes previous.
+    RTPAPI.setColumnProbeCoalescer(recreated);
+    assertFalse(recreated.isClosed());
+    io.github.dailystruggle.anvil.ColumnProbeCoalescer custom =
+        io.github.dailystruggle.anvil.AnvilPrefilter.createColumnProbeCoalescer(directExec);
+    RTPAPI.setColumnProbeCoalescer(custom);
+    assertTrue(recreated.isClosed(), "previous coalescer must be closed on replacement");
+    assertSame(custom, RTPAPI.columnProbeCoalescer());
+
+    // 5. closeColumnProbeCoalescer closes and clears active coalescer.
+    RTPAPI.closeColumnProbeCoalescer();
+    assertTrue(custom.isClosed());
+
+    // 6. Fallback to ServerAccessors.blockingIoExecutor() when accessor returns null or throws IllegalStateException.
+    ServerAccessor fallbackCommon = (ServerAccessor) java.lang.reflect.Proxy.newProxyInstance(
+        getClass().getClassLoader(),
+        new Class<?>[]{ServerAccessor.class},
+        (proxy, method, args) -> {
+          if (method.getName().equals("blockingIoExecutor")) return directExec;
+          if (method.isDefault()) return java.lang.reflect.InvocationHandler.invokeDefault(proxy, method, args);
+          return null;
+        });
+    ServerAccessors.set(fallbackCommon);
+
+    RTPServerAccessor accessorNullExec = (RTPServerAccessor) java.lang.reflect.Proxy.newProxyInstance(
+        getClass().getClassLoader(),
+        new Class<?>[]{RTPServerAccessor.class},
+        (proxy, method, args) -> null);
+    RTPAPI.serverAccessor = accessorNullExec;
+    io.github.dailystruggle.anvil.ColumnProbeCoalescer fromNullFallback = RTPAPI.columnProbeCoalescer();
+    assertNotNull(fromNullFallback);
+    RTPAPI.closeColumnProbeCoalescer();
+
+    RTPServerAccessor accessorThrowingExec = (RTPServerAccessor) java.lang.reflect.Proxy.newProxyInstance(
+        getClass().getClassLoader(),
+        new Class<?>[]{RTPServerAccessor.class},
+        (proxy, method, args) -> {
+          if (method.getName().equals("blockingIoExecutor")) {
+            throw new IllegalStateException("shutting down");
+          }
+          return null;
+        });
+    RTPAPI.serverAccessor = accessorThrowingExec;
+    io.github.dailystruggle.anvil.ColumnProbeCoalescer fromThrowFallback = RTPAPI.columnProbeCoalescer();
+    assertNotNull(fromThrowFallback);
+    RTPAPI.setColumnProbeCoalescer(null);
+    assertTrue(fromThrowFallback.isClosed());
+  }
+
+  @Test
+  @DisplayName("RTPWorld.probeChunkSquare default delegates to RTPAPI.columnProbeCoalescer and RTPRunnable.setCancelled(false)")
+  void testWorldProbeChunkSquareAndRunnableSetCancelledFalse() {
+    RTPAPI.setColumnProbeCoalescer(
+        io.github.dailystruggle.anvil.AnvilPrefilter.createColumnProbeCoalescer(Runnable::run));
+    RTPWorld<?> world = new StubWorld();
+    CompletableFuture<String> probed = world.probeChunkSquare(0, 0, 0, 64, sq -> "ok");
+    assertNotNull(probed);
+    assertNull(probed.join(), "world without anvil folder resolves null");
+
+    io.github.dailystruggle.rtp.common.tasks.RTPRunnable task =
+        new io.github.dailystruggle.rtp.common.tasks.RTPRunnable(() -> {}, 0L);
+    task.setCancelled(false);
+    assertFalse(task.isCancelled());
+    task.setCancelled(true);
+    assertTrue(task.isCancelled());
   }
 }

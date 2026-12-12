@@ -62,6 +62,16 @@ Entries in the *Open* section are ordered by **priority** (highest first): runti
 - **Impact:** Native compilation of `resource/LeafVideo/native/lcv_codec_system_plugins.c` fails in `:leaf-video:compileAndRunNativeGate1` and `:resource:LeafVideo:compileNativeAccel`.
 - **Suggested next step:** In `lcv_vlc_demux_open`, open `psz_file` with `fopen(psz_file, "rb")`, determine `file_size` via `fseeko`/`ftello`, allocate `sb_offs`/`sb_lens`/`sb_ks` up to `LCV_MAX_SCAN_SUPERBLOCKS`, call the 7-argument `lcv_sys_index_file_superblocks(fp, (uint64_t)fsz, sb_offs, sb_lens, sb_ks, hdr0, LCV_MAX_SCAN_SUPERBLOCKS)`, and parse `w`, `h`, `fps_num`, `fps_den` from `hdr0` + `lcv_sys_resolve_tracks_or_obs_fps`.
 
+### 2026-12-11 — `PlaceholderProvider` `requirePermission` / `override` world-context fallback ignores `MultiConfigParser<WorldKeys>`
+
+- **Severity:** Medium
+- **Status:** Open
+- **Discovered during:** PR #63 SonarCloud `java:S1854` cleanup (`PlaceholderProvider.java`)
+- **Location:** `resource/LeafRTP/rtp-core/src/main/java/io/github/dailystruggle/rtp/common/placeholders/PlaceholderProvider.java` lines 1078–1096 (`requirePermission`, `override`) and `Configs#getConfigValue` (`Configs.java:179`)
+- **Symptom / hypothesis:** Commit `4db7186104` replaced `parser.getConfigValue(WorldKeys.*, ...)` with `ActiveConfigs.get().getConfigValue(WorldKeys.*, ...)`, leaving `worlds`/`parser` unused. Because `WorldKeys` is stored in `multiConfigParserMap` as a `MultiConfigParser<WorldKeys>` rather than a `ConfigParser`, `Configs#getConfigValue` does not match `fv instanceof ConfigParser<?>` and always returns the hardcoded fallback (`false` / `"[0]"`).
+- **Impact:** In world-only placeholder context (no active `RegionContext.region()`), `[requirePermission]` always resolves to `"false"` and `[override]` always resolves to world index `0` instead of the world's configured values in `definitions/worlds/<world>.yml`.
+- **Suggested next step:** Resolve the per-world `ConfigParser<WorldKeys>` via `MultiConfigParser<WorldKeys>` with null-guards on `worlds` and `parser`, read `parser.getConfigValue(WorldKeys.requirePermission, false)` / `parser.getConfigValue(WorldKeys.override, "[0]")`, and add a regression test in `PlaceholderProviderTest`.
+
 ### 2026-12-10 — `resource/LeafDesk/` missing from `scripts/pre_push_guard.py` private markers
 
 - **Severity:** Medium
@@ -221,15 +231,15 @@ Entries in the *Open* section are ordered by **priority** (highest first): runti
 - **Impact:** Running `scripts/tests/test_build_front_pages.py` fails 1 of 57 tests on that outdated negative assertion while `build_front_pages.py --all` passes cleanly.
 - **Suggested next step:** Update `test_adr126_release_workflows_and_support_bot_manifest` in `scripts/tests/test_build_front_pages.py` to expect `leafsleuth:` alongside the other published products.
 
-### 2026-12-10 - `TieredChunkReadRouter#probeColdDiskOrFallback` uses `thenCompose` instead of `thenComposeAsync` on `asyncIoExecutor`
+### 2026-12-11 - `Wave2AdrCompletionTest#backpressurePacesGenerationRateWithoutShrinkingSendDistance` flakes when test JVM heap >= 85%
 
 - **Severity:** Low
 - **Status:** Open
-- **Discovered during:** GoldLeaf Milestone 4 `GoldLeafTestSuite` verification (`LcaChunkResidencyCacheTest#tieredRouterRoutesTier0Tier1Tier3OffThreadAndFallback`)
-- **Location:** `GoldLeaf/folia-server/src/main/java/dev/leafcraft/goldleaf/scheduler/TieredChunkReadRouter.java` line 310
-- **Symptom / hypothesis:** `CompletableFuture.supplyAsync(..., asyncIoExecutor).thenCompose(coldFrame -> ...)` executes `coldDiskReader.apply(coldFrame)` on the calling thread (`Test worker`) whenever `supplyAsync` completes before `thenCompose` attaches, intermittently tripping the `assertEquals("goldleaf-test-io", ioThreadName.get())` assertion in `LcaChunkResidencyCacheTest`.
-- **Impact:** Intermittent unit test flake and potential inline execution of `coldDiskReader` on caller thread when a cold read completes immediately.
-- **Suggested next step:** Replace `.thenCompose(...)` with `.thenComposeAsync(..., asyncIoExecutor)` (or invoke `coldDiskReader.apply(coldFrame)` inside the `supplyAsync` lambda on `asyncIoExecutor`).
+- **Discovered during:** `GoldLeafTestSuite` verification after streaming default promotion
+- **Location:** `GoldLeaf/folia-server/src/test/java/dev/leafcraft/goldleaf/Wave2AdrCompletionTest.java` lines 73–99
+- **Symptom / hypothesis:** `backpressurePacesGenerationRateWithoutShrinkingSendDistance` evaluates `AdaptiveChunkGenBackpressure.DEFAULT` against live test-JVM heap occupancy; if prior tests in the same JUnit worker temporarily push live heap `>= 0.85` (`chunkGenHeapHardRatio`), `evaluateOrDefault` legitimately returns `0L`, tripping `assertTrue(pacedMaxGens >= 1L && pacedMaxGens < 16L)`.
+- **Impact:** Occasional non-deterministic failure in `GoldLeafTestSuite` under heavy JUnit JVM heap usage (passes cleanly on fresh `--rerun-tasks` run).
+- **Suggested next step:** Construct an isolated `AdaptiveChunkGenBackpressure` with a deterministic heap-occupancy supplier (e.g., `() -> 0.50D`) or test against the deterministic constructor instead of live `Runtime` heap in `Wave2AdrCompletionTest`.
 
 <!-- Append new entries above this comment, ordered by priority (highest severity first). Resolved entries are deleted, not archived. -->
 

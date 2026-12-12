@@ -411,4 +411,50 @@ class AsyncTaskProcessingTest {
         assertTrue(AsyncTaskProcessing.lastPulseCompletedNanos() != 0L);
         assertEquals(BitHealth.HEALTHY, PipelineCbitCounters.report().health());
     }
+
+    @Test
+    @Timeout(value = 5, unit = TimeUnit.SECONDS)
+    @DisplayName("REQ-RTP-S-004: VirtualMachineError in runPulse is logged, rethrown, and still clears pulseActive")
+    void run_rethrowsVirtualMachineErrorAndClearsPulseActive() {
+        Region base = newRegion("vmErrorRegion");
+        Region broken = new Region("vmErrorRegion", base.getSettings()) {
+            @Override
+            public void execute(long allottedTime) {
+                throw new OutOfMemoryError("simulated oom");
+            }
+        };
+        ActiveSelection.get().permRegionLookup.put("vmErrorRegion", broken);
+
+        accessor.logMessages.clear();
+        assertThrows(OutOfMemoryError.class, () -> new AsyncTaskProcessing(Long.MAX_VALUE).run());
+        assertFalse(AsyncTaskProcessing.isPulseActive(), "pulseActive must clear even on VirtualMachineError");
+        assertTrue(
+                accessor.logMessages.stream().anyMatch(m -> m.contains("SEVERE:") && m.contains("Uncaught error in async pulse")));
+    }
+
+    @Test
+    @Timeout(value = 5, unit = TimeUnit.SECONDS)
+    @DisplayName("formatStallMessage handles null owner and deep stack truncation, and shift helpers are safe when idle")
+    void stallMessageEdgeBranchesAndIdleShiftGuards() throws Exception {
+        // Idle shift calls should be safe no-ops (started == 0 / prev == 0).
+        AsyncTaskProcessing.shiftPulseStartForTesting(1_000L);
+        AsyncTaskProcessing.shiftLastStallWarnForTesting(1_000L);
+
+        java.lang.reflect.Method fmt = AsyncTaskProcessing.class.getDeclaredMethod(
+                "formatStallMessage", long.class, Thread.class);
+        fmt.setAccessible(true);
+
+        String unknownOwner = (String) fmt.invoke(null, TimeUnit.SECONDS.toNanos(6), null);
+        assertTrue(unknownOwner.contains("owner=<unknown>)"), unknownOwner);
+
+        String deepMsg = invokeFormatAtDepth(fmt, 25);
+        assertTrue(deepMsg.contains("more frames)"), "deep stack should include truncation footer: " + deepMsg);
+    }
+
+    private static String invokeFormatAtDepth(java.lang.reflect.Method fmt, int depth) throws Exception {
+        if (depth <= 0) {
+            return (String) fmt.invoke(null, TimeUnit.SECONDS.toNanos(7), Thread.currentThread());
+        }
+        return invokeFormatAtDepth(fmt, depth - 1);
+    }
 }

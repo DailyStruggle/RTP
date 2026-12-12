@@ -919,7 +919,7 @@ final class PregenTask implements Runnable {
                     }
                     if (state.verbose) {
                         state.failMap.get(FailTypes.vert)
-                                .compute("biome=", (s, a) -> (a == null) ? 1L : ++a);
+                                .compute("biome=", (s, a) -> (a == null) ? 1L : a + 1L);
                     }
                     recordOutcome("vert/no-stand-y");
                     continueInline(this::rescheduleNextAttempt);
@@ -940,7 +940,7 @@ final class PregenTask implements Runnable {
                 if (state.maxAttempts < state.maxAttemptsCeiling) state.maxAttempts++;
                 if (state.verbose) {
                     state.failMap.get(FailTypes.prefilterBiome)
-                            .compute("biome=" + ub, (s, a) -> (a == null) ? 1L : ++a);
+                            .compute("biome=" + ub, (s, a) -> (a == null) ? 1L : a + 1L);
                 }
                 recordOutcome("prefilterBiome/" + ub);
                 continueInline(this::rescheduleNextAttempt);
@@ -957,7 +957,7 @@ final class PregenTask implements Runnable {
                 if (state.maxAttempts < state.maxAttemptsCeiling) state.maxAttempts++;
                 if (state.verbose) {
                     state.failMap.get(FailTypes.prefilterBlock)
-                            .compute("block=" + ub, (s, a) -> (a == null) ? 1L : ++a);
+                            .compute("block=" + ub, (s, a) -> (a == null) ? 1L : a + 1L);
                 }
                 recordOutcome("prefilterBlock/" + ub);
                 continueInline(this::rescheduleNextAttempt);
@@ -1026,7 +1026,7 @@ final class PregenTask implements Runnable {
         if (state.maxAttempts < state.maxAttemptsCeiling) state.maxAttempts++;
         if (state.verbose) {
             String why = "steep=" + v.steep() + "/" + v.measured() + (v.planeKnown() && !v.ruleRejects() ? " plane" : "");
-            state.failMap.get(FailTypes.prefilterTerrain).compute(why, (s, a) -> (a == null) ? 1L : ++a);
+            state.failMap.get(FailTypes.prefilterTerrain).compute(why, (s, a) -> (a == null) ? 1L : a + 1L);
         }
         recordOutcome("prefilterTerrain/steep dirs=" + v.steep() + "/" + v.measured());
         if (v.full() && state.shape instanceof MemoryShape) {
@@ -1091,7 +1091,7 @@ final class PregenTask implements Runnable {
             if (isPredicateConstrained) {
                 if (state.verbose) {
                     state.failMap.get(FailTypes.ungenerated)
-                            .compute("reason=prunedUngeneratedPredicate", (s, a) -> (a == null) ? 1L : ++a);
+                            .compute("reason=prunedUngeneratedPredicate", (s, a) -> (a == null) ? 1L : a + 1L);
                 }
                 recordOutcome("ungenerated/prunedUngeneratedPredicate chunk=(" + cx + "," + cz + ")");
                 continueInline(this::rescheduleNextAttempt);
@@ -1150,7 +1150,7 @@ final class PregenTask implements Runnable {
             if (ex != null) {
                 if (state.verbose) {
                     state.failMap.get(FailTypes.timeout)
-                            .compute("reason=generationThrottledTimeout", (s, a) -> (a == null) ? 1L : ++a);
+                            .compute("reason=generationThrottledTimeout", (s, a) -> (a == null) ? 1L : a + 1L);
                 }
                 recordOutcome("timeout/generationThrottledTimeout chunk=(" + cx + "," + cz + ")");
                 completeDeferred();
@@ -1209,7 +1209,7 @@ final class PregenTask implements Runnable {
                                         + ex.getClass().getSimpleName() + ": " + ex.getMessage());
                         if (state.verbose) {
                             state.failMap.get(FailTypes.nullChunk)
-                                    .compute("reason=ticketFailed", (s, a) -> (a == null) ? 1L : ++a);
+                                    .compute("reason=ticketFailed", (s, a) -> (a == null) ? 1L : a + 1L);
                         }
                         recordOutcome("nullChunk/ticketFailed");
                         continueInline(this::rescheduleNextAttempt);
@@ -1218,7 +1218,7 @@ final class PregenTask implements Runnable {
                     if (chunk == null) {
                         if (state.verbose) {
                             state.failMap.get(FailTypes.nullChunk)
-                                    .compute("reason=asyncLoadNull", (s, a) -> (a == null) ? 1L : ++a);
+                                    .compute("reason=asyncLoadNull", (s, a) -> (a == null) ? 1L : a + 1L);
                         }
                         recordOutcome("nullChunk/asyncLoadNull chunk=(" + cx + "," + cz + ")");
                         continueInline(this::rescheduleNextAttempt);
@@ -1264,7 +1264,7 @@ final class PregenTask implements Runnable {
                                 + "); rejecting candidate.");
                 if (state.verbose) {
                     state.failMap.get(FailTypes.timeout)
-                            .compute("reason=ticketApplyTimeout", (s, a) -> (a == null) ? 1L : ++a);
+                            .compute("reason=ticketApplyTimeout", (s, a) -> (a == null) ? 1L : a + 1L);
                 }
                 recordOutcome("timeout/ticketApplyTimeout");
                 closeIfPresent(reservation);
@@ -1309,7 +1309,7 @@ final class PregenTask implements Runnable {
                         } else {
                             if (state.verbose) {
                                 state.failMap.get(FailTypes.nullChunk)
-                                        .compute("reason=staleChunkBeforeVert", (s, a) -> (a == null) ? 1L : ++a);
+                                        .compute("reason=staleChunkBeforeVert", (s, a) -> (a == null) ? 1L : a + 1L);
                             }
                             recordOutcome("nullChunk/staleChunkBeforeVert chunk=(" + cx + "," + cz + ")");
                             RTPRuntime.serverAccessor().getScheduler().runTaskAsynchronously(this::rescheduleNextAttempt);
@@ -1353,7 +1353,7 @@ final class PregenTask implements Runnable {
             if (live == null || !state.world.isChunkLoaded(cx, cz)) {
                 if (state.verbose) {
                     state.failMap.get(FailTypes.nullChunk)
-                            .compute("reason=staleAfterDispatch", (s, a) -> (a == null) ? 1L : ++a);
+                            .compute("reason=staleAfterDispatch", (s, a) -> (a == null) ? 1L : a + 1L);
                 }
                 recordOutcome("nullChunk/staleAfterDispatch chunk=(" + cx + "," + cz + ")");
                 closeIfPresent(reservation);
@@ -1379,7 +1379,7 @@ final class PregenTask implements Runnable {
             }
             if (state.verbose) {
                 state.failMap.get(FailTypes.vert)
-                        .compute("biome=", (s, a) -> (a == null) ? 1L : ++a);
+                        .compute("biome=", (s, a) -> (a == null) ? 1L : a + 1L);
             }
             recordOutcome("vert/no-stand-y");
             closeIfPresent(reservation);
@@ -1403,7 +1403,7 @@ final class PregenTask implements Runnable {
             if (state.verbose) {
                 String cb = currBiome;
                 state.failMap.get(FailTypes.biome)
-                        .compute("biome=" + cb, (s, a) -> (a == null) ? 1L : ++a);
+                        .compute("biome=" + cb, (s, a) -> (a == null) ? 1L : a + 1L);
             }
             recordOutcome("biome/" + currBiome);
             closeIfPresent(reservation);
@@ -1473,7 +1473,7 @@ final class PregenTask implements Runnable {
                                         + state.world.name() + " center=(" + cx + "," + cz + ")): " + ex);
                         if (state.verbose) {
                             state.failMap.get(FailTypes.nullChunk)
-                                    .compute("reason=neighborNull", (s, a) -> (a == null) ? 1L : ++a);
+                                    .compute("reason=neighborNull", (s, a) -> (a == null) ? 1L : a + 1L);
                         }
                         recordOutcome("nullChunk/neighborNull-allOf");
                         closeIfPresent(reservation);
@@ -1510,7 +1510,7 @@ final class PregenTask implements Runnable {
                     if (!ok) {
                         if (state.verbose) {
                             state.failMap.get(FailTypes.nullChunk)
-                                    .compute("reason=neighborNull", (s, a) -> (a == null) ? 1L : ++a);
+                                    .compute("reason=neighborNull", (s, a) -> (a == null) ? 1L : a + 1L);
                         }
                         recordOutcome("nullChunk/neighborNull-cacheMiss");
                         closeIfPresent(reservation);
@@ -1601,7 +1601,7 @@ final class PregenTask implements Runnable {
                 if (c1 == null) {
                     if (state.verbose) {
                         state.failMap.get(FailTypes.nullChunk)
-                                .compute("reason=neighborNull", (s, a) -> (a == null) ? 1L : ++a);
+                                .compute("reason=neighborNull", (s, a) -> (a == null) ? 1L : a + 1L);
                     }
                     pass = false;
                     break safetyCheck;
@@ -1621,7 +1621,7 @@ final class PregenTask implements Runnable {
                 final int fx = finalX, fy = finalY, fz = finalZ;
                 state.failMap.get(FailTypes.safety)
                         .compute("location=(" + fx + "," + fy + "," + fz + ")",
-                                (s, a) -> (a == null) ? 1L : ++a);
+                                (s, a) -> (a == null) ? 1L : a + 1L);
             }
             recordOutcome("safety/unsafeBlock (" + finalX + "," + finalY + "," + finalZ + ")");
             if (state.shape instanceof MemoryShape) {
@@ -1719,7 +1719,7 @@ final class PregenTask implements Runnable {
         }
         if (state.verbose) {
             String why = "steep=" + v.steep() + "/" + v.measured() + (v.planeKnown() && !v.ruleRejects() ? " plane" : "");
-            state.failMap.get(FailTypes.terrain).compute(why, (s, a) -> (a == null) ? 1L : ++a);
+            state.failMap.get(FailTypes.terrain).compute(why, (s, a) -> (a == null) ? 1L : a + 1L);
         }
         recordOutcome("terrain/steep (" + fx + "," + fy + "," + fz + ") dirs=" + v.steep() + "/" + v.measured());
         if (v.full() && state.shape instanceof MemoryShape) {
@@ -1752,7 +1752,7 @@ final class PregenTask implements Runnable {
                             final int fx = finalX, fy = finalY, fz = finalZ;
                             state.failMap.get(FailTypes.safetyExternal)
                                     .compute("location=(" + fx + "," + fy + "," + fz + ")[verifier=" + className + "]",
-                                            (s, a) -> (a == null) ? 1L : ++a);
+                                            (s, a) -> (a == null) ? 1L : a + 1L);
                         }
                         recordOutcome("safetyExternal[" + className + "] ex=" + (verEx == null ? "null" : verEx.getClass().getSimpleName()));
                         if (state.shape instanceof MemoryShape) {

@@ -437,7 +437,7 @@ public class OnEventTeleports implements Listener {
 
     playerMoveDistances.putIfAbsent(player.getUniqueId(), 0D);
     playerMoveDistances.compute(
-        player.getUniqueId(), (uuid, aDouble) -> aDouble += from.distance(to));
+        player.getUniqueId(), (uuid, aDouble) -> aDouble + from.distance(to));
     double distance = playerMoveDistances.get(player.getUniqueId());
     if (distance
         < configParser.getNumber(ConfigKeys.cancelDistance, Double.MAX_VALUE).doubleValue()) return;

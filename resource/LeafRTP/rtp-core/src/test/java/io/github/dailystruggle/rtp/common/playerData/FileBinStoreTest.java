@@ -83,4 +83,103 @@ class FileBinStoreTest {
     assertFalse(oldFile.exists());
     assertTrue(recentFile.exists());
   }
+
+  @Test
+  @DisplayName("FileBinStore exposes staged pending saves until flushed and preserves newer staged records")
+  void testPendingSaveStagingAndIdentityEviction(@TempDir File tempDir) {
+    FileBinStore store = new FileBinStore(tempDir, 60_000L, 120_000L);
+    UUID uuid = UUID.randomUUID();
+    long now = System.currentTimeMillis();
+
+    TeleportData older = new TeleportData();
+    older.sender = new PureDataRTPCommandSender(uuid, "Player", 60_000L, 0L, Collections.emptySet());
+    older.time = now - 5_000L;
+    older.targetRegionName = "default";
+    older.completed = true;
+
+    TeleportData newer = new TeleportData();
+    newer.sender = new PureDataRTPCommandSender(uuid, "Player", 60_000L, 0L, Collections.emptySet());
+    newer.time = now;
+    newer.targetRegionName = "nether";
+    newer.completed = true;
+
+    store.stagePendingSave(older);
+    assertSame(older, store.getPendingSave(uuid));
+    assertSame(older, store.load(uuid));
+
+    // Staging a newer record supersedes the older one; staging older again must not regress it.
+    store.stagePendingSave(newer);
+    store.stagePendingSave(older);
+    assertSame(newer, store.getPendingSave(uuid));
+
+    // Flushing older must not remove newer from pendingSaves (identity removal).
+    store.save(older);
+    assertSame(newer, store.getPendingSave(uuid));
+
+    // Flushing newer clears pendingSaves and persists to disk.
+    store.save(newer);
+    assertNull(store.getPendingSave(uuid));
+    TeleportData loaded = store.load(uuid);
+    assertNotNull(loaded);
+    assertEquals(now, loaded.time);
+    assertEquals("nether", loaded.targetRegionName);
+  }
+
+  @Test
+  @DisplayName("FileBinStore clearPendingSave releases staged record by identity only")
+  void testClearPendingSave(@TempDir File tempDir) {
+    FileBinStore store = new FileBinStore(tempDir, 60_000L, 120_000L);
+    UUID uuid = UUID.randomUUID();
+    long now = System.currentTimeMillis();
+
+    TeleportData first = new TeleportData();
+    first.sender = new PureDataRTPCommandSender(uuid, "Player", 60_000L, 0L, Collections.emptySet());
+    first.time = now;
+
+    TeleportData second = new TeleportData();
+    second.sender = new PureDataRTPCommandSender(uuid, "Player", 60_000L, 0L, Collections.emptySet());
+    second.time = now + 100L;
+
+    store.stagePendingSave(first);
+    store.stagePendingSave(second);
+    store.clearPendingSave(first);
+    assertSame(second, store.getPendingSave(uuid));
+
+    store.clearPendingSave(second);
+    assertNull(store.getPendingSave(uuid));
+  }
+
+  @Test
+  @DisplayName("FileBinStore load returns highest-timestamp record even when saves append out of order")
+  void testOutOfOrderSaveInSameBinKeepsNewestTimestamp(@TempDir File tempDir) {
+    long binWidth = 60_000L;
+    long retention = 120_000L;
+    FileBinStore store = new FileBinStore(tempDir, binWidth, retention);
+
+    UUID uuid = UUID.randomUUID();
+    long binStart = (System.currentTimeMillis() / binWidth) * binWidth;
+    long olderTime = binStart + 1_000L;
+    long newerTime = binStart + 2_000L;
+
+    TeleportData newer = new TeleportData();
+    newer.sender = new PureDataRTPCommandSender(uuid, "Player", 60_000L, 0L, Collections.emptySet());
+    newer.time = newerTime;
+    newer.targetRegionName = "new_region";
+    newer.completed = true;
+
+    TeleportData older = new TeleportData();
+    older.sender = new PureDataRTPCommandSender(uuid, "Player", 60_000L, 0L, Collections.emptySet());
+    older.time = olderTime;
+    older.targetRegionName = "old_region";
+    older.completed = true;
+
+    // Write newer first, then older into the exact same bin file.
+    store.save(newer);
+    store.save(older);
+
+    TeleportData loaded = store.load(uuid);
+    assertNotNull(loaded);
+    assertEquals(newerTime, loaded.time);
+    assertEquals("new_region", loaded.targetRegionName);
+  }
 }
