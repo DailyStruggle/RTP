@@ -3,6 +3,7 @@ plugins {
     // Shared plugin versions live in gradle/libs.versions.toml (version catalog).
     alias(libs.plugins.shadow) apply false
     alias(libs.plugins.spotless)
+    alias(libs.plugins.pitest) apply false
     alias(libs.plugins.japicmp) apply false
     alias(libs.plugins.cyclonedx) apply false
     alias(libs.plugins.sonar)
@@ -1394,6 +1395,84 @@ subprojects {
                     property 'sonar.coverage.jacoco.xmlReportPaths', jacocoReport.absolutePath
                 }
             }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Upfront CI dependency resolution (single-writer cache warming).
+// Registered per-project so Gradle 9 holds each project's exclusive lock while
+// resolving its own configurations without compiling local subprojects, letting
+// parallel CI jobs restore one shared cache read-only (HTTP 429 mitigation).
+// ---------------------------------------------------------------------------
+allprojects {
+    tasks.register('resolveAllDependencies') {
+        group = 'help'
+        description = "Resolves all external dependencies of ${project.path} to warm the Gradle cache."
+        doLast {
+            int resolvedConfigs = 0
+            int resolvedFiles = 0
+            int optionalSkipped = 0
+            List<String> hardFailures = []
+
+            def configs = project.configurations.findAll { it.canBeResolved }.sort { it.name }
+            configs.each { Configuration cfg ->
+                // Skip non-downloadable consumable/outgoing configurations and
+                // Fabric Loom's optional decompiler/development-only classpaths.
+                if (cfg.name.endsWith('Elements') || cfg.name.contains('Outgoing')
+                        || cfg.name.endsWith('DecompilerClasspath')) {
+                    optionalSkipped++
+                    return
+                }
+                try {
+                    def view = cfg.incoming.artifactView {
+                        lenient = true
+                        componentFilter { id ->
+                            !(id instanceof org.gradle.api.artifacts.component.ProjectComponentIdentifier)
+                        }
+                    }
+                    def artifacts = view.artifacts
+                    resolvedFiles += artifacts.artifactFiles.files.size()
+                    resolvedConfigs++
+                    artifacts.failures.each { Throwable failure ->
+                        def cur = failure
+                        while (cur != null) {
+                            def cm = (cur.message ?: '')
+                            if (cm.contains('429') || cm.contains('Too Many Requests')
+                                    || cm.contains('Read timed out') || cm.contains('Connect timed out')) {
+                                hardFailures << "${project.path}:${cfg.name}: ${cm}"
+                                break
+                            }
+                            cur = cur.cause
+                        }
+                    }
+                } catch (Exception e) {
+                    def cur = e
+                    boolean transport = false
+                    while (cur != null) {
+                        def cm = (cur.message ?: '')
+                        if (cm.contains('429') || cm.contains('Too Many Requests')
+                                || cm.contains('Read timed out') || cm.contains('Connect timed out')) {
+                            hardFailures << "${project.path}:${cfg.name}: ${cm}"
+                            transport = true
+                            break
+                        }
+                        cur = cur.cause
+                    }
+                    if (!transport) {
+                        optionalSkipped++
+                        logger.info("resolveAllDependencies: skipped ${project.path}:${cfg.name} (${e.class.simpleName}: ${e.message})")
+                    }
+                }
+            }
+
+            if (!hardFailures.isEmpty()) {
+                throw new GradleException(
+                        "resolveAllDependencies(${project.path}) encountered ${hardFailures.size()} transport/rate-limit failure(s):\n"
+                                + hardFailures.take(10).collect { "  - ${it}" }.join('\n')
+                )
+            }
+            logger.info("resolveAllDependencies(${project.path}): resolved ${resolvedFiles} external artifact references across ${resolvedConfigs} configurations (${optionalSkipped} skipped).")
         }
     }
 }
