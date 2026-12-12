@@ -28,10 +28,14 @@ import io.github.dailystruggle.rtp.common.selection.region.selectors.memory.shap
 import io.github.dailystruggle.rtp.common.selection.region.selectors.memory.shapes.enums.GenericMemoryShapeParams;
 import io.github.dailystruggle.rtp.common.selection.region.selectors.shapes.Shape;
 import io.github.dailystruggle.rtp.common.selection.worldborder.WorldBorder;
+import io.github.dailystruggle.server.api.ManagedBlockingIoExecutor;
+import io.github.dailystruggle.server.api.TaskScheduler;
 import java.io.File;
+import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.Executor;
 import java.util.function.Function;
 import java.util.logging.Level;
 import java.util.stream.Collectors;
@@ -492,10 +496,14 @@ public abstract class AbstractFoliaServerAccessor implements RTPServerAccessor {
       playerLifecycleHook =
           new io.github.dailystruggle.rtp.bukkitplatform.server.BukkitPlayerLifecycleHook();
   private boolean playerLifecycleHookRegistered = false;
+  private final ManagedBlockingIoExecutor blockingIoExecutor =
+      new ManagedBlockingIoExecutor("LeafFolia");
 
   @Override
   @GlobalRegionThread
   public void stop() {
+    io.github.dailystruggle.rtp.common.runtime.RTPRuntime.closeColumnProbeCoalescer();
+    shutdownBlockingIo(Duration.ofSeconds(5));
     for (RTPWorld<?> rtpWorld : worldMap.values()) {rtpWorld.forgetChunks();}
     nativeWorldBorderCache.clear();
   }
@@ -510,6 +518,7 @@ public abstract class AbstractFoliaServerAccessor implements RTPServerAccessor {
   @GlobalRegionThread
   public void start(Object plugin) {
     this.plugin = plugin;
+    blockingIoExecutor.reopen();
     if (plugin instanceof Plugin foliaPlugin && !playerLifecycleHookRegistered) {
       playerLifecycleHook.register(foliaPlugin);
       playerLifecycleHookRegistered = true;
@@ -565,6 +574,21 @@ public abstract class AbstractFoliaServerAccessor implements RTPServerAccessor {
   @Override
   public io.github.dailystruggle.rtp.api.scheduling.RTPScheduler getScheduler() { // @AnyThread - returns stored field
     return io.github.dailystruggle.rtp.common.runtime.RTPRuntime.scheduler();
+  }
+
+  @Override
+  public Optional<TaskScheduler> scheduler() { // @AnyThread - returns stored scheduler if installed
+    return Optional.ofNullable(getScheduler());
+  }
+
+  @Override
+  public Executor blockingIoExecutor() { // @AnyThread - returns lifecycle-managed blocking I/O pool
+    return blockingIoExecutor;
+  }
+
+  @Override
+  public boolean shutdownBlockingIo(Duration timeout) { // @AnyThread - synchronized lifecycle drain
+    return blockingIoExecutor.shutdownAndDrain(timeout);
   }
 
   @Override
