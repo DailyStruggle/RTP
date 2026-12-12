@@ -1117,6 +1117,32 @@ public final class NeoForgeServerAccessor
         }
     }
     private final List<CommandRegistrationEntry> pendingCommandRegistrations = new ArrayList<>();
+    private com.mojang.brigadier.CommandDispatcher<net.minecraft.commands.CommandSourceStack> activeDispatcher;
+
+    @SuppressWarnings("unchecked")
+    private com.mojang.brigadier.CommandDispatcher<net.minecraft.commands.CommandSourceStack> resolveRuntimeDispatcher() {
+        if (server != null) {
+            net.minecraft.commands.Commands commands = server.getCommands();
+            if (commands != null) {
+                for (java.lang.reflect.Method m : commands.getClass().getMethods()) {
+                    if ("getDispatcher".equals(m.getName()) && m.getParameterCount() == 0) {
+                        try {
+                            Object d = m.invoke(commands);
+                            if (d instanceof com.mojang.brigadier.CommandDispatcher<?> cd) {
+                                return (com.mojang.brigadier.CommandDispatcher<net.minecraft.commands.CommandSourceStack>) cd;
+                            }
+                        } catch (ReflectiveOperationException t) {
+                            PlatformHookBitComponent.recordWorldHookDegraded(
+                                    "NeoForgeServerAccessor#registerCommands", t);
+                            log(Level.WARNING, "[RTP][NeoForge] Reflective Commands#getDispatcher lookup failed: " + t.getMessage());
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+        return activeDispatcher;
+    }
 
     @Override
     public void registerCommands(Object rootCommand, String... aliases) {
@@ -1125,10 +1151,14 @@ public final class NeoForgeServerAccessor
             pendingCommandRegistrations.add(new CommandRegistrationEntry(rootCommand, aliases));
             if (server != null) {
                 try {
-                    io.github.dailystruggle.rtp.neoforge.commands.NeoForgeCommandRegistrar
-                        .register(server.getCommands().getDispatcher(), rootCommand, aliases);
-                    for (net.minecraft.server.level.ServerPlayer player : server.getPlayerList().getPlayers()) {
-                        server.getCommands().sendCommands(player);
+                    com.mojang.brigadier.CommandDispatcher<net.minecraft.commands.CommandSourceStack> dispatcher =
+                        resolveRuntimeDispatcher();
+                    if (dispatcher != null) {
+                        io.github.dailystruggle.rtp.neoforge.commands.NeoForgeCommandRegistrar
+                            .register(dispatcher, rootCommand, aliases);
+                        for (net.minecraft.server.level.ServerPlayer player : server.getPlayerList().getPlayers()) {
+                            server.getCommands().sendCommands(player);
+                        }
                     }
                 } catch (RuntimeException | LinkageError t) {
                     PlatformHookBitComponent.recordWorldHookDegraded(
@@ -1147,6 +1177,7 @@ public final class NeoForgeServerAccessor
     public void registerToDispatcher(com.mojang.brigadier.CommandDispatcher<net.minecraft.commands.CommandSourceStack> dispatcher) {
         if (dispatcher == null) return;
         synchronized (this) {
+            this.activeDispatcher = dispatcher;
             if (pendingCommandRegistrations.isEmpty()) {
                 // Default fallback if no command trees were registered yet: build default /rtp
                 io.github.dailystruggle.rtp.neoforge.commands.NeoForgeCommandRegistrar.register(dispatcher);

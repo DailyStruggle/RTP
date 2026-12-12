@@ -308,4 +308,39 @@ class ReqRtpS002PipelineLeakAssertionTest {
     assertEquals(0, MemoryTracker.trackedCount(),
         "MemoryTracker must return to 0 after GC sweep cleans up stalled pipeline");
   }
+
+  @Test
+  @Timeout(value = 5, unit = TimeUnit.SECONDS)
+  @DisplayName("REQ-RTP-S-002: TeleportData onComplete fires only after MemoryTracker.untrack completes")
+  void onCompleteObservesZeroTrackedTeleportDataEntries() {
+    assertEquals(0, MemoryTracker.trackedCount());
+
+    java.util.concurrent.atomic.AtomicInteger trackedDuringCallback =
+        new java.util.concurrent.atomic.AtomicInteger(-1);
+    TeleportData data = new TeleportData();
+    data.sender = player;
+    data.targetRegion = region;
+    MemoryTracker.track(data, "TeleportData-" + player.uuid(), 120_000L);
+    data.onComplete = td -> trackedDuringCallback.set(
+        MemoryTracker.trackedCountByLabel("TeleportData-" + player.uuid()));
+    TeleportSessions.current().latestTeleportData.put(player.uuid(), data);
+
+    GenerationContext ctx = new GenerationContext(player, player, null);
+    TeleportPipelineTask task = new TeleportPipelineTask(ctx, region);
+    data.nextTask = task;
+
+    task.run();
+
+    assertEquals(0, trackedDuringCallback.get(),
+        "onComplete callback must observe 0 tracked TeleportData entries (no TEST_TELEPORT_TRACKER_LEAK race)");
+  }
+
+  @Test
+  @DisplayName("REQ-RTP-S-005: RTP.getAirBlocks caches normalized set until reload")
+  void getAirBlocksReturnsCachedInstanceUntilReload() {
+    io.github.dailystruggle.rtp.common.RTP.reload();
+    java.util.Set<String> first = io.github.dailystruggle.rtp.common.RTP.getAirBlocks();
+    java.util.Set<String> second = io.github.dailystruggle.rtp.common.RTP.getAirBlocks();
+    assertSame(first, second, "Repeated RTP.getAirBlocks() calls must hit the cached set without re-normalizing");
+  }
 }
