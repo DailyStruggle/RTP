@@ -6,19 +6,35 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import io.github.dailystruggle.anvil.ColumnProbeCoalescer;
+import io.github.dailystruggle.rtp.api.RTPAPI;
 import io.github.dailystruggle.rtp.api.entity.RTPCommandSender;
 import io.github.dailystruggle.rtp.api.entity.RTPPlayer;
+import io.github.dailystruggle.rtp.api.scheduling.RTPScheduler;
+import io.github.dailystruggle.rtp.api.server.RTPServerAccessor;
 import io.github.dailystruggle.rtp.common.mock.MockPlayerRegistry;
 import io.github.dailystruggle.rtp.common.mock.RuntimeMockRTPPlayer;
+import io.github.dailystruggle.rtp.common.runtime.RTPRuntime;
+import io.github.dailystruggle.server.api.ManagedBlockingIoExecutor;
+import io.github.dailystruggle.server.api.ServerAccessor;
+import io.github.dailystruggle.server.api.ServerAccessors;
 import java.lang.reflect.Field;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
 import org.bukkit.Bukkit;
 import org.bukkit.Server;
 import org.bukkit.entity.Player;
+import org.bukkit.plugin.Plugin;
+import org.bukkit.plugin.PluginManager;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -113,6 +129,79 @@ class FoliaServerAccessorMockLookupTest {
         }
       };
       assertEquals(26, custom.getServerIntVersion(), "Expected intVersion 26 for " + ver);
+    }
+  }
+
+  @Test
+  @DisplayName("REQ-RTP-S-002/S-005 - Folia accessor provides ManagedBlockingIoExecutor and resolves columnProbeCoalescer")
+  void foliaAccessorProvidesBlockingIoExecutorAndColumnProbeCoalescer() throws Exception {
+    RTPServerAccessor prevApiAccessor = RTPAPI.serverAccessor;
+    ServerAccessor prevGlobalAccessor = ServerAccessors.get();
+    RTPScheduler prevScheduler = RTPRuntime.scheduler();
+    PluginManager pluginManager = mock(PluginManager.class);
+    when(server.getPluginManager()).thenReturn(pluginManager);
+    Plugin plugin = mock(Plugin.class);
+    try {
+      RTPAPI.closeColumnProbeCoalescer();
+      RTPRuntime.setScheduler(null);
+      RTPAPI.serverAccessor = accessor;
+      ServerAccessors.set(accessor);
+
+      Executor exec = accessor.blockingIoExecutor();
+      assertNotNull(exec, "Folia accessor must provide a blocking I/O executor");
+      assertTrue(
+          exec instanceof ManagedBlockingIoExecutor,
+          "Expected ManagedBlockingIoExecutor, got " + exec.getClass().getName());
+
+      CompletableFuture<String> workerThreadName = new CompletableFuture<>();
+      exec.execute(() -> workerThreadName.complete(Thread.currentThread().getName()));
+      String name = workerThreadName.get(5, TimeUnit.SECONDS);
+      assertTrue(name.startsWith("LeafFolia-"), "Expected LeafFolia worker thread, got " + name);
+
+      ColumnProbeCoalescer coalescer = RTPAPI.columnProbeCoalescer();
+      assertNotNull(coalescer);
+      assertFalse(coalescer.isClosed());
+
+      // stop() closes the coalescer and drains/shuts down the blocking I/O executor (S-002/S-004).
+      accessor.stop();
+      assertTrue(coalescer.isClosed(), "stop() must close RTPAPI.columnProbeCoalescer()");
+      assertThrows(
+          RejectedExecutionException.class,
+          () -> exec.execute(() -> {}),
+          "Stopped blocking I/O executor must reject new submissions");
+
+      // start(plugin) reopens the blocking I/O executor cleanly for plugin reloads.
+      accessor.start(plugin);
+      CompletableFuture<Boolean> reopened = new CompletableFuture<>();
+      exec.execute(() -> reopened.complete(Boolean.TRUE));
+      assertTrue(reopened.get(5, TimeUnit.SECONDS));
+
+      ColumnProbeCoalescer freshCoalescer = RTPAPI.columnProbeCoalescer();
+      assertNotNull(freshCoalescer);
+      assertFalse(freshCoalescer.isClosed());
+      assertNotSame(coalescer, freshCoalescer);
+    } finally {
+      accessor.stop();
+      RTPAPI.closeColumnProbeCoalescer();
+      RTPRuntime.setScheduler(prevScheduler);
+      RTPAPI.serverAccessor = prevApiAccessor;
+      ServerAccessors.set(prevGlobalAccessor);
+    }
+  }
+
+  @Test
+  @DisplayName("REQ-RTP-S-006 - Folia accessor exposes installed RTPScheduler via ServerAccessor#scheduler()")
+  void foliaAccessorExposesInstalledScheduler() {
+    RTPScheduler prevScheduler = RTPRuntime.scheduler();
+    RTPScheduler mockScheduler = mock(RTPScheduler.class);
+    try {
+      RTPRuntime.setScheduler(null);
+      assertEquals(Optional.empty(), accessor.scheduler());
+
+      RTPRuntime.setScheduler(mockScheduler);
+      assertEquals(Optional.of(mockScheduler), accessor.scheduler());
+    } finally {
+      RTPRuntime.setScheduler(prevScheduler);
     }
   }
 }
