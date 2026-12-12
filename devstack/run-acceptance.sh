@@ -554,16 +554,16 @@ test_killmidflight() {
 }
 
 wait_rcon_ready() {
-  # Poll a service's container log until Paper/itzg reports the RCON listener is
-  # up ('RCON running on 0.0.0.0:25575'), bounded by WaitSeconds. Returns 0 once
-  # the listener is open (rcon-cli can connect), 1 on timeout. Closes the race
-  # where the harness dispatches rcon-cli before the server has finished booting
-  # and opened port 25575 (connection refused).
+  # Probe live RCON readiness via `rcon-cli list`, bounded by WaitSeconds.
+  # Polling the live RCON port instead of grepping a fixed log tail avoids two
+  # failure modes: (1) chatty servers scrolling the startup 'RCON running on'
+  # line past --tail=400, and (2) matching a stale pre-kill line while a
+  # container is still rebooting after test_killmidflight.
   local svc="$1" deadline
   deadline=$(( $(date +%s) + WaitSeconds ))
   echo "[rtptest] waiting for RCON on $svc (budget: ${WaitSeconds}s; first boot generates worlds, can take 1-3 min)..."
   while [ "$(date +%s)" -lt "$deadline" ]; do
-    if (cd "$scriptDir" && docker compose logs --tail=400 --no-log-prefix "$svc" 2>/dev/null | grep -qF 'RCON running on'); then
+    if (cd "$scriptDir" && docker compose exec -T "$svc" rcon-cli list >/dev/null 2>&1); then
       return 0
     fi
     sleep 3
@@ -594,7 +594,10 @@ test_rtptest() {
     rconOut="$(cd "$scriptDir" && docker compose exec -T "$svc" rcon-cli rtp test accessor 2>&1)" || true
     deadline=$(( $(date +%s) + 30 )); verdict=""
     while [ "$(date +%s)" -lt "$deadline" ]; do
-      verdict="$(cd "$scriptDir" && docker compose logs --tail=200 --no-log-prefix "$svc" 2>/dev/null | grep -F '[RTP test/accessor] pass=' | tail -n1)"
+      verdict="$(cd "$scriptDir" && docker compose logs --tail=600 --no-log-prefix "$svc" 2>/dev/null | grep -F '[RTP test/accessor] pass=' | tail -n1)"
+      if [ -z "$verdict" ]; then
+        verdict="$(printf '%s\n' "$rconOut" | grep -F '[RTP test/accessor] pass=' | tail -n1)"
+      fi
       [ -n "$verdict" ] && break
       sleep 2
     done
