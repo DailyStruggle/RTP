@@ -61,5 +61,5 @@ dependencies {
     // FabricRTPWorld#probeChunkColumn so the ScanTask refill loop can serve
     // most candidates without a synchronous tick-thread chunk generation.
     // See rtp-fabric-ADR-005-anvil-prefilter-parity.md.
-    api "io.github.leafcraftdev:anvil-api:1.0.4"
+    api "io.github.leafcraftdev:anvil-api:1.0.5"
 }

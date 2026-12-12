@@ -95,7 +95,7 @@ dependencies {
     // ADR-016 — anvil pre-filter. Platform-neutral .mca decoder; same .mca
     // substrate as Fabric (NEOFORGE_NOTES.md section 3), reused unchanged.
     if (hasRtpCore) {
-        api "io.github.leafcraftdev:anvil-api:1.0.4"
+        api "io.github.leafcraftdev:anvil-api:1.0.5"
     }
     testImplementation 'com.mojang:brigadier:1.2.9'
 }
