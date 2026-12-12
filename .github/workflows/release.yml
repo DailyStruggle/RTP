@@ -98,10 +98,12 @@ jobs:
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "Releasing LeafRTP version: ${VERSION} (tag v${VERSION})"
 
-      - name: Set up JDK 21
+      - name: Set up JDK 21 and 25
         uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
-          java-version: '21'
+          java-version: |
+            21
+            25
           distribution: 'temurin'
           cache: gradle
 

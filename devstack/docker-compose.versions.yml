@@ -48,6 +48,8 @@ services:
       MEMORY: 3G
       TYPE: PAPER
       VERSION: "26.4"
+      # Paper 26.4 builds are currently published on PaperMC's ALPHA channel.
+      PAPER_CHANNEL: experimental
     ports:
       - "127.0.0.1:25595:25565"
     volumes:
