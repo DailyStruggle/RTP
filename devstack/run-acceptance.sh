@@ -140,7 +140,7 @@ declare -a LOG_PIDS=()
 show_log_streams() {
   # Headless analogue of the .ps1 per-service GUI windows: stream each service's
   # `docker compose logs -f` into a per-run file in the background.
-  local services=(redis proxy-a proxy-b lobby-a lobby-b backend-a backend-b backend-c)
+  local services=(redis proxy-a proxy-b lobby-a lobby-b backend-a backend-b backend-c backend-d)
   echo "[logs] streaming per-service docker logs into $RunLogDir/<service>.log"
   local svc
   for svc in "${services[@]}"; do
@@ -350,7 +350,7 @@ show_full_service_logs() {
   local lines="${1:-200}" svc body
   echo ""
   echo "[heartbeat] ==== FULL LOG DUMP (last $lines lines per service) ===="
-  for svc in redis backend-a backend-b backend-c lobby-a lobby-b proxy-a proxy-b; do
+  for svc in redis backend-a backend-b backend-c backend-d lobby-a lobby-b proxy-a proxy-b; do
     body="$(cd "$scriptDir" && docker compose logs --tail="$lines" --no-log-prefix "$svc" 2>/dev/null)"
     [ -n "$body" ] || body='(no logs)'
     echo ""; echo "[heartbeat] ---- $svc (last $lines lines) ----"; echo "$body"
@@ -363,7 +363,7 @@ show_heartbeat_diagnostics() {
   local elapsed="$1" svc
   echo ""; echo "[heartbeat] ---- diagnostic snapshot at ${elapsed}s ----"
   echo "[heartbeat] container states:"; container_liveness
-  for svc in backend-a backend-b backend-c lobby-a lobby-b proxy-a proxy-b; do
+  for svc in backend-a backend-b backend-c backend-d lobby-a lobby-b proxy-a proxy-b; do
     echo "[heartbeat] last log lines for ${svc}:"
     echo "    $(recent_log_tail "$svc" 4)"
   done

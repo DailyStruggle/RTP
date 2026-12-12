@@ -50,7 +50,7 @@ services:
     # the process runs as the same uid that already owns the host files.
     environment:
       TYPE: VELOCITY
-      MEMORY: 512M
+      MEMORY: ${DEVSTACK_PROXY_MEMORY:-512M}
       SKIP_CHOWN: "TRUE"
       RTP_NET_SECRET: ${RTP_NET_SECRET:?set RTP_NET_SECRET in .env}
     ports:
@@ -71,7 +71,7 @@ services:
     image: itzg/mc-proxy:java25
     environment:
       TYPE: VELOCITY
-      MEMORY: 512M
+      MEMORY: ${DEVSTACK_PROXY_MEMORY:-512M}
       SKIP_CHOWN: "TRUE"
       RTP_NET_SECRET: ${RTP_NET_SECRET:?set RTP_NET_SECRET in .env}
     ports:
@@ -94,12 +94,11 @@ services:
       EULA: "TRUE"
       TYPE: PAPER
       VERSION: "1.21.11"
-      # Devstack backends run with 6G heap: Paper 1.21.11 + RTP-Pro + remap cache
-      # routinely peak at 2-3G during world-gen on the first run, and tighter
-      # caps (1G) caused OOM-driven GC thrash that pushed first-boot heartbeat
-      # past the harness budget. 6G sits in the 4-8G band tested locally and
-      # leaves headroom for /rtp pre-fill bursts without bloating host RAM.
-      MEMORY: 6G
+      # Devstack backends default to 1G initial / 6G max heap locally (and can
+      # be capped via DEVSTACK_BACKEND_*_MEMORY on 16 GiB CI runners so 4
+      # backends + 2 lobbies + 2 proxies never overcommit host RAM at boot).
+      INIT_MEMORY: ${DEVSTACK_BACKEND_INIT_MEMORY:-1G}
+      MAX_MEMORY: ${DEVSTACK_BACKEND_MAX_MEMORY:-6G}
       ONLINE_MODE: "FALSE"        # proxies front auth; backends trust forwarding-secret
       # OPS: comma-separated list of player names or UUIDs to seed into ops.json
       # on container start. itzg/minecraft-server reads this and writes ops.json
@@ -224,8 +223,9 @@ services:
       EULA: "TRUE"
       TYPE: PAPER
       VERSION: "1.21.11"
-      # Lobbies do no world-gen and no /rtp pre-fill; 2G is plenty.
-      MEMORY: 2G
+      # Lobbies do no world-gen and no /rtp pre-fill; 2G max is plenty.
+      INIT_MEMORY: ${DEVSTACK_LOBBY_INIT_MEMORY:-512M}
+      MAX_MEMORY: ${DEVSTACK_LOBBY_MAX_MEMORY:-2G}
       ONLINE_MODE: "FALSE"
       # Lobbies run in creative mode so demos can visually distinguish a
       # lobby (creative, flight, instant block break) from a backend
@@ -289,7 +289,8 @@ services:
       EULA: "TRUE"
       TYPE: PAPER
       VERSION: "1.21.11"
-      MEMORY: 2G
+      INIT_MEMORY: ${DEVSTACK_LOBBY_INIT_MEMORY:-512M}
+      MAX_MEMORY: ${DEVSTACK_LOBBY_MAX_MEMORY:-2G}
       ONLINE_MODE: "FALSE"
       # See lobby-a: creative mode for demo differentiation from backends.
       MODE: creative
@@ -348,8 +349,9 @@ services:
       EULA: "TRUE"
       TYPE: FOLIA
       VERSION: "1.21.11"
-      # See backend-a: 6G heap for first-boot world-gen + RTP pre-fill headroom.
-      MEMORY: 6G
+      # See backend-a: lazy initial heap + configurable max for CI runners.
+      INIT_MEMORY: ${DEVSTACK_BACKEND_INIT_MEMORY:-1G}
+      MAX_MEMORY: ${DEVSTACK_BACKEND_MAX_MEMORY:-6G}
       ONLINE_MODE: "FALSE"
       # See backend-a OPS note. Same var, applied to both backends so whichever
       # backend the proxy routes you to first will have you op.
@@ -411,7 +413,8 @@ services:
       EULA: "TRUE"
       TYPE: FABRIC
       VERSION: "1.21.11"
-      MEMORY: 6G
+      INIT_MEMORY: ${DEVSTACK_BACKEND_INIT_MEMORY:-1G}
+      MAX_MEMORY: ${DEVSTACK_BACKEND_MAX_MEMORY:-6G}
       ONLINE_MODE: "FALSE"
       OPS: ${OPS:-}
       OVERRIDE_OPS: "TRUE"
@@ -450,7 +453,8 @@ services:
       EULA: "TRUE"
       TYPE: NEOFORGE
       VERSION: "1.21.1"
-      MEMORY: 6G
+      INIT_MEMORY: ${DEVSTACK_BACKEND_INIT_MEMORY:-1G}
+      MAX_MEMORY: ${DEVSTACK_BACKEND_MAX_MEMORY:-6G}
       ONLINE_MODE: "FALSE"
       OPS: ${OPS:-}
       OVERRIDE_OPS: "TRUE"

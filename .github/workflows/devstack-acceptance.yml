@@ -99,6 +99,13 @@ jobs:
         env:
           WAIT_SECONDS: ${{ github.event.inputs.wait_seconds || '240' }}
           SCENARIO: ${{ github.event.inputs.scenario || 'all' }}
+          # Size the 8-JVM stack to fit inside ubuntu-latest (16 GiB RAM):
+          # 2x256M proxies + 2x1280M lobbies + 4x2560M backends = 3.3 GiB init / 13.0 GiB max.
+          DEVSTACK_PROXY_MEMORY: 256M
+          DEVSTACK_LOBBY_INIT_MEMORY: 384M
+          DEVSTACK_LOBBY_MAX_MEMORY: 1280M
+          DEVSTACK_BACKEND_INIT_MEMORY: 512M
+          DEVSTACK_BACKEND_MAX_MEMORY: 2560M
         run: |
           cd devstack
           ./run-acceptance.sh --scenario "$SCENARIO" --wait-seconds "$WAIT_SECONDS"
