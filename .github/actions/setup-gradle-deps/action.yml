@@ -125,14 +125,16 @@ runs:
           local max_attempts=4
           local backoff=15
           local log_file
+          local rc
           log_file="$(mktemp)"
           while true; do
             echo "[warm-deps] attempt ${attempt}/${max_attempts}: $*"
-            if "$@" 2>&1 | tee "$log_file"; then
+            rc=0
+            "$@" 2>&1 | tee "$log_file" || rc=$?
+            if [ "$rc" -eq 0 ]; then
               rm -f "$log_file"
               return 0
             fi
-            local rc=${PIPESTATUS[0]}
             if [ "$attempt" -lt "$max_attempts" ] && grep -qiE '429|Too Many Requests|Read timed out|Connect timed out|Connection reset' "$log_file"; then
               echo "[warm-deps] transient HTTP 429/network error (rc=${rc}); backing off ${backoff}s before retry..."
               sleep "$backoff"
