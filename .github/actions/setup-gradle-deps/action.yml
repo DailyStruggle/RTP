@@ -1,0 +1,186 @@
+name: 'Setup JDK & Shared Gradle Dependency Cache'
+description: 'Detects and caches Gradle/Maven/Fabric/NeoForge dependencies once upfront so parallel CI jobs restore read-only without triggering HTTP 429 rate limits.'
+
+inputs:
+  mode:
+    description: >
+      Cache mode:
+        - warm-only: upfront detector/warmer job (lookup-only fast-path on exact hit; warms + saves once on miss).
+        - restore: read-only restore for downstream parallel jobs (zero cache writes).
+        - ensure: single-job workflow mode (restores onto disk; warms + saves once only on exact miss).
+    required: false
+    default: 'restore'
+  java-version:
+    description: 'Java version(s) passed to actions/setup-java (newline-separated for multiple toolchains).'
+    required: false
+    default: |
+      21
+      25
+  warm-reduced-jdk21:
+    description: 'Also warm the reduced JDK-21 graph (-PexcludeJdk25 -PexcludeNeoforge, pinning Loom 1.15.5) on cache miss.'
+    required: false
+    default: 'true'
+
+outputs:
+  cache-hit:
+    description: 'Whether an exact match for the dependency fingerprint key was found before warming.'
+    value: ${{ steps.lookup.outputs.cache-hit || steps.restore-main.outputs.cache-hit || 'false' }}
+  cache-key:
+    description: 'Content-addressed dependency cache key.'
+    value: ${{ steps.key.outputs.primary }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Compute dependency cache key
+      id: key
+      shell: bash
+      env:
+        HASH: ${{ hashFiles('**/build.gradle', '**/build.gradle.kts', 'settings.gradle', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', 'gradle.properties') }}
+        RUNNER_OS_NAME: ${{ runner.os }}
+      run: |
+        PRIMARY="gradle-deps-v1-${RUNNER_OS_NAME}-${HASH}"
+        PREFIX="gradle-deps-v1-${RUNNER_OS_NAME}-"
+        echo "primary=${PRIMARY}" >> "$GITHUB_OUTPUT"
+        echo "prefix=${PREFIX}" >> "$GITHUB_OUTPUT"
+        echo "Dependency cache key: ${PRIMARY}"
+
+    # Fast-path detection for dedicated upfront prepare-cache jobs (`warm-only`):
+    # checks whether the exact cache key already exists without downloading ~2 GiB.
+    - name: Detect existing dependency cache (lookup-only)
+      id: lookup
+      if: inputs.mode == 'warm-only'
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+      with:
+        path: |
+          ~/.gradle/wrapper/dists
+          ~/.gradle/caches/modules-2/files-2.1
+          ~/.gradle/caches/modules-2/metadata-*
+          ~/.gradle/caches/fabric-loom
+          ~/.gradle/caches/neoformruntime
+          ~/.gradle/caches/jars-*
+        key: ${{ steps.key.outputs.primary }}
+        lookup-only: true
+
+    - name: Report upfront cache hit
+      if: inputs.mode == 'warm-only' && steps.lookup.outputs.cache-hit == 'true'
+      shell: bash
+      env:
+        CACHE_KEY: ${{ steps.key.outputs.primary }}
+      run: |
+        echo "Exact dependency cache hit (${CACHE_KEY}); skipping warmup so downstream jobs restore read-only."
+
+    # Restore cache onto disk for:
+    # - `restore` and `ensure` modes (always needed on disk)
+    # - `warm-only` mode ONLY on exact miss (restores prior cache via prefix for incremental delta download)
+    - name: Restore shared Gradle dependency cache
+      id: restore-main
+      if: inputs.mode != 'warm-only' || steps.lookup.outputs.cache-hit != 'true'
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+      with:
+        path: |
+          ~/.gradle/wrapper/dists
+          ~/.gradle/caches/modules-2/files-2.1
+          ~/.gradle/caches/modules-2/metadata-*
+          ~/.gradle/caches/fabric-loom
+          ~/.gradle/caches/neoformruntime
+          ~/.gradle/caches/jars-*
+        key: ${{ steps.key.outputs.primary }}
+        restore-keys: |
+          ${{ steps.key.outputs.prefix }}
+
+    - name: Set up JDK
+      if: inputs.mode != 'warm-only' || steps.lookup.outputs.cache-hit != 'true'
+      uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+      with:
+        java-version: ${{ inputs.java-version }}
+        distribution: 'temurin'
+
+    # Keep setup-gradle for job summaries and clean daemon lifecycle, but disable
+    # its per-job ~/.gradle/caches save/cleanup so 12 parallel jobs never exceed
+    # GitHub's 10 GiB repo cache quota or prune shared JARs.
+    - name: Setup Gradle (read-only cache managed externally)
+      if: inputs.mode != 'warm-only' || steps.lookup.outputs.cache-hit != 'true'
+      uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+      with:
+        cache-disabled: true
+
+    - name: Grant execute permission for gradlew
+      if: inputs.mode != 'warm-only' || steps.lookup.outputs.cache-hit != 'true'
+      shell: bash
+      run: chmod +x gradlew
+
+    # Single-writer warmup on cache miss (`warm-only` or `ensure`), bounded to 4 workers
+    # with automatic exponential backoff if an upstream repository returns HTTP 429.
+    - name: Warm Gradle dependencies upfront (full + reduced graphs)
+      if: (inputs.mode == 'warm-only' && steps.lookup.outputs.cache-hit != 'true') || (inputs.mode == 'ensure' && steps.restore-main.outputs.cache-hit != 'true')
+      shell: bash
+      env:
+        WARM_REDUCED: ${{ inputs.warm-reduced-jdk21 }}
+      run: |
+        set -euo pipefail
+
+        run_with_429_retry() {
+          local attempt=1
+          local max_attempts=4
+          local backoff=15
+          local log_file
+          log_file="$(mktemp)"
+          while true; do
+            echo "[warm-deps] attempt ${attempt}/${max_attempts}: $*"
+            if "$@" 2>&1 | tee "$log_file"; then
+              rm -f "$log_file"
+              return 0
+            fi
+            local rc=${PIPESTATUS[0]}
+            if [ "$attempt" -lt "$max_attempts" ] && grep -qiE '429|Too Many Requests|Read timed out|Connect timed out|Connection reset' "$log_file"; then
+              echo "[warm-deps] transient HTTP 429/network error (rc=${rc}); backing off ${backoff}s before retry..."
+              sleep "$backoff"
+              attempt=$((attempt + 1))
+              backoff=$((backoff * 2))
+            else
+              rm -f "$log_file"
+              return "$rc"
+            fi
+          done
+        }
+
+        COMMON_FLAGS=(
+          --no-daemon
+          --max-workers=4
+          --console=plain
+          -Dorg.gradle.internal.http.connectionTimeout=60000
+          -Dorg.gradle.internal.http.socketTimeout=60000
+        )
+
+        # Full JDK-25 graph (Loom 1.19.7, ModDevGradle 2.0.141, coverage, staticAnalysis, mutation)
+        run_with_429_retry ./gradlew resolveAllDependencies -Pcoverage -PstaticAnalysis -Pmutation "${COMMON_FLAGS[@]}"
+
+        # Reduced JDK-21 graph (Loom 1.15.5, -PexcludeJdk25 -PexcludeNeoforge)
+        if [ "$WARM_REDUCED" = "true" ]; then
+          if [ -n "${JAVA_HOME_21_X64:-}" ]; then
+            run_with_429_retry env JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew resolveAllDependencies -PexcludeJdk25 -PexcludeNeoforge "${COMMON_FLAGS[@]}"
+          elif [ -n "${JAVA_HOME_21_ARM64:-}" ]; then
+            run_with_429_retry env JAVA_HOME="$JAVA_HOME_21_ARM64" ./gradlew resolveAllDependencies -PexcludeJdk25 -PexcludeNeoforge "${COMMON_FLAGS[@]}"
+          else
+            run_with_429_retry ./gradlew resolveAllDependencies -PexcludeJdk25 -PexcludeNeoforge "${COMMON_FLAGS[@]}"
+          fi
+        fi
+
+        # Strip transient lock and GC state files before archiving the shared cache.
+        if [ -d "$HOME/.gradle/caches" ]; then
+          find "$HOME/.gradle/caches" -type f \( -name '*.lock' -o -name 'gc.properties' \) -delete || true
+        fi
+
+    - name: Save shared Gradle dependency cache
+      if: (inputs.mode == 'warm-only' && steps.lookup.outputs.cache-hit != 'true') || (inputs.mode == 'ensure' && steps.restore-main.outputs.cache-hit != 'true')
+      uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+      with:
+        path: |
+          ~/.gradle/wrapper/dists
+          ~/.gradle/caches/modules-2/files-2.1
+          ~/.gradle/caches/modules-2/metadata-*
+          ~/.gradle/caches/fabric-loom
+          ~/.gradle/caches/neoformruntime
+          ~/.gradle/caches/jars-*
+        key: ${{ steps.key.outputs.primary }}
