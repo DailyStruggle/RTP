@@ -899,4 +899,87 @@ class PlaceholderProviderTest {
             RegionContext.world().remove();
         }
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void worldContextPlaceholders_requirePermissionAndOverride_resolveFromWorldMultiConfigParser() {
+        MockRTPServerAccessor accessor = (MockRTPServerAccessor) RTPRuntime.serverAccessor();
+        io.github.dailystruggle.rtp.common.mock.MockRTPWorld netherWorld =
+                new io.github.dailystruggle.rtp.common.mock.MockRTPWorld("world_nether");
+        accessor.addWorld(netherWorld);
+
+        net.leaf.yaml.configuration.MultiConfigParser<io.github.dailystruggle.rtp.common.configuration.enums.WorldKeys> worldParsers =
+                (net.leaf.yaml.configuration.MultiConfigParser<io.github.dailystruggle.rtp.common.configuration.enums.WorldKeys>)
+                        ActiveConfigs.get().getParser(io.github.dailystruggle.rtp.common.configuration.enums.WorldKeys.class);
+        assertNotNull(worldParsers, "Expected MultiConfigParser<WorldKeys> to be registered");
+
+        net.leaf.yaml.configuration.ConfigParser<io.github.dailystruggle.rtp.common.configuration.enums.WorldKeys> netherConfig =
+                new net.leaf.yaml.configuration.ConfigParser<>(
+                        io.github.dailystruggle.rtp.common.configuration.enums.WorldKeys.class,
+                        "world_nether",
+                        "1.0",
+                        worldParsers.myDirectory,
+                        worldParsers.fileDatabase);
+        netherConfig.set(io.github.dailystruggle.rtp.common.configuration.enums.WorldKeys.requirePermission, true);
+        netherConfig.set(io.github.dailystruggle.rtp.common.configuration.enums.WorldKeys.override, "overworld_fallback");
+        worldParsers.addParser(netherConfig);
+
+        RegionContext.region().remove();
+        RegionContext.world().set(netherWorld);
+        try {
+            assertEquals("true", PlaceholderProvider.fillPlaceholders("[requirePermission]", DUMMY_UUID));
+            assertEquals("overworld_fallback", PlaceholderProvider.fillPlaceholders("[override]", DUMMY_UUID));
+
+            java.util.List<io.github.dailystruggle.rtp.api.world.RTPWorld<?>> rtpWorlds = accessor.getRTPWorlds();
+            assertTrue(rtpWorlds.size() >= 2, "Expected at least 2 worlds registered");
+            netherConfig.set(io.github.dailystruggle.rtp.common.configuration.enums.WorldKeys.override, "[1]");
+            assertEquals(rtpWorlds.get(1).name(), PlaceholderProvider.fillPlaceholders("[override]", DUMMY_UUID));
+
+            netherConfig.set(io.github.dailystruggle.rtp.common.configuration.enums.WorldKeys.requirePermission, false);
+            assertEquals("false", PlaceholderProvider.fillPlaceholders("[requirePermission]", DUMMY_UUID));
+        } finally {
+            RegionContext.world().remove();
+            RegionContext.region().remove();
+            worldParsers.removeParser("world_nether");
+        }
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void worldContextPlaceholders_missingConfigsOrWorldParser_fallBackSafelyWithoutNpe() {
+        io.github.dailystruggle.rtp.common.mock.MockRTPWorld unknownWorld =
+                new io.github.dailystruggle.rtp.common.mock.MockRTPWorld("unconfigured_world");
+        io.github.dailystruggle.rtp.common.configuration.Configs savedConfigs = ActiveConfigs.get();
+        net.leaf.yaml.configuration.MultiConfigParser<io.github.dailystruggle.rtp.common.configuration.enums.WorldKeys> savedWorldParsers =
+                (net.leaf.yaml.configuration.MultiConfigParser<io.github.dailystruggle.rtp.common.configuration.enums.WorldKeys>)
+                        savedConfigs.multiConfigParserMap.get(io.github.dailystruggle.rtp.common.configuration.enums.WorldKeys.class);
+
+        RegionContext.region().remove();
+        RegionContext.world().set(unknownWorld);
+        try {
+            // 1. MultiConfigParser returns null parser for unknown world when dynamic creation is enabled
+            savedWorldParsers.setCanCreateDynamicParser(name -> true);
+            assertNull(savedWorldParsers.getParser(unknownWorld.name()));
+            assertEquals("false", PlaceholderProvider.fillPlaceholders("[requirePermission]", DUMMY_UUID));
+            assertEquals("0", PlaceholderProvider.fillPlaceholders("[override]", DUMMY_UUID));
+
+            // 2. MultiConfigParser<WorldKeys> missing from ActiveConfigs
+            savedConfigs.multiConfigParserMap.remove(io.github.dailystruggle.rtp.common.configuration.enums.WorldKeys.class);
+            assertEquals("false", PlaceholderProvider.fillPlaceholders("[requirePermission]", DUMMY_UUID));
+            assertEquals("0", PlaceholderProvider.fillPlaceholders("[override]", DUMMY_UUID));
+
+            // 3. ActiveConfigs itself is null
+            ActiveConfigs.set(null);
+            assertEquals("false", PlaceholderProvider.fillPlaceholders("[requirePermission]", DUMMY_UUID));
+            assertEquals("0", PlaceholderProvider.fillPlaceholders("[override]", DUMMY_UUID));
+        } finally {
+            RegionContext.world().remove();
+            RegionContext.region().remove();
+            savedWorldParsers.setCanCreateDynamicParser(null);
+            savedConfigs.multiConfigParserMap.put(
+                    io.github.dailystruggle.rtp.common.configuration.enums.WorldKeys.class,
+                    savedWorldParsers);
+            ActiveConfigs.set(savedConfigs);
+        }
+    }
 }

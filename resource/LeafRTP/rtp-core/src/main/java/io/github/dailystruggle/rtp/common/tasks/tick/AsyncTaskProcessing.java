@@ -77,8 +77,8 @@ public final class AsyncTaskProcessing extends RTPRunnable {
       runPulse();
     } catch (Throwable t) {
       RTPRuntime.log(Level.SEVERE, "[RTP] Uncaught error in async pulse", t);
-      if (t instanceof VirtualMachineError) {
-        throw (VirtualMachineError) t;
+      if (t instanceof VirtualMachineError vme) {
+        throw vme;
       }
     } finally {
       long finished = System.nanoTime();

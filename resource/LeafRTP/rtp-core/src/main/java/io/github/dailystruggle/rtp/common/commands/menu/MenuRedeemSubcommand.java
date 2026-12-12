@@ -2967,6 +2967,7 @@ public class MenuRedeemSubcommand extends MenuDispatchTarget {
                     CoreFallbackCbitCounters.recordMenuRedeemDegraded("MenuRedeemSubcommand.tryAmendNetherEndSeed:" + entry, e);
                 }
             }
+            if (world == null) return;
             @SuppressWarnings({"unchecked", "rawtypes"})
             net.leaf.yaml.configuration.ConfigParser raw = region;
             io.github.dailystruggle.rtp.common.commands.base.NetherEndConfigAmender

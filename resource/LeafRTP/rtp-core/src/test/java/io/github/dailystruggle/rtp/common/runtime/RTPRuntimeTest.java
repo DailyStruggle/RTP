@@ -33,6 +33,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 @DisplayName("ADR-115 RTPRuntime holder: slots, JUL fallback, gated log buffer")
 class RTPRuntimeTest {
   private RTPServerAccessor savedAccessor;
+  private io.github.dailystruggle.server.api.ServerAccessor savedCommonAccessor;
   private RTPScheduler savedScheduler;
   private RTPEconomy savedEconomy;
   private boolean savedBuffered;
@@ -41,6 +42,7 @@ class RTPRuntimeTest {
   @BeforeEach
   void save() {
     savedAccessor = RTPRuntime.serverAccessor();
+    savedCommonAccessor = io.github.dailystruggle.server.api.ServerAccessors.get();
     savedScheduler = RTPRuntime.scheduler();
     savedEconomy = RTPRuntime.economy();
     savedBuffered = RTPRuntime.logsBufferedForTests();
@@ -50,9 +52,11 @@ class RTPRuntimeTest {
 
   @AfterEach
   void restore() {
+    RTPRuntime.closeColumnProbeCoalescer();
     RTPRuntime.resetLogBufferForTests();
     RTPRuntime.setLogsBufferedForTests(savedBuffered);
     RTPRuntime.setServerAccessor(savedAccessor);
+    io.github.dailystruggle.server.api.ServerAccessors.set(savedCommonAccessor);
     RTPRuntime.setScheduler(savedScheduler);
     RTPRuntime.setEconomy(savedEconomy);
     RTPRuntime.setLogBufferGate(savedGate);
@@ -171,6 +175,47 @@ class RTPRuntimeTest {
     // After the flush the gate no longer applies, even if it still reports closed.
     RTPRuntime.log(Level.FINE, "after");
     verify(accessor).log(Level.FINE, "after");
+  }
+
+  @Test
+  @DisplayName("blockingIoExecutor resolves accessor, scheduler fallback, ServerAccessors fallback, and fails closed")
+  void blockingIoExecutorResolutionAndShutdown() {
+    java.util.concurrent.Executor direct = Runnable::run;
+    RTPServerAccessor accessor = mock(RTPServerAccessor.class);
+    org.mockito.Mockito.when(accessor.blockingIoExecutor()).thenReturn(direct);
+    org.mockito.Mockito.when(accessor.shutdownBlockingIo(java.time.Duration.ofSeconds(1))).thenReturn(true);
+    org.mockito.Mockito.when(accessor.shutdownBlockingIo(java.time.Duration.ofMillis(1))).thenReturn(false);
+
+    RTPRuntime.setServerAccessor(accessor);
+    RTPRuntime.setScheduler(null);
+    assertSame(direct, RTPRuntime.blockingIoExecutor());
+
+    // columnProbeCoalescer delegates through RTPAPI and is closed by shutdownBlockingIo.
+    io.github.dailystruggle.anvil.ColumnProbeCoalescer coalescer = RTPRuntime.columnProbeCoalescer();
+    org.junit.jupiter.api.Assertions.assertNotNull(coalescer);
+    org.junit.jupiter.api.Assertions.assertFalse(coalescer.isClosed());
+    org.junit.jupiter.api.Assertions.assertTrue(RTPRuntime.shutdownBlockingIo(java.time.Duration.ofSeconds(1)));
+    org.junit.jupiter.api.Assertions.assertTrue(coalescer.isClosed());
+    org.junit.jupiter.api.Assertions.assertFalse(RTPRuntime.shutdownBlockingIo(java.time.Duration.ofMillis(1)));
+
+    // Accessor returning null falls back to RTPScheduler async dispatch.
+    org.mockito.Mockito.when(accessor.blockingIoExecutor()).thenReturn(null);
+    RTPScheduler sched = mock(RTPScheduler.class);
+    RTPRuntime.setScheduler(sched);
+    java.util.concurrent.Executor schedExec = RTPRuntime.blockingIoExecutor();
+    Runnable probeTask = () -> {};
+    schedExec.execute(probeTask);
+    verify(sched).runAsync(probeTask);
+
+    // Accessor throwing IllegalStateException with no scheduler falls back to ServerAccessors, then throws.
+    org.mockito.Mockito.when(accessor.blockingIoExecutor()).thenThrow(new IllegalStateException("closed"));
+    RTPRuntime.setScheduler(null);
+    io.github.dailystruggle.server.api.ServerAccessors.set(null);
+    org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, RTPRuntime::blockingIoExecutor);
+
+    // Null accessor shutdownBlockingIo returns true.
+    RTPRuntime.setServerAccessor(null);
+    org.junit.jupiter.api.Assertions.assertTrue(RTPRuntime.shutdownBlockingIo(java.time.Duration.ofSeconds(1)));
   }
 
   private static Handler capture(List<LogRecord> sink) {

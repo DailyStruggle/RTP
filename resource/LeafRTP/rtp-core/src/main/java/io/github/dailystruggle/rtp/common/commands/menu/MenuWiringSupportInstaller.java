@@ -298,7 +298,6 @@ final class MenuWiringSupportInstaller {
         return (UUID viewer, String query, int page) -> {
             if (query == null) query = "";
             String safeQuery = query;
-            int safePage = Math.max(1, page);
             List<ConfigSearchResultsBuilder.Hit> hits;
             try {
                 hits = ConfigSearchResultsBuilder.search(safeQuery);
@@ -336,17 +335,15 @@ final class MenuWiringSupportInstaller {
                     if (ranges == null || ranges.isEmpty()) {
                         frags.add(new MenuFragment(prefix + "&7" + raw, hover, click));
                     } else {
-                        int cursor = 0;
                         StringBuilder head = new StringBuilder(prefix).append("&7");
                         int[] first = ranges.get(0);
                         if (first[0] > 0) head.append(raw, 0, first[0]);
                         frags.add(new MenuFragment(head.toString(), hover, click));
-                        cursor = first[0];
                         for (int i = 0; i < ranges.size(); i++) {
                             int[] r = ranges.get(i);
                             frags.add(new MenuFragment(
                                     "&9&l" + raw.substring(r[0], r[1]) + "&r&7", hover, click));
-                            cursor = r[1];
+                            int cursor = r[1];
                             int nextStart = (i + 1 < ranges.size())
                                     ? ranges.get(i + 1)[0]
                                     : raw.length();

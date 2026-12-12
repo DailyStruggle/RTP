@@ -1,6 +1,7 @@
 package io.github.dailystruggle.rtp.bukkit.bukkitListeners;
 
 import io.github.dailystruggle.rtp.common.RTP;
+import io.github.dailystruggle.rtp.common.playerData.FileBinStore;
 import io.github.dailystruggle.rtp.common.playerData.TeleportData;
 import io.github.dailystruggle.rtp.common.playerData.TeleportSessions;
 import io.github.dailystruggle.rtp.common.runtime.RTPRuntime;
@@ -19,19 +20,23 @@ public final class OnPlayerJoin implements Listener {
     Player player = event.getPlayer();
     UUID uuid = player.getUniqueId();
 
-    if (RTP.getInstance().fileBinStore != null && !TeleportSessions.current().latestTeleportData.containsKey(uuid)) {
-      RTPRuntime.scheduler().runTaskAsynchronously(() -> {
-        if (RTP.getInstance().fileBinStore == null || TeleportSessions.current().latestTeleportData.containsKey(uuid)) {
-          return;
-        }
-        TeleportData restored = RTP.getInstance().fileBinStore.load(uuid);
-        if (restored != null) {
-          TeleportSessions.current().latestTeleportData.putIfAbsent(uuid, restored);
-          if (restored.targetRegionName != null) {
-            RTP.setLastRegionTeleportTime(uuid, restored.targetRegionName, restored.time);
+    FileBinStore store = RTP.getInstance().fileBinStore;
+    TeleportSessions sessions = TeleportSessions.current();
+    if (store != null && sessions != null && !sessions.latestTeleportData.containsKey(uuid)) {
+      TeleportData pending = store.getPendingSave(uuid);
+      if (pending != null) {
+        restoreTeleportData(uuid, pending, sessions);
+      } else {
+        RTPRuntime.scheduler().runTaskAsynchronously(() -> {
+          if (sessions.latestTeleportData.containsKey(uuid)) {
+            return;
           }
-        }
-      });
+          TeleportData restored = store.load(uuid);
+          if (restored != null) {
+            restoreTeleportData(uuid, restored, sessions);
+          }
+        });
+      }
     }
 
     if (player.hasPermission("rtp.personalqueue")) {
@@ -43,6 +48,17 @@ public final class OnPlayerJoin implements Listener {
       // player on the teleport waitlist - they will only ever be enrolled
       // when they actually invoke /rtp via QueueTask.fallback.
       region.openPersonalQueue(player.getUniqueId());
+    }
+  }
+
+  private static void restoreTeleportData(UUID uuid, TeleportData restored, TeleportSessions sessions) {
+    if (sessions.latestTeleportData.putIfAbsent(uuid, restored) == null) {
+      String regionName = restored.targetRegionName != null
+          ? restored.targetRegionName
+          : (restored.targetRegion != null ? restored.targetRegion.name : null);
+      if (regionName != null) {
+        RTP.setLastRegionTeleportTime(uuid, regionName, restored.time);
+      }
     }
   }
 }
