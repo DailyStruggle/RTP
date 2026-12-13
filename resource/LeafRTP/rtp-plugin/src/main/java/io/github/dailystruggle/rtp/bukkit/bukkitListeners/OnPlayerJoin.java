@@ -53,9 +53,10 @@ public final class OnPlayerJoin implements Listener {
 
   private static void restoreTeleportData(UUID uuid, TeleportData restored, TeleportSessions sessions) {
     if (sessions.latestTeleportData.putIfAbsent(uuid, restored) == null) {
-      String regionName = restored.targetRegionName != null
-          ? restored.targetRegionName
-          : (restored.targetRegion != null ? restored.targetRegion.name : null);
+      String regionName = restored.targetRegionName;
+      if (regionName == null && restored.targetRegion != null) {
+        regionName = restored.targetRegion.name;
+      }
       if (regionName != null) {
         RTP.setLastRegionTeleportTime(uuid, regionName, restored.time);
       }
