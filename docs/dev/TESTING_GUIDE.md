@@ -123,7 +123,6 @@ On Linux/POSIX runners or CI:
 ./devstack/run-acceptance.sh --scenario all
 ./devstack/run-version-sweep.sh
 ./devstack/test-leafsleep-acceptance.sh
-./devstack/test-treegen-acceptance.sh
 ./devstack/test-item-compat.sh
 ```
 
