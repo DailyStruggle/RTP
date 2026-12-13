@@ -23,7 +23,6 @@ Module-, library-, platform-, and plugin-specific ADRs live inside their owning 
 | [ADR-125](ADR-125-whole-server-discovery-fuzzing.md) | Whole-Server Discovery Fuzzing: Protocol Discovery, Agentless Observation, Attribution After Detection | Accepted |
 | [ADR-126](ADR-126-multi-product-monorepo-release-architecture.md) | Multi-Product Monorepo Release Architecture (`RTP` umbrella monorepo hosting SDK modules and nested plugins `leafrtp`, `leaftreegen`, `leafsleep`) | Accepted |
 | [ADR-130](ADR-130-shallow-ast-storefront-architecture-and-salience-governance.md) | Shallow-AST Storefront Architecture, Heading-Vector Scoping, and Document Salience Governance | Accepted |
-| [ADR-131](ADR-131-three-regime-mob-ai-encoding-and-technical-farm-parity-proofs.md) | Three-Regime Mob AI Encoding Architecture and Technical-Farm TDD Parity Proof Contract | Proposed |
 
 ## Subproject ADRs
 
