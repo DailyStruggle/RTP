@@ -42,7 +42,7 @@ permissions:
 #   every set job -> analysis (changed-line coverage gate, SonarCloud)
 #   everything -> ci-ok (the single required status check)
 #
-# All downstream Gradle jobs restore the single shared `gradle-deps-v1` cache
+# All downstream Gradle jobs restore the single shared `gradle-deps-v2` cache
 # read-only so parallel waves never redownload or evict each other's caches.
 jobs:
   # Build scope (scripts/ci-scope.py): `full` for anything touching core, APIs,
@@ -145,7 +145,7 @@ jobs:
         run: python3 scripts/release/build_front_pages.py --check
 
       - name: Check code style (Spotless)
-        run: ./gradlew spotlessCheck
+        run: ./gradlew spotlessCheck --offline
 
   # Reduced graph: the offline / JDK-21-only build variant. Exercises the
   # exclusion machinery (-PexcludeJdk25 / -PexcludeNeoforge) so that fallback

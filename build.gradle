@@ -1409,6 +1409,32 @@ allprojects {
     tasks.register('resolveAllDependencies') {
         group = 'help'
         description = "Resolves all external dependencies of ${project.path} to warm the Gradle cache."
+
+        // Spotless provisions formatter artifacts (e.g. google-java-format) via
+        // lazy detached configurations only when its format tasks (:spotlessJava,
+        // etc.) are realized. Realize them during configuration when
+        // resolveAllDependencies is requested so upfront CI cache warming
+        // downloads them under HTTP 429 retry protection.
+        int spotlessWarmed = 0
+        if (project.plugins.hasPlugin('com.diffplug.spotless')
+                && gradle.startParameter.taskNames.any {
+                    it == 'resolveAllDependencies' || it.endsWith(':resolveAllDependencies')
+                }) {
+            project.tasks.names
+                    .findAll {
+                        it.startsWith('spotless')
+                                && !it.endsWith('Check')
+                                && !it.endsWith('Apply')
+                                && !it.endsWith('Diagnose')
+                                && it != 'spotlessInternalRegisterDependencies'
+                    }
+                    .sort()
+                    .each { String spotlessTaskName ->
+                        project.tasks.named(spotlessTaskName).get()
+                        spotlessWarmed++
+                    }
+        }
+
         doLast {
             int resolvedConfigs = 0
             int resolvedFiles = 0
@@ -1472,7 +1498,7 @@ allprojects {
                                 + hardFailures.take(10).collect { "  - ${it}" }.join('\n')
                 )
             }
-            logger.info("resolveAllDependencies(${project.path}): resolved ${resolvedFiles} external artifact references across ${resolvedConfigs} configurations (${optionalSkipped} skipped).")
+            logger.info("resolveAllDependencies(${project.path}): resolved ${resolvedFiles} external artifact references across ${resolvedConfigs} configurations (${optionalSkipped} skipped, ${spotlessWarmed} Spotless format task(s) warmed).")
         }
     }
 }

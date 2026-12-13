@@ -38,7 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
-      # Both toolchains + read-only restore of the upfront `gradle-deps-v1` cache
+      # Both toolchains + read-only restore of the upfront `gradle-deps-v2` cache
       # warmed by `prepare-cache` (zero per-set cache writes or quota eviction).
       - name: Set up JDK and restore shared Gradle dependency cache
         uses: ./.github/actions/setup-gradle-deps

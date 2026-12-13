@@ -36,11 +36,11 @@ runs:
       id: key
       shell: bash
       env:
-        HASH: ${{ hashFiles('**/build.gradle', '**/build.gradle.kts', 'settings.gradle', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', 'gradle.properties') }}
+        HASH: ${{ hashFiles('**/build.gradle', '**/build.gradle.kts', 'settings.gradle', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', 'gradle.properties', '.github/actions/setup-gradle-deps/action.yml') }}
         RUNNER_OS_NAME: ${{ runner.os }}
       run: |
-        PRIMARY="gradle-deps-v1-${RUNNER_OS_NAME}-${HASH}"
-        PREFIX="gradle-deps-v1-${RUNNER_OS_NAME}-"
+        PRIMARY="gradle-deps-v2-${RUNNER_OS_NAME}-${HASH}"
+        PREFIX="gradle-deps-v2-${RUNNER_OS_NAME}-"
         echo "primary=${PRIMARY}" >> "$GITHUB_OUTPUT"
         echo "prefix=${PREFIX}" >> "$GITHUB_OUTPUT"
         echo "Dependency cache key: ${PRIMARY}"
@@ -88,6 +88,7 @@ runs:
         key: ${{ steps.key.outputs.primary }}
         restore-keys: |
           ${{ steps.key.outputs.prefix }}
+          gradle-deps-v1-${{ runner.os }}-
 
     - name: Set up JDK
       if: inputs.mode != 'warm-only' || steps.lookup.outputs.cache-hit != 'true'
@@ -155,7 +156,7 @@ runs:
           -Dorg.gradle.internal.http.socketTimeout=60000
         )
 
-        # Full JDK-25 graph (Loom 1.19.7, ModDevGradle 2.0.141, coverage, staticAnalysis, mutation)
+        # Full JDK-25 graph (Loom 1.19.7, ModDevGradle 2.0.141, coverage, staticAnalysis, mutation, Spotless provisioner)
         run_with_429_retry ./gradlew resolveAllDependencies -Pcoverage -PstaticAnalysis -Pmutation "${COMMON_FLAGS[@]}"
 
         # Reduced JDK-21 graph (Loom 1.15.5, -PexcludeJdk25 -PexcludeNeoforge)
