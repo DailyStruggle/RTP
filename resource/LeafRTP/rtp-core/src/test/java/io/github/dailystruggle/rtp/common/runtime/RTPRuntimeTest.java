@@ -24,6 +24,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 /**
  * ADR-115 seam 4: the Tier 1 runtime holder keeps the bootstrap logging contract formerly in
@@ -182,9 +183,9 @@ class RTPRuntimeTest {
   void blockingIoExecutorResolutionAndShutdown() {
     java.util.concurrent.Executor direct = Runnable::run;
     RTPServerAccessor accessor = mock(RTPServerAccessor.class);
-    org.mockito.Mockito.when(accessor.blockingIoExecutor()).thenReturn(direct);
-    org.mockito.Mockito.when(accessor.shutdownBlockingIo(java.time.Duration.ofSeconds(1))).thenReturn(true);
-    org.mockito.Mockito.when(accessor.shutdownBlockingIo(java.time.Duration.ofMillis(1))).thenReturn(false);
+    when(accessor.blockingIoExecutor()).thenReturn(direct);
+    when(accessor.shutdownBlockingIo(java.time.Duration.ofSeconds(1))).thenReturn(true);
+    when(accessor.shutdownBlockingIo(java.time.Duration.ofMillis(1))).thenReturn(false);
 
     RTPRuntime.setServerAccessor(accessor);
     RTPRuntime.setScheduler(null);
@@ -199,7 +200,7 @@ class RTPRuntimeTest {
     org.junit.jupiter.api.Assertions.assertFalse(RTPRuntime.shutdownBlockingIo(java.time.Duration.ofMillis(1)));
 
     // Accessor returning null falls back to RTPScheduler async dispatch.
-    org.mockito.Mockito.when(accessor.blockingIoExecutor()).thenReturn(null);
+    when(accessor.blockingIoExecutor()).thenReturn(null);
     RTPScheduler sched = mock(RTPScheduler.class);
     RTPRuntime.setScheduler(sched);
     java.util.concurrent.Executor schedExec = RTPRuntime.blockingIoExecutor();
@@ -208,7 +209,7 @@ class RTPRuntimeTest {
     verify(sched).runAsync(probeTask);
 
     // Accessor throwing IllegalStateException with no scheduler falls back to ServerAccessors, then throws.
-    org.mockito.Mockito.when(accessor.blockingIoExecutor()).thenThrow(new IllegalStateException("closed"));
+    when(accessor.blockingIoExecutor()).thenThrow(new IllegalStateException("closed"));
     RTPRuntime.setScheduler(null);
     io.github.dailystruggle.server.api.ServerAccessors.set(null);
     org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, RTPRuntime::blockingIoExecutor);

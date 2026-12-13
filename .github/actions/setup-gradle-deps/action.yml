@@ -137,7 +137,7 @@ runs:
               return 0
             fi
             if [ "$attempt" -lt "$max_attempts" ] && grep -qiE '429|Too Many Requests|Read timed out|Connect timed out|Connection reset' "$log_file"; then
-              echo "[warm-deps] transient HTTP 429/network error (rc=${rc}); backing off ${backoff}s before retry..."
+              echo "[warm-deps] transient HTTP 429/network error (rc=${rc}); backing off ${backoff}s before retry..." >&2
               sleep "$backoff"
               attempt=$((attempt + 1))
               backoff=$((backoff * 2))
