@@ -85,6 +85,11 @@ jobs:
         run: |
           npm ci --ignore-scripts
 
+      - name: Run effect packet assertion unit tests
+        working-directory: devstack/clients
+        run: |
+          node --test effect-assertions.test.js
+
       - name: Run devstack acceptance harness
         id: acceptance
         env:
@@ -99,7 +104,7 @@ jobs:
           DEVSTACK_BACKEND_MAX_MEMORY: 2560M
         run: |
           cd devstack
-          ./run-acceptance.sh --scenario "$SCENARIO" --wait-seconds "$WAIT_SECONDS"
+          ./run-acceptance.sh --scenario "$SCENARIO" --wait-seconds "$WAIT_SECONDS" --assert-effects
 
       - name: Archive acceptance evidence & logs
         if: always()

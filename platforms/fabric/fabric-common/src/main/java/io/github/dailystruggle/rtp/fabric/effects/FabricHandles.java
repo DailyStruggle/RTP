@@ -295,12 +295,20 @@ public final class FabricHandles implements HandleProvider {
 
         @Override
         public void sendTitle(String title, String subtitle, int fadeIn, int stay, int fadeOut) {
+            if (player.connection == null) return;
+            boolean hasTitle = title != null && !title.isEmpty();
+            boolean hasSubtitle = subtitle != null && !subtitle.isEmpty();
+            if (!hasTitle && !hasSubtitle) return;
             player.connection.send(new ClientboundSetTitlesAnimationPacket(fadeIn, stay, fadeOut));
-            if (title != null && !title.isEmpty()) {
-                player.connection.send(new ClientboundSetTitleTextPacket(Component.literal(title)));
+            if (hasSubtitle) {
+                player.connection.send(new ClientboundSetSubtitleTextPacket(
+                        io.github.dailystruggle.rtp.fabric.tools.FabricLegacyText.parse(subtitle)));
             }
-            if (subtitle != null && !subtitle.isEmpty()) {
-                player.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal(subtitle)));
+            if (hasTitle) {
+                player.connection.send(new ClientboundSetTitleTextPacket(
+                        io.github.dailystruggle.rtp.fabric.tools.FabricLegacyText.parse(title)));
+            } else {
+                player.connection.send(new ClientboundSetTitleTextPacket(Component.empty()));
             }
         }
 

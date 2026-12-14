@@ -64,4 +64,13 @@ dependencies {
     compileOnly "io.github.leafcraftdev:effects-api:1.0.0"
     // ADR-006 amendment 2026-05-09 -- unobf carrier of NM-typed effect runtime.
     compileOnly "io.github.leafcraftdev:effects-api-fabric-unobf:1.0.0"
+
+    testImplementation "net.fabricmc.fabric-api:fabric-api:${fabricApiVersion}"
+}
+
+tasks.withType(Test).configureEach {
+    // JaCoCo 0.8.11 cannot instrument Java 25 (classfile v69) bytecode.
+    jacoco {
+        enabled = false
+    }
 }

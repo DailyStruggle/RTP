@@ -6,13 +6,15 @@
 # fresh world each time, and requires
 #   1. `rtp test accessor` logs `pass=true`,
 #   2. a non-zero hot or cold queue in `rtp info`,
-#   3. bot phase "effects": a Mineflayer player runs /rtp, lands, and sees the
-#      sweep effect group (sound, particle, potion, console + player COMMAND;
-#      GLIDE and FIREWORK are also configured and reported),
-#   4. bot phase "death": after a restart with the cooldown at 0 and DEATH as
-#      the postteleport effect, /rtp kills the player, it respawns, and the
-#      `when: death` COMMAND fires (a restart, not `rtp reload`, so the
-#      phase does not depend on reload picking up effect groups),
+#   3. bot phase "effects": a Mineflayer player runs /rtp, lands, and sees all
+#      post-teleport & pre-teleport packets (SOUND, NOTE, PARTICLE, POTION,
+#      TITLE + messages title/subtitle/timings/actionbar, GLIDE, FIREWORK,
+#      console + player COMMAND),
+#   4. bot phase "death": after a restart with the cooldown at 0 and
+#      DROP_INVENTORY + DROP_EXP + DEATH as postteleport effects, /rtp drops
+#      seeded item + XP, kills the player, it respawns, and the `when: death`
+#      COMMAND fires (a restart, not `rtp reload`, so the phase does not depend
+#      on reload picking up effect groups),
 #   5. no linkage error (NoSuchMethodError, AbstractMethodError, ...), crash,
 #      OOM or classfile-version error in the server log.
 # Rows whose bot column is `-` stop after step 2 (no client for that protocol).
@@ -103,6 +105,7 @@ effects:
   - SOUND.ENTITY_ENDERMAN_TELEPORT.100.100.0.0.0
   - PARTICLE.PORTAL.32
   - POTION.SLOW_FALLING.60.1.false.false.false
+  - TITLE.&aSweepTitle.&eSweepSub.10.40.10
   - GLIDE.ELYTRA
   - FIREWORK.BALL.1.1.RED.YELLOW.true.true.true.0.0.0
   - NOTE.PIANO.12
@@ -129,9 +132,20 @@ write_effects_phase2() {
   cat > "$1/sweep.yml" <<'EOF'
 when: postteleport
 effects:
+  - DROP_INVENTORY
+  - DROP_EXP
   - DEATH
 version: "1.0"
 EOF
+}
+
+configure_sweep_actionbar() {
+  local playerMsg="$1/advanced/messages/player.yml"
+  if [ -f "$playerMsg" ]; then
+    sed -i 's/^actionbar: .*/actionbar: "\&bSweepActionbar"/' "$playerMsg" 2>/dev/null || true
+    rcon rtp reload
+    sleep 3
+  fi
 }
 
 # Hard failures: a call that does not link on this version, or a dead server.
@@ -215,6 +229,7 @@ sweep_row() {
       if [ -n "$info" ]; then queue="${info#keptCache }"; else queue=empty; fi
 
       if [ "$botv" != '-' ] && running; then
+        configure_sweep_actionbar "$cfgDir"
         local r
         r="$(run_bot "$botv" effects "$rowDir/bot-effects.log")"; local rc=$?
         if [ $rc -eq 0 ]; then botE=pass; else botE="fail($rc)"; note="${note:+$note; }effects: $(printf '%s' "$r" | grep -oE '"why":"[^"]*"' | head -n1)"; fi
