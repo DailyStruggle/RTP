@@ -88,29 +88,43 @@ One changelog covers both the free and Pro jars, which ship the same code.
 
 ## [Unreleased]
 
-## [3.3.3] - Unreleased
+## [3.3.3] - 2026-12-13
 
-> **Addon developer upgrade note.** Standalone SDK modules extracted from `rtp-core` and `rtp-api` now live under `net.leaf.*` (`yaml-api`, `units-api`, `tags-api`, `schematics-api`, `predict-api`, `config-bit-api`, and `database-api` Redis RESP2 classes) and `io.github.dailystruggle.anvil.*` (`anvil-api`). Server configurations are fully backward-compatible; addons compiling against `RTPWorld.restoreBlocks`/`setBlocks`, `RTPChunk`, `RTPLocation`, `SchematicPaster`, or `PendingPlatformRestore` must update imports and recompile against `3.3.3`.
+> **Upgrade note.** Server configurations from `3.3.0`-`3.3.2` work without any changes. Addon developers who compile against RTP's shared libraries need to update imports and recompile against `3.3.3` (see **For addon developers** below).
 
 ### Added
 
-- **Configurable Folia regional task concurrency cap (`maxRegionalInflight` in `advanced/performance.yml`, `-Drtp.folia.maxRegionalInflight=<n>`).** Folia operators can now set a fixed cap on concurrent in-flight regional scheduler tasks or disable the cap with `0` or a negative value; when omitted, the cap defaults to `max(1, availableProcessors / 2)`. The JVM property takes precedence over `advanced/performance.yml`, and changes take effect on server restart.
+- **Skip claim checks on specific worlds or regions (`skipClaimChecks` in `definitions/regions/*.yml`).** Set `skipClaimChecks: true` on an anarchy, resource, or event region to bypass claim-plugin checks for that region without disabling claim protection on the rest of your server. Block, terrain, biome, and world-border safety checks still run, and the default remains `false`.
 
-- **`.lca` v3 chunk archive codec support (`anvil-api`, [anvil-api-ADR-003](https://github.com/DailyStruggle/RTP/blob/V3/docs/sdk/anvil-api/docs/adr/anvil-api-ADR-003-hilbert-roaring-gray-chunk-archive.md)).** Off-tick region inspection and prefiltering now support `.lca` v3 chunk archives alongside `.lca` v2, `.mca`, `.linear`, and `.b_linear` region files, including streaming NBT decoding and parity verification.
+- **Limit concurrent Folia regional tasks (`maxRegionalInflight` in `advanced/performance.yml`).** Folia admins can now cap how many regional search and teleport tasks run at once by setting `maxRegionalInflight` in `advanced/performance.yml` or `-Drtp.folia.maxRegionalInflight=<n>` on the server command line (the JVM flag takes precedence). When omitted, the cap defaults to half of your CPU cores (minimum `1`); set `0` or a negative value to disable the cap, and restart the server for changes to take effect.
+
+- **Support for `.lca` v3 chunk archives ([anvil-api-ADR-003](https://github.com/DailyStruggle/RTP/blob/V3/docs/sdk/anvil-api/docs/adr/anvil-api-ADR-003-hilbert-roaring-gray-chunk-archive.md)).** Servers using `.lca` v3 region storage can now use LeafRTP's background region-file scanning and prefiltering alongside `.lca` v2, `.mca`, `.linear`, and `.b_linear` worlds without loading extra chunks.
 
 ### Changed
 
-- **For addon developers.** Shared SDK packages relocated from `io.github.dailystruggle.rtp.*` to `net.leaf.yaml.*` (`yaml-api`), `net.leaf.units.*` (`units-api`), `net.leaf.tags.*` (`tags-api`), `net.leaf.schematics.*` (`schematics-api`), `net.leaf.predict.*` (`predict-api`), `net.leaf.bit.config.*` (`config-bit-api`), `net.leaf.database.resp.*` (`database-api`, including `RespPool`), and `io.github.dailystruggle.anvil.*` (`anvil-api`). `RTPAPI` also adds `columnProbeCoalescer()`, `setColumnProbeCoalescer(...)`, and `closeColumnProbeCoalescer()` for shared off-tick column probe lifecycle management.
+- **For addon developers.** Standalone SDK packages extracted from `rtp-core` and `rtp-api` now live under `net.leaf.yaml.*` (`yaml-api`), `net.leaf.units.*` (`units-api`), `net.leaf.tags.*` (`tags-api`), `net.leaf.schematics.*` (`schematics-api`), `net.leaf.predict.*` (`predict-api`), `net.leaf.bit.config.*` (`config-bit-api`), `net.leaf.database.resp.*` (`database-api`, including `RespPool`), and `io.github.dailystruggle.anvil.*` (`anvil-api`). Addons compiling against those relocated types or `RTPWorld.restoreBlocks`/`setBlocks`, `RTPChunk`, `RTPLocation`, `SchematicPaster`, or `PendingPlatformRestore` must update imports and recompile against `3.3.3`; `RTPAPI` also adds `columnProbeCoalescer()`, `setColumnProbeCoalescer(...)`, and `closeColumnProbeCoalescer()`.
 
 ### Fixed
 
-- **Regions with an explicit block radius such as `radius: 16384b` could be shrunk to a 64-chunk ring and warn that they exceeded a 256-chunk world border.** The `SQUARE` world-border lookup left the border shape at its 256-chunk (`4,096`-block) default instead of reading the world's `WorldBorder` size, and `spatialResolution: auto` converted `radius: 16384b` to a plain chunk count (`1024`) before the unit check ran, causing `1024` chunks to be re-interpreted as `1,024` blocks (`64` chunks). Native world-border shapes on Paper, Folia, Spigot, Fabric, and NeoForge now read the world's actual `WorldBorder` size and center, and unit checks run before `spatialResolution: auto` caches the converted chunk count.
+- **NeoForge and Fabric `26.4` servers could fail to register commands or report startup compatibility errors.** Minecraft `26.4` changed how server commands are exposed, causing startup errors on NeoForge `26.4` and false warnings from `/rtp test api-compat` on Fabric and NeoForge `26.4`. Command registration and compatibility checks now work cleanly on Minecraft `26.4` alongside `1.20`-`26.3`.
 
-- **`.lca` region files could be treated as ungenerated chunks during random teleports, and evicting open `.lca` regions on large world borders could stall chunk reads.** Chunk-existence checks read the first `4 KiB` of `.lca` files as a legacy `.mca` header, and opening a clean 1,024-chunk `.lca` region read every chunk header individually and ran unpromoted FIFO cache eviction. `.lca` existence checks now read the `.lca` pointer directory, clean region opens verify the header parity table without per-chunk reads, and region caches use Second-Chance Clock promotion with coalesced compaction before cache removal.
+- **Random teleports could cause brief server lag spikes under heavy load.** Safety checks were re-expanding allowed air-block tag lists on the main thread instead of reusing them. Air-block lists are now cached until your config or block tags change, removing those tick stalls.
 
-- **On-demand random teleports (`rtp.unqueued` or empty cache queues) could decode candidate chunks twice when `anvilPrefilterEnabled` was active.** When the on-demand load governor selected a direct chunk load (or after an offline region prefilter check passed), the live chunk loader re-entered the offline region-file prefilter before loading the chunk on the server. Direct and post-prefilter chunk loads now load the live server chunk once without re-reading the region file.
+- **Regions with a block radius such as `radius: 16384b` could shrink to a 64-chunk ring and warn about a 256-chunk world border.** World-border lookups on Paper, Folia, Spigot, Fabric, and NeoForge could fall back to a 4,096-block default instead of reading the world's real border, and `spatialResolution: auto` could re-read a converted chunk radius as blocks. LeafRTP now reads each world's real border size and center (with safe fallback when ChunkyBorder fails to resolve) and checks distance units before caching the radius.
 
-- **Chunk-load listeners on Fabric could stall the server thread when reading neighboring chunks, and Paper `26.x+` time-skip events and subcommand tab completion could miss lookups.** Fabric `CHUNK_LOAD` callbacks now run on the next server tick instead of inside `ServerChunkCache` chunk promotion, Bukkit `TimeSkipEvent` skip-reason lookups resolve across Paper's relocated `SkipReason` enum without throwing `IncompatibleClassChangeError`, and Bukkit tab completion checks both subcommand maps when suggesting `parameter=value` arguments.
+- **Players who logged out and reconnected quickly could lose their `/rtp` cooldown or slow down logins.** Cooldown data is now kept in memory while saving in the background and restored off the main thread when a player rejoins, keeping cooldowns intact across fast reconnects without stalling the login tick.
+
+- **Random teleports on player respawn could stall the server thread while searching for a landing spot.** Respawn teleports now find a safe destination in the background instead of blocking the main server tick.
+
+- **GriefPrevention claims in one world could block random teleports in another world.** Claim lookups matched chunk coordinates across all worlds instead of checking the destination world. GriefPrevention checks now only reject spots inside claims belonging to the target world.
+
+- **Per-world placeholders could fail or return empty values when a world was missing or renamed.** Placeholder lookups now handle missing worlds cleanly and read the requested world's own settings.
+
+- **`.lca` worlds could be treated as ungenerated chunks, and large `.lca` worlds or on-demand teleports could stall chunk checks.** LeafRTP now checks `.lca` chunk headers directly without reading every chunk from disk, evicts open region caches cleanly, and avoids decoding the same chunk twice during on-demand teleports (`rtp.unqueued` or an empty queue) when `anvilPrefilterEnabled` is enabled.
+
+- **Rapid `/rtp test teleport` checks or API teleport callbacks could report leftover tracking entries.** Teleport cleanup now releases chunk reservations and internal tracking before running completion callbacks.
+
+- **Fabric chunk-load listeners could stall the server thread, and Paper `26.x+` time skips and subcommand tab completion could fail.** Fabric chunk-load hooks now run on the next server tick, Paper `26.x+` time-skip listeners handle updated skip reasons without errors, and `/rtp` tab completion suggests `parameter=value` options reliably across subcommands.
 
 ## [3.3.2] - 2026-10-30
 
