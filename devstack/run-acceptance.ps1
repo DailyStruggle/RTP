@@ -976,10 +976,10 @@ function Test-Roundtrip {
       Write-Host '[roundtrip] WARN - proxy port 25577 not answering after 60s; proceeding anyway' -ForegroundColor Yellow
     }
 
-    # Ensure test bot has operator permissions on lobbies and backends so /rtp region=... is authorized
-    foreach ($svc in @('lobby-a', 'lobby-b', 'backend-a', 'backend-b')) {
-      $null = Invoke-Native { docker compose exec -T $svc rcon-cli "op RtpAcceptanceBot" }
-    }
+    # RtpAcceptanceBot's offline-mode UUID is pre-seeded in devstack/shared/ops.json
+    # (mounted via OPS_FILE=/seed/ops.json on every lobby and backend) because Paper's
+    # runtime `op <name>` queries Mojang's online profile API before first join and fails
+    # for offline headless bot accounts (`Couldn't find profile with name: RtpAcceptanceBot`).
 
     $extraArgs = @()
     if ($Lite) { $extraArgs += '--lite' }

@@ -467,11 +467,10 @@ test_roundtrip() {
       echo "[roundtrip] installing client dependencies..."
       ( cd "$scriptDir/clients" && npm install --silent --no-audit ) >/dev/null 2>&1 || true
     fi
-    # Ensure test bot has operator permissions on lobbies and backends so /rtp region=... is authorized
-    local svc
-    for svc in lobby-a lobby-b backend-a backend-b; do
-      ( cd "$scriptDir" && docker compose exec -T "$svc" rcon-cli "op RtpAcceptanceBot" ) >/dev/null 2>&1 || true
-    done
+    # RtpAcceptanceBot's offline-mode UUID is pre-seeded in devstack/shared/ops.json
+    # (mounted via OPS_FILE=/seed/ops.json on every lobby and backend) because Paper's
+    # runtime `op <name>` queries Mojang's online profile API before first join and fails
+    # for offline headless bot accounts (`Couldn't find profile with name: RtpAcceptanceBot`).
     local extraArgs=()
     [ "$Lite" -eq 1 ] && extraArgs+=(--lite)
     [ "$AssertEffects" -eq 1 ] && extraArgs+=(--assert-effects)

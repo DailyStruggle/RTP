@@ -7,12 +7,14 @@
 // phase=effects  expects a landing teleport plus all post-teleport / pre-teleport
 //                visual & audio effect packets: SOUND, NOTE, PARTICLE, POTION,
 //                TITLE (set_title_time, set_title_text, set_title_subtitle),
-//                actionbar (action_bar / system_chat), GLIDE (entity_metadata
-//                0x80), FIREWORK (spawn_entity), plus preteleport console and
-//                postteleport player COMMAND chat.
-// phase=death    grants the op bot an item and XP levels before /rtp, then
-//                expects the landing teleport, DROP_INVENTORY, DROP_EXP, DEATH,
-//                respawn, and the preteleport + death-stage console COMMAND chat.
+//                actionbar (action_bar / system_chat / pre-1.19 chat pos 2),
+//                GLIDE (entity_metadata 0x80), FIREWORK (spawn_entity), plus
+//                preteleport console and postteleport player COMMAND chat.
+// phase=death    enables keepInventory so vanilla DEATH cannot satisfy
+//                drop_inventory or drop_exp, grants the op bot an item and XP
+//                levels before /rtp, then expects the landing teleport,
+//                DROP_INVENTORY, DROP_EXP, DEATH, respawn, and the preteleport
+//                + death-stage console COMMAND chat.
 //                Optional EXPECT_BOSSBAR=1 (or --bossbar) also asserts boss_bar.
 //
 // A "busy" reply (e.g. a reload still running) is retried a few times.
@@ -141,6 +143,15 @@ function onLanding() {
 
 bot.once('spawn', () => {
   if (phase === 'death') {
+    // Enable keepInventory (both camelCase for <=1.21.10 and snake_case for
+    // 1.21.11+/26.x) so vanilla DEATH drops neither items nor XP and does not
+    // reset XP on respawn; DROP_INVENTORY and DROP_EXP must emit those packets
+    // themselves.
+    setTimeout(() => {
+      if (finished) return;
+      bot.chat('/gamerule keepInventory true');
+      bot.chat('/gamerule keep_inventory true');
+    }, 1000);
     // Seed an item and XP levels before /rtp so DROP_INVENTORY and DROP_EXP emit
     // observable item/XP-orb spawn and experience reset packets on landing.
     setTimeout(() => {

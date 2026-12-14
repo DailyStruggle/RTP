@@ -60,7 +60,7 @@ on:
         type: string
 
 jobs:
-  release:
+  gate:
     if: >
       github.event_name == 'workflow_dispatch' ||
       (github.event.pull_request.merged == true &&
@@ -71,6 +71,51 @@ jobs:
         startsWith(github.head_ref, '4') || startsWith(github.head_ref, '5') ||
         startsWith(github.head_ref, '6') || startsWith(github.head_ref, '7') ||
         startsWith(github.head_ref, '8') || startsWith(github.head_ref, '9')))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      should_release: ${{ steps.check.outputs.should_release }}
+      version: ${{ steps.check.outputs.version }}
+      tag: ${{ steps.check.outputs.tag }}
+    steps:
+      - name: Validate release trigger and version
+        id: check
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_REF: ${{ github.head_ref }}
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            # Only merged PRs from strict SemVer release branches (X.Y.Z, vX.Y.Z,
+            # or X.Y.Z-{alpha,beta,rc}[.<n>]) may trigger a Pro release. Never fall
+            # back to gradle.properties on pull_request merges (non-SemVer branches
+            # like 26.4, 1.21-compat, or 1.21.5-compat must skip cleanly).
+            if [[ "$HEAD_REF" =~ ^[vV]?([0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)([.-][0-9]+)*)?)$ ]]; then
+              VERSION="${BASH_REMATCH[1]}"
+              echo "should_release=true" >> "$GITHUB_OUTPUT"
+              echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+              echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
+              echo "Matched release PR branch '${HEAD_REF}' -> version=${VERSION}, tag=v${VERSION}"
+            else
+              echo "should_release=false" >> "$GITHUB_OUTPUT"
+              echo "::notice::Merged branch '${HEAD_REF}' is not a SemVer release branch; skipping BuiltByBit Pro release."
+            fi
+          else
+            if [ -n "$INPUT_VERSION" ]; then
+              if [[ ! "$INPUT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)([.-][0-9]+)*)?$ ]]; then
+                echo "::error::Invalid release version format: ${INPUT_VERSION}"
+                exit 1
+              fi
+              echo "version=${INPUT_VERSION}" >> "$GITHUB_OUTPUT"
+              echo "tag=v${INPUT_VERSION}" >> "$GITHUB_OUTPUT"
+            fi
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  release:
+    needs: gate
+    if: needs.gate.outputs.should_release == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -104,19 +149,17 @@ jobs:
       - name: Determine release version
         id: version
         env:
-          HEAD_REF: ${{ github.head_ref }}
-          INPUT_VERSION: ${{ github.event.inputs.version }}
+          EVENT_NAME: ${{ github.event_name }}
+          GATE_VERSION: ${{ needs.gate.outputs.version }}
         run: |
-          if [ -n "$INPUT_VERSION" ]; then
-            VERSION="$INPUT_VERSION"
+          if [ -n "$GATE_VERSION" ]; then
+            VERSION="$GATE_VERSION"
+          elif [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            # Fallback to gradle.properties is strictly restricted to manual workflow_dispatch.
+            VERSION=$(grep -E '^version=' gradle.properties | cut -d '=' -f 2 | tr -d '[:space:]')
           else
-            # Try parsing from head_ref if it looks like X.Y.Z or vX.Y.Z
-            if [[ "$HEAD_REF" =~ ^[vV]?([0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9]+)*)$ ]]; then
-              VERSION="${BASH_REMATCH[1]}"
-            else
-              # Fallback: read version directly from gradle.properties
-              VERSION=$(grep -E '^version=' gradle.properties | cut -d '=' -f 2 | tr -d '[:space:]')
-            fi
+            echo "::error::Refusing gradle.properties fallback outside workflow_dispatch (event=${EVENT_NAME})."
+            exit 1
           fi
 
           if [ -z "$VERSION" ]; then
@@ -124,7 +167,7 @@ jobs:
             exit 1
           fi
 
-          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9]+)*$ ]]; then
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)([.-][0-9]+)*)?$ ]]; then
             echo "::error::Invalid release version format: ${VERSION}"
             exit 1
           fi

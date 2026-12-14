@@ -349,7 +349,7 @@ function attachEffectCollector(bot, opts = {}) {
     });
   });
 
-  // Actionbar (dedicated packet + system_chat overlay fallback on 1.19+)
+  // Actionbar (dedicated packet + system_chat overlay on 1.19+ + legacy chat position 2 on pre-1.19)
   bot._client.on('action_bar', (packet) => {
     if (!isActive() || !packet) return;
     const decoded = decodeComponentText(packet.text, mcVersion);
@@ -368,6 +368,17 @@ function attachEffectCollector(bot, opts = {}) {
       text: decoded.text,
       plain: decoded.plain,
       source: 'system_chat',
+      timestamp: Date.now()
+    });
+  });
+
+  bot._client.on('chat', (packet) => {
+    if (!isActive() || !packet || packet.position !== 2) return;
+    const decoded = decodeComponentText(packet.message, mcVersion);
+    telemetry.actionbars.push({
+      text: decoded.text,
+      plain: decoded.plain,
+      source: 'chat',
       timestamp: Date.now()
     });
   });

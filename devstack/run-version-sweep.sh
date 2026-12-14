@@ -254,6 +254,12 @@ sweep_row() {
               if ! running || [ "$(date +%s)" -ge "$deadline" ]; then break; fi
               sleep 5
             done
+            # Enable keepInventory (camelCase <=1.21.10 and snake_case 1.21.11+/26.x) so
+            # vanilla DEATH cannot satisfy drop_inventory or drop_exp on its own.
+            rcon gamerule keepInventory true
+            rcon gamerule keep_inventory true
+            rcon gamerule minecraft:keep_inventory true
+            sleep 1
             r="$(run_bot "$botv" death "$rowDir/bot-death.log")"; rc=$?
             if [ $rc -eq 0 ]; then botD=pass; else botD="fail($rc)"; note="${note:+$note; }death: $(printf '%s' "$r" | grep -oE '"why":"[^"]*"' | head -n1)"; fi
             echo "[$slug] death: $r"

@@ -107,11 +107,12 @@ services:
       # set OPS=YourIGN in .env (or export OPS=YourIGN before run-acceptance.ps1) to
       # grant op for command testing. Devstack convenience only; do NOT use in prod.
       OPS: ${OPS:-}
-      # OVERRIDE_OPS=TRUE forces itzg to re-write ops.json on every boot from
-      # the OPS env var, instead of only seeding it once on a fresh world.
-      # Without this, changing OPS in .env after the first run is a silent
-      # no-op because ops.json already exists in the persistent world volume.
-      OVERRIDE_OPS: "TRUE"
+      # Seed offline-mode UUIDs for headless acceptance/stress bots (RtpAcceptanceBot,
+      # RtpGuiAcceptanceBot, StressBot_*) via OPS_FILE so /rtp region=... is authorized
+      # without Mojang profile lookups. SYNC_FILE_MERGE_LIST syncs /data/ops.json from
+      # /seed/ops.json on every boot and merges any operator-provided OPS env entries.
+      OPS_FILE: /seed/ops.json
+      EXISTING_OPS_FILE: SYNC_FILE_MERGE_LIST
       # Run as root (UID 0) to sidestep the named-volume ownership problem:
       # Docker creates fresh named volumes root-owned, and itzg's entrypoint
       # chowns /data but NOT nested mountpoints like /data/world (a separate
@@ -179,6 +180,7 @@ services:
       # it after refreshing the upstream Paper defaults, so the setting is permanent.
       - ./shared/paper-patches:/paper-patches:ro
       - ./shared/forwarding.secret:/data/forwarding.secret
+      - ./shared/ops.json:/seed/ops.json:ro
       # Shared mc-image-helper download cache. Without this mount, /data/.cache
       # lives in the container's ephemeral writable layer and is destroyed on
       # every `docker compose down`, forcing each MC service to re-download the
@@ -233,7 +235,8 @@ services:
       MODE: creative
       DIFFICULTY: peaceful
       OPS: ${OPS:-}
-      OVERRIDE_OPS: "TRUE"
+      OPS_FILE: /seed/ops.json
+      EXISTING_OPS_FILE: SYNC_FILE_MERGE_LIST
       UID: "0"
       GID: "0"
       SKIP_CHOWN_DATA: "TRUE"
@@ -260,6 +263,7 @@ services:
       - ./lobby-a/rtp-config/logging.yml:/seed/logging.yml:ro
       - ./shared/paper-patches:/paper-patches:ro
       - ./shared/forwarding.secret:/data/forwarding.secret
+      - ./shared/ops.json:/seed/ops.json:ro
       # Expose user-dropped schematics (shared/lobby-world/*.schem) to
       # FastAsyncWorldEdit's pickup dir so `//schem load <name>` works from
       # an in-game session without having to copy the file into
@@ -296,7 +300,8 @@ services:
       MODE: creative
       DIFFICULTY: peaceful
       OPS: ${OPS:-}
-      OVERRIDE_OPS: "TRUE"
+      OPS_FILE: /seed/ops.json
+      EXISTING_OPS_FILE: SYNC_FILE_MERGE_LIST
       UID: "0"
       GID: "0"
       SKIP_CHOWN_DATA: "TRUE"
@@ -322,6 +327,7 @@ services:
       - ./lobby-b/rtp-config/logging.yml:/seed/logging.yml:ro
       - ./shared/paper-patches:/paper-patches:ro
       - ./shared/forwarding.secret:/data/forwarding.secret
+      - ./shared/ops.json:/seed/ops.json:ro
       # See lobby-a: expose shared/lobby-world/*.schem to FAWE's pickup dir.
       - ./shared/lobby-world:/data/plugins/FastAsyncWorldEdit/schematics:ro
       # See backend-a: shared mc-image-helper download cache.
@@ -356,9 +362,9 @@ services:
       # See backend-a OPS note. Same var, applied to both backends so whichever
       # backend the proxy routes you to first will have you op.
       OPS: ${OPS:-}
-      # See backend-a OVERRIDE_OPS note - required to re-seed ops.json on
-      # every boot, otherwise itzg only writes ops.json once per world.
-      OVERRIDE_OPS: "TRUE"
+      # See backend-a OPS_FILE / EXISTING_OPS_FILE note.
+      OPS_FILE: /seed/ops.json
+      EXISTING_OPS_FILE: SYNC_FILE_MERGE_LIST
       # See backend-a: run as root to sidestep named-volume ownership.
       UID: "0"
       GID: "0"
@@ -393,6 +399,7 @@ services:
       - ./backend-b/rtp-config/regions:/seed/regions:ro
       - ./shared/paper-patches:/paper-patches:ro
       - ./shared/forwarding.secret:/data/forwarding.secret
+      - ./shared/ops.json:/seed/ops.json:ro
       # See backend-a: shared mc-image-helper download cache.
       - mc-image-cache:/data/.cache
       # See backend-a: world dir as a host bind, not a named volume.
@@ -417,7 +424,8 @@ services:
       MAX_MEMORY: ${DEVSTACK_BACKEND_MAX_MEMORY:-6G}
       ONLINE_MODE: "FALSE"
       OPS: ${OPS:-}
-      OVERRIDE_OPS: "TRUE"
+      OPS_FILE: /seed/ops.json
+      EXISTING_OPS_FILE: SYNC_FILE_MERGE_LIST
       UID: "0"
       GID: "0"
       SKIP_CHOWN_DATA: "TRUE"
@@ -439,6 +447,7 @@ services:
       - ./backend-c/rtp-config/regions:/seed/regions:ro
       - ./backend-c/rtp-config/addons:/seed/addons:ro
       - ./shared/forwarding.secret:/data/forwarding.secret
+      - ./shared/ops.json:/seed/ops.json:ro
       - mc-image-cache:/data/.cache
       - ./backend-c/world:/data/world
     depends_on:
@@ -457,7 +466,8 @@ services:
       MAX_MEMORY: ${DEVSTACK_BACKEND_MAX_MEMORY:-6G}
       ONLINE_MODE: "FALSE"
       OPS: ${OPS:-}
-      OVERRIDE_OPS: "TRUE"
+      OPS_FILE: /seed/ops.json
+      EXISTING_OPS_FILE: SYNC_FILE_MERGE_LIST
       UID: "0"
       GID: "0"
       SKIP_CHOWN_DATA: "TRUE"
@@ -480,6 +490,7 @@ services:
       - ./backend-d/rtp-config/regions:/seed/regions:ro
       - ./backend-d/rtp-config/addons:/seed/addons:ro
       - ./shared/forwarding.secret:/data/forwarding.secret
+      - ./shared/ops.json:/seed/ops.json:ro
       - mc-image-cache:/data/.cache
       - ./backend-d/world:/data/world
     depends_on:
