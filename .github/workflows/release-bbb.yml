@@ -23,7 +23,7 @@ name: Release LeafRTP to BuiltByBit (BBCode sites)
 # automated here.
 #
 # Trigger:
-#   - PR merged from a version branch matching `v*.*.*` or `V*.*.*` to any `v*` or `V*` branch (e.g. v3.2.2 -> V3, v3, etc.).
+#   - PR merged from a version branch matching `X.Y.Z`, `vX.Y.Z`, or `VX.Y.Z` to V3, V2, or V1 (e.g. 3.3.3 -> V3, v3.2.2 -> V3).
 #   - Manual trigger (workflow_dispatch) for manual releases or re-runs.
 #
 # Release Assets:
@@ -64,8 +64,13 @@ jobs:
     if: >
       github.event_name == 'workflow_dispatch' ||
       (github.event.pull_request.merged == true &&
-       (startsWith(github.head_ref, 'v') || startsWith(github.head_ref, 'V')) &&
-       contains(github.head_ref, '.'))
+       contains(github.head_ref, '.') &&
+       (startsWith(github.head_ref, 'v') || startsWith(github.head_ref, 'V') ||
+        startsWith(github.head_ref, '0') || startsWith(github.head_ref, '1') ||
+        startsWith(github.head_ref, '2') || startsWith(github.head_ref, '3') ||
+        startsWith(github.head_ref, '4') || startsWith(github.head_ref, '5') ||
+        startsWith(github.head_ref, '6') || startsWith(github.head_ref, '7') ||
+        startsWith(github.head_ref, '8') || startsWith(github.head_ref, '9')))
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -105,8 +110,8 @@ jobs:
           if [ -n "$INPUT_VERSION" ]; then
             VERSION="$INPUT_VERSION"
           else
-            # Try parsing from head_ref if it looks like vX.Y.Z
-            if [[ "$HEAD_REF" =~ ^[vV]([0-9]+\.[0-9]+.*)$ ]]; then
+            # Try parsing from head_ref if it looks like X.Y.Z or vX.Y.Z
+            if [[ "$HEAD_REF" =~ ^[vV]?([0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9]+)*)$ ]]; then
               VERSION="${BASH_REMATCH[1]}"
             else
               # Fallback: read version directly from gradle.properties
@@ -129,17 +134,11 @@ jobs:
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "Prepared release version: ${VERSION} with tag: ${TAG}"
 
-      - name: Set up JDK 21 and 25
-        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+      - name: Set up JDK 21 and 25 and ensure shared Gradle dependency cache
+        uses: ./.github/actions/setup-gradle-deps
         with:
-          java-version: |
-            21
-            25
-          distribution: 'temurin'
-          cache: gradle
-
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
+          mode: ensure
+          warm-reduced-jdk21: 'false'
 
       # Full multi-module build for verification; only the Pro jar is published
       # from this workflow (to BuiltByBit). The default free LeafRTP jar is built,
