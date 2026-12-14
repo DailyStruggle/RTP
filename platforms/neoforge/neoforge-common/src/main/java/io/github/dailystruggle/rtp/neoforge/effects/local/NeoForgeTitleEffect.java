@@ -56,16 +56,20 @@ public class NeoForgeTitleEffect extends Effect<NeoForgeTitleKeys> {
         if (player == null) return false;
         String safeTitle = titleStr == null ? "" : titleStr;
         String safeSub = subStr == null ? "" : subStr;
+        if (safeTitle.isEmpty() && safeSub.isEmpty()) return true;
 
         boolean sent = NeoForgeConnection.send(player,
                 new ClientboundSetTitlesAnimationPacket(fadeIn, stay, fadeOut));
-        if (!safeTitle.isEmpty()) {
-            sent &= NeoForgeConnection.send(player,
-                    new ClientboundSetTitleTextPacket(literalComponent(safeTitle)));
-        }
         if (!safeSub.isEmpty()) {
             sent &= NeoForgeConnection.send(player,
                     new ClientboundSetSubtitleTextPacket(literalComponent(safeSub)));
+        }
+        if (!safeTitle.isEmpty()) {
+            sent &= NeoForgeConnection.send(player,
+                    new ClientboundSetTitleTextPacket(literalComponent(safeTitle)));
+        } else {
+            sent &= NeoForgeConnection.send(player,
+                    new ClientboundSetTitleTextPacket(emptyComponent()));
         }
         // S-004: surface a connection-resolution miss once instead of dropping
         // the title silently (cosmetic only; teleport already completed).
@@ -78,11 +82,13 @@ public class NeoForgeTitleEffect extends Effect<NeoForgeTitleKeys> {
         return sent;
     }
 
-    @SuppressWarnings("CastCanBeRemovedNarrowingVariableType")
     private static Component literalComponent(String text) {
-        // Keep Object local so JVM bytecode verification of NeoForgeTitleEffect does not
-        // eagerly load MutableComponent -> Component when instantiated in unit tests.
-        Object raw = Component.literal(text);
+        return io.github.dailystruggle.rtp.neoforge.tools.NeoForgeLegacyText.parse(text);
+    }
+
+    @SuppressWarnings("CastCanBeRemovedNarrowingVariableType")
+    private static Component emptyComponent() {
+        Object raw = Component.empty();
         return (Component) raw;
     }
 

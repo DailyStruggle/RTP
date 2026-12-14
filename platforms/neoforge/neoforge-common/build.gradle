@@ -99,3 +99,9 @@ dependencies {
     }
     testImplementation 'com.mojang:brigadier:1.2.9'
 }
+
+// Expose ModDevGradle's Mojmap MC/NeoForge compile + runtime classpath to JUnit tests so
+// packet-level delivery tests can exercise ServerPlayer / Clientbound*Packet directly.
+neoForge {
+    addModdingDependenciesTo sourceSets.test
+}

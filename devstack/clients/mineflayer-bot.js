@@ -4,6 +4,13 @@
  * and asserts destination coordinate arrival and round-trip latency SLA.
  */
 const mineflayer = require('mineflayer');
+const {
+  DEFAULT_ACCEPTANCE_EFFECTS,
+  attachEffectCollector,
+  evaluateEffectAssertions,
+  parseRequiredEffects,
+  summarizeTelemetry
+} = require('./effect-assertions');
 
 const args = process.argv.slice(2);
 function getArg(flag, defaultValue) {
@@ -18,6 +25,13 @@ const timeoutSeconds = parseInt(getArg('--timeout', '35'), 10);
 const mcVersion = getArg('--version', '1.21.11');
 const isLite = args.includes('--lite');
 const assertEffects = args.includes('--assert-effects');
+const requireEffectsArg = getArg('--require-effects', null);
+const requiredEffects = parseRequiredEffects(requireEffectsArg, DEFAULT_ACCEPTANCE_EFFECTS);
+const effectsSettleMs = parseInt(getArg('--effects-settle-ms', assertEffects ? '1500' : '0'), 10);
+const expectedTitle = getArg('--expect-title', null);
+const expectedSubtitle = getArg('--expect-subtitle', null);
+const expectedActionbar = getArg('--expect-actionbar', null);
+const expectedBossbar = getArg('--expect-bossbar', null);
 const isGuiMode = args.includes('--gui') || getArg('--mode', '') === 'gui' || process.env.RTP_TEST_GUI === 'true';
 const guiScenario = getArg('--gui-scenario', 'teleport'); // 'teleport' | 'submenu' | 'setup'
 const targetSlotArg = getArg('--slot', null);
@@ -99,12 +113,10 @@ bot.on('respawn', () => {
   }
 });
 
-const telemetry = {
-  sounds: [],
-  particles: [],
-  titles: [],
-  bossBars: []
-};
+const telemetry = attachEffectCollector(bot, {
+  mcVersion,
+  isActive: () => stage === 'AWAITING_TELEPORT' || stage === 'LANDING_SETTLE'
+});
 
 bot.on('login', () => {
   console.log(`[bot] Successfully logged in to proxy.`);
@@ -112,43 +124,6 @@ bot.on('login', () => {
 
 bot.on('message', (jsonMsg) => {
   console.log(`[bot chat] ${jsonMsg.toString()}`);
-});
-
-// Track sound effects received by the client
-bot.on('soundEffectHeard', (soundName, position, volume, pitch) => {
-  telemetry.sounds.push({ soundName, position, volume, pitch, timestamp: Date.now() });
-});
-
-// Raw packet listeners for visual effects
-bot._client.on('world_particles', (packet) => {
-  if (packet) {
-    telemetry.particles.push({
-      particleId: packet.particleId,
-      particles: packet.particles,
-      x: packet.x,
-      y: packet.y,
-      z: packet.z,
-      timestamp: Date.now()
-    });
-  }
-});
-
-bot._client.on('set_title_text', (packet) => {
-  if (packet && packet.text) {
-    telemetry.titles.push({ type: 'title', text: packet.text, timestamp: Date.now() });
-  }
-});
-
-bot._client.on('set_subtitle_text', (packet) => {
-  if (packet && packet.text) {
-    telemetry.titles.push({ type: 'subtitle', text: packet.text, timestamp: Date.now() });
-  }
-});
-
-bot._client.on('boss_bar', (packet) => {
-  if (packet) {
-    telemetry.bossBars.push({ action: packet.action, title: packet.title, timestamp: Date.now() });
-  }
 });
 
 // Listener for open_book packet (used by Setup Wizard / interactive book commands)
@@ -466,6 +441,62 @@ bot.on('forcedMove', () => {
   }
 });
 
+function finalizeLanding(pos, duration, distSq) {
+  const effectsSummary = summarizeTelemetry(telemetry);
+  let assertionVerdict = null;
+
+  if (assertEffects) {
+    assertionVerdict = evaluateEffectAssertions(telemetry, {
+      required: requiredEffects,
+      expectedTitle,
+      expectedSubtitle,
+      expectedActionbar,
+      expectedBossbar
+    });
+    if (!assertionVerdict.ok) {
+      console.error(
+        `[bot] FAIL - Strict effect assertions failed (--assert-effects, missing: ${assertionVerdict.missing.join(', ')}): ${assertionVerdict.failures.join('; ')}`
+      );
+      console.log(JSON.stringify({
+        status: 'FAIL',
+        reason: 'missing_effects',
+        missingEffects: assertionVerdict.missing,
+        effectFailures: assertionVerdict.failures,
+        requiredEffects: assertionVerdict.required,
+        effects: effectsSummary
+      }));
+      clearTimeout(timer);
+      setTimeout(() => {
+        bot.quit();
+        process.exit(1);
+      }, 200);
+      return;
+    }
+  }
+
+  console.log(JSON.stringify({
+    status: 'PASS',
+    mode: isGuiMode ? 'gui' : 'direct',
+    teleportLatencyMs: duration,
+    windowOpenLatencyMs: windowOpenLatencyMs,
+    slotClicked: clickedSlot,
+    itemClicked: clickedItemName,
+    transferDetected: transferDetected,
+    transferDetails: transferDetails,
+    displacementBlocks: Math.round(Math.sqrt(distSq)),
+    targetX: Math.round(pos.x),
+    targetY: Math.round(pos.y),
+    targetZ: Math.round(pos.z),
+    effectAssertions: assertionVerdict ? assertionVerdict.required : null,
+    effects: effectsSummary
+  }));
+  clearTimeout(timer);
+  setTimeout(() => {
+    bot.quit();
+    process.exit(0);
+  }, 500);
+}
+
 function evaluateLanding(pos) {
   const duration = Date.now() - rtpStartTime;
   console.log(`[bot] Position update observed at (${pos.x.toFixed(2)}, ${pos.y.toFixed(2)}, ${pos.z.toFixed(2)}) after ${duration}ms (transferDetected: ${transferDetected})`);
@@ -477,48 +508,18 @@ function evaluateLanding(pos) {
 
     // A cross-server or in-region RTP jumps significant distance (e.g. > 100 blocks)
     if (distSq > 100 * 100 && pos.y >= 0) {
+      stage = 'LANDING_SETTLE';
       if (assertTransfer && !transferDetected) {
         console.warn(`[bot] WARN: Coordinate displacement observed but server transfer packet was not flagged prior to landing. Verifying arrival displacement.`);
       }
 
-      const effectsSummary = {
-        soundCount: telemetry.sounds.length,
-        particleCount: telemetry.particles.length,
-        titleCount: telemetry.titles.length,
-        bossBarCount: telemetry.bossBars.length,
-        soundsHeard: telemetry.sounds.map(s => s.soundName),
-        titlesObserved: telemetry.titles.map(t => t.text)
-      };
-
-      if (assertEffects) {
-        const hasEffects = effectsSummary.soundCount > 0 || effectsSummary.particleCount > 0 || effectsSummary.titleCount > 0;
-        if (!hasEffects) {
-          console.error(`[bot] FAIL - Effect assertion enabled (--assert-effects) but no sound, particle, or title packets observed.`);
-          clearTimeout(timer);
-          process.exit(1);
-        }
+      const landedPos = { x: pos.x, y: pos.y, z: pos.z };
+      if (effectsSettleMs > 0) {
+        console.log(`[bot] Waiting ${effectsSettleMs}ms for post-teleport effect packets to settle...`);
+        setTimeout(() => finalizeLanding(landedPos, duration, distSq), effectsSettleMs);
+      } else {
+        finalizeLanding(landedPos, duration, distSq);
       }
-
-      console.log(JSON.stringify({
-        status: 'PASS',
-        mode: isGuiMode ? 'gui' : 'direct',
-        teleportLatencyMs: duration,
-        windowOpenLatencyMs: windowOpenLatencyMs,
-        slotClicked: clickedSlot,
-        itemClicked: clickedItemName,
-        transferDetected: transferDetected,
-        transferDetails: transferDetails,
-        displacementBlocks: Math.round(Math.sqrt(distSq)),
-        targetX: Math.round(pos.x),
-        targetY: Math.round(pos.y),
-        targetZ: Math.round(pos.z),
-        effects: effectsSummary
-      }));
-      clearTimeout(timer);
-      setTimeout(() => {
-        bot.quit();
-        process.exit(0);
-      }, 500);
     }
   }
 }

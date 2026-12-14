@@ -4,24 +4,31 @@
 //
 //   node version-probe.js <host> <port> <version> <username> <phase>
 //
-// phase=effects  expects a landing teleport plus the sweep effect group
-//                (sound, particle, potion, preteleport console and
-//                postteleport player COMMAND chat). Glide and firework are
-//                reported, not required. Jars built before the COMMAND clone
-//                fix run the last-built command for every COMMAND, so they
-//                miss the console one here.
-// phase=death    expects the landing teleport, a DEATH-effect death, a
-//                respawn, and the preteleport and death-stage console
-//                COMMAND chat. setRespawnOnTeleport is off by default, so the
-//                respawn point is the world spawn; its distance is reported.
+// phase=effects  expects a landing teleport plus all post-teleport / pre-teleport
+//                visual & audio effect packets: SOUND, NOTE, PARTICLE, POTION,
+//                TITLE (set_title_time, set_title_text, set_title_subtitle),
+//                actionbar (action_bar / system_chat), GLIDE (entity_metadata
+//                0x80), FIREWORK (spawn_entity), plus preteleport console and
+//                postteleport player COMMAND chat.
+// phase=death    grants the op bot an item and XP levels before /rtp, then
+//                expects the landing teleport, DROP_INVENTORY, DROP_EXP, DEATH,
+//                respawn, and the preteleport + death-stage console COMMAND chat.
+//                Optional EXPECT_BOSSBAR=1 (or --bossbar) also asserts boss_bar.
 //
 // A "busy" reply (e.g. a reload still running) is retried a few times.
 //
 // Exit 0 = every required observation seen, 1 = missing observation or
 // timeout, 2 = kicked / connection error.
 const mineflayer = require('mineflayer');
+const {
+  attachEffectCollector,
+  evaluateEffectAssertions
+} = require('./effect-assertions');
 
-const [host, portArg, version, username, phase] = process.argv.slice(2);
+const argv = process.argv.slice(2);
+const expectBossbar = argv.includes('--bossbar') || process.env.EXPECT_BOSSBAR === '1';
+const positional = argv.filter((a) => !a.startsWith('--'));
+const [host, portArg, version, username, phase] = positional;
 const port = parseInt(portArg || '25598', 10);
 const LAND_MIN_BLOCKS = 100;
 const SETTLE_MS = 8000;
@@ -31,10 +38,8 @@ const BUSY_RETRY_MS = 5000;
 
 const seen = {
   landed: false, landedMs: null, at: null,
-  sounds: 0, particles: 0, potions: 0, glide: false, fireworkEntity: false,
-  consoleCmd: false, playerCmd: false,
-  died: false, respawnAt: null, respawnToLandBlocks: null, deathCmd: false,
-  chat: [],
+  respawnAt: null, respawnToLandBlocks: null,
+  chat: []
 };
 let start = 0;
 let origin = null;
@@ -57,16 +62,71 @@ bot._client.write = function (name, params) {
   return res;
 };
 
+const telemetry = attachEffectCollector(bot, {
+  mcVersion: version,
+  isActive: () => Boolean(start),
+  isParticleActive: () => seen.landed
+});
+
 function finish(code, why) {
   if (finished) return;
   finished = true;
-  const required = phase === 'death'
-    ? { landed: seen.landed, died: seen.died, respawned: seen.respawnAt !== null, consoleCmd: seen.consoleCmd, deathCmd: seen.deathCmd }
-    : { landed: seen.landed, sounds: seen.sounds > 0, particles: seen.particles > 0, potions: seen.potions > 0, consoleCmd: seen.consoleCmd, playerCmd: seen.playerCmd };
-  const missing = Object.keys(required).filter((k) => !required[k]);
+
+  const requiredKeys = phase === 'death'
+    ? ['drop_inventory', 'drop_exp', 'death', 'respawn', 'command_console', 'command_death']
+    : [
+        'sound', 'note', 'particle', 'potion',
+        'title', 'subtitle', 'title_time', 'actionbar',
+        'glide', 'firework',
+        'command_console', 'command_player'
+      ];
+  if (expectBossbar) {
+    requiredKeys.push('bossbar');
+  }
+
+  const verdict = evaluateEffectAssertions(telemetry, {
+    required: requiredKeys,
+    expectedTitle: phase === 'effects' ? (process.env.EXPECT_TITLE || 'SweepTitle') : undefined,
+    expectedSubtitle: phase === 'effects' ? (process.env.EXPECT_SUBTITLE || 'SweepSub') : undefined,
+    expectedActionbar: phase === 'effects' ? (process.env.EXPECT_ACTIONBAR || 'SweepActionbar') : undefined,
+    respawned: seen.respawnAt !== null
+  });
+
+  const missing = [];
+  if (!seen.landed) missing.push('landed');
+  for (const k of verdict.missing) missing.push(k);
   if (code === 0 && missing.length) code = 1;
+
   seen.chat = seen.chat.slice(-12);
-  console.log('RESULT ' + JSON.stringify({ phase, version, code, why: why || (missing.length ? 'missing ' + missing.join(',') : 'ok'), missing, ...seen }));
+  const summary = verdict.summary;
+  console.log('RESULT ' + JSON.stringify({
+    phase,
+    version,
+    code,
+    why: why || (missing.length ? 'missing ' + missing.join(',') : 'ok'),
+    missing,
+    failures: verdict.failures,
+    ...seen,
+    sounds: summary.soundCount,
+    notes: summary.noteCount,
+    particles: summary.particleCount,
+    potions: summary.potionCount,
+    titles: summary.titleCount,
+    subtitles: summary.subtitleCount,
+    titleTimings: summary.titleTimeCount,
+    actionbars: summary.actionbarCount,
+    bossBars: summary.bossBarCount,
+    glide: summary.glideCount > 0,
+    fireworkEntity: summary.fireworkCount > 0,
+    droppedItems: summary.droppedItemCount,
+    droppedExpOrbs: summary.droppedExpOrbCount,
+    experienceReset: summary.experienceReset,
+    consoleCmd: summary.commands.console,
+    playerCmd: summary.commands.player,
+    deathCmd: summary.commands.death,
+    died: summary.deathCount > 0,
+    effects: summary
+  }));
   try { bot.quit(); } catch (_) { /* already closed */ }
   setTimeout(() => process.exit(code), 500);
 }
@@ -80,7 +140,17 @@ function onLanding() {
 }
 
 bot.once('spawn', () => {
+  if (phase === 'death') {
+    // Seed an item and XP levels before /rtp so DROP_INVENTORY and DROP_EXP emit
+    // observable item/XP-orb spawn and experience reset packets on landing.
+    setTimeout(() => {
+      if (finished) return;
+      bot.chat('/give @s minecraft:stone 1');
+      bot.chat('/xp add @s 5 levels');
+    }, 1500);
+  }
   setTimeout(() => {
+    if (finished) return;
     origin = bot.entity.position.clone();
     start = Date.now();
     // Bare /rtp opens the bundled GUI addon's region picker instead.
@@ -94,10 +164,9 @@ bot.on('forcedMove', () => {
   onLanding();
 });
 
-bot.on('death', () => { if (start) seen.died = true; });
 let respawnSeen = false;
 bot.on('spawn', () => {
-  if (!seen.died || respawnSeen) return;
+  if (telemetry.deaths.length === 0 || respawnSeen) return;
   respawnSeen = true;
   // 'spawn' can fire before the respawn position packet; read it a bit later.
   setTimeout(() => {
@@ -108,20 +177,6 @@ bot.on('spawn', () => {
   }, 2000);
 });
 
-bot._client.on('world_particles', () => { if (seen.landed) seen.particles++; });
-for (const ev of ['sound_effect', 'entity_sound_effect']) {
-  bot._client.on(ev, () => { if (start) seen.sounds++; });
-}
-bot._client.on('entity_effect', (p) => { if (start && bot.entity && p.entityId === bot.entity.id) seen.potions++; });
-// Entity flags (metadata index 0) bit 0x80 = fall-flying.
-bot._client.on('entity_metadata', (p) => {
-  if (!start || !bot.entity || p.entityId !== bot.entity.id || !Array.isArray(p.metadata)) return;
-  for (const m of p.metadata) {
-    if (m.key === 0 && typeof m.value === 'number' && (m.value & 0x80)) seen.glide = true;
-  }
-});
-bot.on('entitySpawn', (e) => { if (start && e && /firework/i.test(String(e.name || ''))) seen.fireworkEntity = true; });
-
 bot.on('message', (m) => {
   const s = m.toString();
   if (!start) return;
@@ -130,9 +185,6 @@ bot.on('message', (m) => {
     busyRetries++;
     setTimeout(() => { if (!seen.landed && !finished) bot.chat('/rtp region=default'); }, BUSY_RETRY_MS);
   }
-  if (s.includes('sweep-console')) seen.consoleCmd = true;
-  if (s.includes('sweep-player')) seen.playerCmd = true;
-  if (s.includes('sweep-death')) seen.deathCmd = true;
 });
 
 bot.on('kicked', (r) => { seen.chat.push('kicked: ' + JSON.stringify(r)); finish(2, 'kicked'); });

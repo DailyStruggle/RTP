@@ -483,10 +483,16 @@ test_roundtrip() {
       echo "[roundtrip] headless client completed teleport successfully."
       write_evidence 'roundtrip.bot' "$botOut"
       botSuccess=1
+    else
+      write_evidence 'roundtrip.bot.fail' "$botOut"
     fi
   fi
 
   if [ "$botSuccess" -eq 0 ]; then
+    if [ "$AssertEffects" -eq 1 ] || [ ! -t 0 ]; then
+      echo "[roundtrip] FAIL - headless bot did not pass (assertEffects=$AssertEffects, interactive=false)."
+      return 1
+    fi
     echo "[roundtrip] headless bot unavailable or failed; falling back to manual checkpoint."
     echo "  1. Connect a 1.21.1 client to localhost:25577 (proxy-a)."
     echo "  2. From the client, run '/rtp' (or '/rtp region=<backend>:<region>') and observe a cross-server teleport."
@@ -519,6 +525,9 @@ test_roundtrip() {
     local tokens
     tokens="$(redis_cli KEYS 'rtp:net:tok:*' 2>/dev/null)"
     write_evidence 'roundtrip' "tokens at sample time:"$'\n'"$tokens"$'\n'"audit lines:"$'\n'"$audit"
+    if [ "$botSuccess" -eq 1 ]; then
+      echo "[roundtrip] PASS - headless client round-trip and effect checks verified."; return 0
+    fi
     echo "[roundtrip] EVIDENCE CAPTURED"; return 0
   fi
 }

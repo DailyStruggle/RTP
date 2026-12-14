@@ -995,10 +995,16 @@ function Test-Roundtrip {
       Write-Host '[roundtrip] headless client completed teleport successfully.' -ForegroundColor Green
       Write-Evidence 'roundtrip.bot' $botOut
       $botSuccess = $true
+    } else {
+      Write-Evidence 'roundtrip.bot.fail' $botOut
     }
   }
 
   if (-not $botSuccess) {
+    if ($AssertEffects) {
+      Write-Host '[roundtrip] FAIL - headless bot did not pass with -AssertEffects enabled.' -ForegroundColor Red
+      return $false
+    }
     Write-Host '[roundtrip] headless bot unavailable or failed; falling back to manual checkpoint.' -ForegroundColor Yellow
     Write-Host '  1. Connect a 1.21.1 client to localhost:25577 (proxy-a).' -ForegroundColor Yellow
     Write-Host '  2. From the client, run `/rtp` (or `/rtp region=<backend>:<region>`) and observe a cross-server teleport.' -ForegroundColor Yellow
