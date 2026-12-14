@@ -1,0 +1,104 @@
+[
+  {
+    "uuid": "ef6f3ade-a03e-3350-8518-64bf695cfd6e",
+    "name": "RtpAcceptanceBot",
+    "level": 4,
+    "bypassesPlayerLimit": false
+  },
+  {
+    "uuid": "a739f604-771e-30f0-accc-f3728ca76be4",
+    "name": "RtpGuiAcceptanceBot",
+    "level": 4,
+    "bypassesPlayerLimit": false
+  },
+  {
+    "uuid": "04c3ee47-b003-3c73-b302-efc92bcbc4d6",
+    "name": "StressBot_0",
+    "level": 4,
+    "bypassesPlayerLimit": false
+  },
+  {
+    "uuid": "267dc4d0-0016-3635-9aae-0da1b5364f0b",
+    "name": "StressBot_1",
+    "level": 4,
+    "bypassesPlayerLimit": false
+  },
+  {
+    "uuid": "f2a45767-24fe-330e-b3c0-d21e0b41dde4",
+    "name": "StressBot_2",
+    "level": 4,
+    "bypassesPlayerLimit": false
+  },
+  {
+    "uuid": "5bda138a-3058-38ae-ac62-6224d7180049",
+    "name": "StressBot_3",
+    "level": 4,
+    "bypassesPlayerLimit": false
+  },
+  {
+    "uuid": "0cd70172-d0b0-3d66-af20-ae2c774847dd",
+    "name": "StressBot_4",
+    "level": 4,
+    "bypassesPlayerLimit": false
+  },
+  {
+    "uuid": "632ed42f-ce11-3a8f-af4a-1c25c5802e6a",
+    "name": "StressBot_5",
+    "level": 4,
+    "bypassesPlayerLimit": false
+  },
+  {
+    "uuid": "6872ca7e-5bc2-39de-96bc-c6a408982b50",
+    "name": "StressBot_6",
+    "level": 4,
+    "bypassesPlayerLimit": false
+  },
+  {
+    "uuid": "03a7ffcc-f417-3e0b-9f50-366342b49dc8",
+    "name": "StressBot_7",
+    "level": 4,
+    "bypassesPlayerLimit": false
+  },
+  {
+    "uuid": "9e20711e-89fd-397a-94b3-62a05165859e",
+    "name": "StressBot_8",
+    "level": 4,
+    "bypassesPlayerLimit": false
+  },
+  {
+    "uuid": "fdb8a984-a237-3fd1-b243-d7d1a7c2409f",
+    "name": "StressBot_9",
+    "level": 4,
+    "bypassesPlayerLimit": false
+  },
+  {
+    "uuid": "b4530475-1596-3219-be49-ae025ef00bf9",
+    "name": "StressBot_10",
+    "level": 4,
+    "bypassesPlayerLimit": false
+  },
+  {
+    "uuid": "67124cb8-ecbd-3225-8fc3-0b2491d8becb",
+    "name": "StressBot_11",
+    "level": 4,
+    "bypassesPlayerLimit": false
+  },
+  {
+    "uuid": "dd495c4f-e1b0-3755-8913-7b90d011cc80",
+    "name": "StressBot_12",
+    "level": 4,
+    "bypassesPlayerLimit": false
+  },
+  {
+    "uuid": "8ba455e5-0a06-3427-a753-00890ca840be",
+    "name": "StressBot_13",
+    "level": 4,
+    "bypassesPlayerLimit": false
+  },
+  {
+    "uuid": "48e3a5f8-2445-35c5-8dfb-d7ab3b8cb0a2",
+    "name": "StressBot_14",
+    "level": 4,
+    "bypassesPlayerLimit": false
+  }
+]

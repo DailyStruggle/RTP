@@ -167,18 +167,43 @@ describe('effect-assertions packet collector and strict assertion engine', () =>
     assert.deepEqual(verdict.missing, ['particle', 'potion', 'title', 'subtitle', 'title_time']);
   });
 
-  it('handles 1.18.2 dedicated spawn_entity_experience_orb and system_chat actionbar fallback', () => {
+  it('handles 1.18.2 dedicated spawn_entity_experience_orb and legacy chat actionbar (position 2)', () => {
     const bot = createMockBot(7);
     const telemetry = attachEffectCollector(bot, { mcVersion: '1.18.2' });
 
     bot._client.emit('spawn_entity_experience_orb', { entityId: 801, count: 14 });
-    bot._client.emit('system_chat', { content: '{"text":"Overlay bar"}', isActionBar: true });
+    // Regular chat (position 0) and system chat (position 1) must not satisfy actionbar
+    bot._client.emit('chat', { message: '{"text":"Regular chat"}', position: 0 });
+    bot._client.emit('chat', { message: '{"text":"System line"}', position: 1 });
+    assert.equal(telemetry.actionbars.length, 0);
+
+    // Pre-1.19 CraftBukkit actionbar arrives on legacy chat packet with position === 2 (GAME_INFO)
+    bot._client.emit('chat', { message: '{"text":"Overlay bar"}', position: 2 });
 
     const verdict = evaluateEffectAssertions(telemetry, {
       required: ['drop_exp', 'actionbar'],
       expectedActionbar: 'Overlay bar'
     });
     assert.equal(verdict.ok, true, verdict.failures.join('; '));
+    assert.equal(telemetry.actionbars.length, 1);
+    assert.equal(telemetry.actionbars[0].source, 'chat');
+  });
+
+  it('handles 1.19+ system_chat actionbar fallback and ignores non-actionbar system_chat', () => {
+    const bot = createMockBot(8);
+    const telemetry = attachEffectCollector(bot, { mcVersion: '1.21.11' });
+
+    bot._client.emit('system_chat', { content: '{"text":"Normal system msg"}', isActionBar: false });
+    assert.equal(telemetry.actionbars.length, 0);
+
+    bot._client.emit('system_chat', { content: '{"text":"Overlay bar"}', isActionBar: true });
+    const verdict = evaluateEffectAssertions(telemetry, {
+      required: ['actionbar'],
+      expectedActionbar: 'Overlay bar'
+    });
+    assert.equal(verdict.ok, true, verdict.failures.join('; '));
+    assert.equal(telemetry.actionbars.length, 1);
+    assert.equal(telemetry.actionbars[0].source, 'system_chat');
   });
 
   it('parses comma-separated --require-effects lists and rejects unknown keys', () => {
