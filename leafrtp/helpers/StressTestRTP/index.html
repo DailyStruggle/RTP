@@ -1,0 +1,5426 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Documentation, specifications, and web editors for the LeafCraft Minecraft plugin and mod suite (LeafRTP, LeafAnvil .lca storage, LeafTreeGen, LeafSleuth, LeafConfig, LeafSleep, and LeafFuzz) on Paper, Folia, Spigot, Fabric, NeoForge, and Velocity.">
+      
+      
+        <meta name="author" content="DailyStruggle">
+      
+      
+        <link rel="canonical" href="https://docs.leafcraft.net/mc/leafrtp/helpers/StressTestRTP/">
+      
+      
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.5.39">
+    
+    
+      
+        <title>StressTestRTP - LeafCraft Minecraft Suite - LeafRTP, LeafAnvil, LeafTreeGen, LeafSleuth, LeafConfig, LeafSleep & LeafFuzz</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.8c3ca2c6.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../assets/stylesheets/palette.06af60db.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="green" data-md-color-accent="green">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#stresstestrtp" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="LeafCraft Minecraft Suite - LeafRTP, LeafAnvil, LeafTreeGen, LeafSleuth, LeafConfig, LeafSleep &amp; LeafFuzz" class="md-header__button md-logo" aria-label="LeafCraft Minecraft Suite - LeafRTP, LeafAnvil, LeafTreeGen, LeafSleuth, LeafConfig, LeafSleep & LeafFuzz" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            LeafCraft Minecraft Suite - LeafRTP, LeafAnvil, LeafTreeGen, LeafSleuth, LeafConfig, LeafSleep & LeafFuzz
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              StressTestRTP
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="green" data-md-color-accent="green"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="green" data-md-color-accent="green"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      <label class="md-header__button md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+      </label>
+      <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/DailyStruggle/RTP" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.6.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
+  </div>
+  <div class="md-source__repository">
+    DailyStruggle/RTP
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../.." class="md-tabs__link">
+        
+  
+    
+  
+  Suite Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../" class="md-tabs__link">
+          
+  
+  LeafRTP
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../adr/" class="md-tabs__link">
+          
+  
+  Architecture decisions
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="LeafCraft Minecraft Suite - LeafRTP, LeafAnvil, LeafTreeGen, LeafSleuth, LeafConfig, LeafSleep &amp; LeafFuzz" class="md-nav__button md-logo" aria-label="LeafCraft Minecraft Suite - LeafRTP, LeafAnvil, LeafTreeGen, LeafSleuth, LeafConfig, LeafSleep & LeafFuzz" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    LeafCraft Minecraft Suite - LeafRTP, LeafAnvil, LeafTreeGen, LeafSleuth, LeafConfig, LeafSleep & LeafFuzz
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/DailyStruggle/RTP" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.6.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
+  </div>
+  <div class="md-source__repository">
+    DailyStruggle/RTP
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Suite Home
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  <span class="md-ellipsis">
+    LeafRTP
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            LeafRTP
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Overview
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_2" id="__nav_2_2_label" tabindex="0">
+            
+  
+  <span class="md-ellipsis">
+    Getting started
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_2">
+            <span class="md-nav__icon md-icon"></span>
+            Getting started
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../FOR_SERVER_ADMINS/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Server administrators
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../admin/QUICK_START/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Quick start
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../site/intended-usage/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Intended usage
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../site/what-not-to-do/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    What NOT to do
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../admin/PREFABS/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Prefabs
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../admin/COMMANDS/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Commands
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../admin/ACTIONS/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Actions & arenas
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../admin/FAQ/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    FAQ
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../admin/RECIPES/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Common recipes
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../site/features/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Features
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../admin/MIGRATION/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Migration guide
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_3" id="__nav_2_3_label" tabindex="0">
+            
+  
+  <span class="md-ellipsis">
+    Operations
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_3">
+            <span class="md-nav__icon md-icon"></span>
+            Operations
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../admin/RUNBOOK/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Runbook
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../admin/WEB_EDITOR_GUIDE/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Web Workspace & Editor
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../dev/HAZARDS/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Hazard register
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../admin/ADDONS/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Addons
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../admin/CUSTOM_ITEMS/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Custom items & menus
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../admin/CLAIM_PLUGIN_COMPATIBILITY/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Claim compatibility
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_4" id="__nav_2_4_label" tabindex="0">
+            
+  
+  <span class="md-ellipsis">
+    Configuration
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_4">
+            <span class="md-nav__icon md-icon"></span>
+            Configuration
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../admin/configuration/CONFIGURATION/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Overview
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../admin/configuration/CONFIG_LIFECYCLE/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Config lifecycle
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../admin/configuration/CORE_CONFIG/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Core (config.yml)
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../admin/configuration/REGIONS/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Regions
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../admin/configuration/WORLDS/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Worlds
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../admin/configuration/SCHEMATICS/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Schematics
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../admin/configuration/SAFETY/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Safety
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../admin/configuration/PERFORMANCE/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Performance
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../admin/configuration/ECONOMY/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Economy
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../admin/configuration/EVENTS_AND_EFFECTS/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Events & effects
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../admin/configuration/INTEGRATIONS/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Integrations
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../admin/configuration/MESSAGES/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Messages
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../admin/configuration/LANGUAGE/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Language
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../admin/configuration/LOGGING/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Logging
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../admin/configuration/METRICS/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Metrics
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../admin/configuration/TTL/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Spatial memory TTL
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_5" id="__nav_2_5_label" tabindex="0">
+            
+  
+  <span class="md-ellipsis">
+    Proxy mode
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_5">
+            <span class="md-nav__icon md-icon"></span>
+            Proxy mode
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../admin/proxies/INDEX/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Overview
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../admin/proxies/CONFIGURATION/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Configuration (network.yml)
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../admin/proxies/SINGLE_BACKEND_VERIFICATION/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Single-backend verification
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../admin/proxies/CROSS_SERVER_VERIFICATION/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Cross-server verification
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_6" id="__nav_2_6_label" tabindex="0">
+            
+  
+  <span class="md-ellipsis">
+    Developers
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_6">
+            <span class="md-nav__icon md-icon"></span>
+            Developers
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../site/why/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Why LeafRTP exists
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../site/how-it-works/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    How it works
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../site/quality-gates/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Testing and quality gates
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../site/shape-algorithms/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Shape algorithm testing & charts
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../FOR_ADDON_DEVELOPERS/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Addon developers
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../ADDON_QUICKSTART/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Addon quickstart
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../FOR_CONTRIBUTORS/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Contributors
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  <span class="md-ellipsis">
+    Architecture decisions
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            Architecture decisions
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Overview
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/ADR-000-development-workflow/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-000 - Development Workflow
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-001-archimedean-spiral-1d-mapping/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-001: leafrtp-ADR-001 — Archimedean Spiral 1D Mapping for Location Selection
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-002-h2-sqlite-over-flat-file-cache/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-002: leafrtp-ADR-002 — H2/SQLite for Spatial Memory Persistence Over Flat-File Cache
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-003-rtp-plugin-bridge-module/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-003: leafrtp-ADR-003 — rtp-plugin as a Separate Bridge Module from rtp-core
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-004-async-queue-pre-generation/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-004: leafrtp-ADR-004 — Async Queue Pre-Generation Over On-Demand Async Selection
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-005-per-user-isolated-queues/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-005: leafrtp-ADR-005 — Per-User Isolated Queues Alongside the Global Queue
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-006-memory-tracker-active-gc/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-006: leafrtp-ADR-006 — MemoryTracker as Active Task GC with WeakReference Deallocation
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-007-configurable-spatial-distributions/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-007: leafrtp-ADR-007 — Configurable Spatial Distributions: Flat, Normal, Exponential
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-008-rtp-api-separate-module/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-008: leafrtp-ADR-008 — `rtp-api` as a Separately Published Addon Interface
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-009-chunk-reservation-abstraction/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-009: leafrtp-ADR-009 — `ChunkReservation` as an Internal Chunk Ticket Abstraction
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/ADR-010-versioned-platform-adapter-submodules/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-010 — Versioned Platform Adapter Submodules
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-010-addons-as-external-gradle-projects/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-010: leafrtp-ADR-010 — Addons as External Gradle Projects Rather Than Built-In Optional Modules
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-011-stale-chunk-guard-countbound-pipes/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-011: leafrtp-ADR-011 — Stale-Chunk Guard for Count-Bound Pipes
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-012-claim-plugin-integrations-folded-into-plugin/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-012: leafrtp-ADR-012 — Claim-Plugin Integrations Folded Into `rtp-plugin`; Example Addon Retained
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-013-language-bootstrap-and-locale-aware-configparser/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-013: leafrtp-ADR-013 — Language Bootstrap and Locale-Aware ConfigParser
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-014-shape-cache-key-seed-plus-config-hash/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-014: leafrtp-ADR-014 — Region Shape Cache Key: Seed + Canonical Config Hash
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-015-login-reserve-cache/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-015: leafrtp-ADR-015 — Login Reserve Cache
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-016-rtp-lite-assembly-variant/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-016: leafrtp-ADR-016 — RTP-lite Assembly Variant
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-017-external-hook-api-surface/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-017: leafrtp-ADR-017 — Unified External-Hook API Surface
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/ADR-018-agents-md-public-release-structure/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-018 — `AGENTS.md` Public Release Structure: Thin Router + Canonical Sources
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-018-l3-backlog-cache/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-018: leafrtp-ADR-018 — L3 Backlog Cache
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-019-teleport-pipeline-latency-histogram/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-019: leafrtp-ADR-019 — Teleport Pipeline Latency Histogram: 256-Sample Wait-Free Ring, Never Reset
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-020-memory-shape-catalog/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-020: leafrtp-ADR-020 — Memory Shape Catalog and Polygon Shape
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/ADR-021-legacy-mc-and-java-support-scope/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-021 — Legacy Minecraft and Java Support Are Out of Scope
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-021-interactive-menus-book-first/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-021: leafrtp-ADR-021 — Interactive Menus via Written Book
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-022-network-mode-multi-server-multi-proxy/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-022: leafrtp-ADR-022 — Network Mode: Multi-Server, Multi-Proxy RTP
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-023-harden-rtp-config-commands/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-023: leafrtp-ADR-023 — Harden RTP Config Commands
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-024-rtpadmin-setup-wizards/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-024: leafrtp-ADR-024 — `/rtp admin setup` & Setup Wizards
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-025-rtpadmin-diagnostic-surfaces/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-025: leafrtp-ADR-025 — `/rtpadmin` Diagnostic Surfaces
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-026-cross-backend-metric-time-series-publication/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-026: leafrtp-ADR-026 — Cross-Backend Metric Time-Series Publication via `MemoryTracker` Tier Promotion
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-027-config-command-and-save-implementation/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-027: leafrtp-ADR-027 — `/rtp config` Command and Save Mechanics: Implementation Strategy
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-028-personal-queue-permission-semantics/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-028: leafrtp-ADR-028 — `rtp.personalqueue` Permission Semantics: Bucket-Only Opt-In
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-029-rtp-docs-menu-consumer/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-029: leafrtp-ADR-029 — `/rtp docs` Menu Consumer
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-030-declarative-chart-composition-bridge/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-030: leafrtp-ADR-030 - Declarative Chart Composition Bridge
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-031-menu-builders-behind-server-accessor/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-031: leafrtp-ADR-031 - Move menu page builders into `rtp-api` behind `RTPServerAccessor`
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-032-network-mode-platform-neutral-lift/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-032: leafrtp-ADR-032 - Network-mode plumbing in `rtp-core`, platform-specific via `PlayerLifecycleHook` SPI
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-033-concrete-menu-commands-supersede-tokens/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-033: leafrtp-ADR-033 - Concrete Menu Commands Supersede Token Registries
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-034-two-tier-api-extension-model/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-034: leafrtp-ADR-034 - Two-Tier API Model: Thin `rtp-api` Contract + `rtp-core` Extension API
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-035-outcome-metrics-and-cause-tagged-bad-locations/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-035: leafrtp-ADR-035 — Always-on generation outcome metrics and cause-tagged bad-location persistence
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-036-pipeline-latency-percentiles-and-slow-teleport-audit/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-036: leafrtp-ADR-036 — Pipeline Latency Percentiles and Slow-Teleport Audit
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-037-rtprunnable-self-scheduling-thread-routing/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-037: leafrtp-ADR-037 — RTPRunnable Self-Scheduling Thread Routing
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-038-pvp-combat-gate/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-038: leafrtp-ADR-038 - Optional PvP / combat-tag pre-flight gate
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-039-bare-rtp-root-action/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-039: leafrtp-ADR-039 - Pluggable bare-`/rtp` root action
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-040-platform-agnostic-addon-spi/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-040: leafrtp-ADR-040 — Platform-agnostic addon SPI
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-041-region-specific-schematic-paste/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-041: leafrtp-ADR-041 — Region-Specific Schematic
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-042-relative-ground-distance-safety-predicate/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-042: leafrtp-ADR-042 — Relative Ground-Distance Safety Predicate
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-043-emergency-platform-block-restoration-timeout/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-043: leafrtp-ADR-043 — Emergency-Platform Block-Restoration Timeout
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-044-open-core-dual-licensing/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-044: leafrtp-ADR-044 — Open-Core Dual Licensing
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-045-biome-probability-weighting/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-045: leafrtp-ADR-045 — Biome-probability weighting for location selection
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-046-biome-first-menu-and-auto-region-by-biome/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-046: leafrtp-ADR-046 — Biome-First Menu with Auto-Region Selection by Biome Availability
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-047-world-override-region-and-world-menu/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-047: leafrtp-ADR-047 — World-Override Regions and the `/rtp` World Menu
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-048-foreign-config-importer/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-048: leafrtp-ADR-048 - Foreign Config Importer
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-049-adaptive-scan-rate-and-mca-header-generation-check/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-049: leafrtp-ADR-049 — Automatic PRESCAN, Adaptive Scan Rate Control, and `.mca`-Header Generation Check
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-050-cross-server-persisted-teleport-limits/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-050: leafrtp-ADR-050 - Cross-Server Persisted Teleport Limits
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-051-claim-integrations-extracted-to-bundled-addon/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-051: leafrtp-ADR-051 - Claim-Plugin Integrations Extracted to the Bundled `LeafRTPClaimAddon`
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-052-platform-neutral-rtp-command-root/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-052: leafrtp-ADR-052 - Platform-neutral `/rtp` command root
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-053-config-organization-and-discoverability/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-053: leafrtp-ADR-053 - Config Organization and Discoverability
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-054-teleport-view-distance-clamp-and-restore/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-054: leafrtp-ADR-054: Teleport View-Distance Clamp and Steady Restore
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-055-config-default-inheritance-references/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-055: leafrtp-ADR-055 - Config Default Inheritance via `@<file>` References
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-056-operator-facing-throughput-and-cost-metrics/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-056: leafrtp-ADR-056 - Operator-Facing RTP Throughput and Cost Metrics
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-057-platform-neutral-player-move-event-spi/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-057: leafrtp-ADR-057 - Platform-Neutral Player-Move Event SPI
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-058-config-folder-consolidation/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-058: leafrtp-ADR-058 - Config Folder Consolidation
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-059-composable-cache-pipeline-stages/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-059: leafrtp-ADR-059 - Composable Cache Pipeline Stages, Domain Stage Nomenclature, and Dynamic Hot Quota Allocation
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-060-cause-based-ttl-and-staged-expiration/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-060: leafrtp-ADR-060 — Cause-Based TTL and Staged Expiration on Spatial Memory Segments
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-061-opt-in-simulation-benchmark-tier/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-061: leafrtp-ADR-061 — Opt-In Simulation Benchmark Tier
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-062-unified-blocked-biome-run-table/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-062: leafrtp-ADR-062 — Unified Blocked Biome Run Table in `MemoryShape`
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-063-cache-conscious-b-plus-tree-primitive-arrays/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-063: leafrtp-ADR-063 — Cache-Conscious B+ Tree of Primitive Array Pages for Spatial Run Memory
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-064-two-tier-probabilistic-region-routing/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-064: leafrtp-ADR-064 - Two-Tier Hierarchical Cell Routing: Probabilistic Macro-Cell Selection to Intra-Macro-Cell Manifold
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-065-layered-spiral-hilbert-rle-index/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-065: leafrtp-ADR-065 - Layered Learned-State Index: Coarse Spiral Directory over Per-Cell Hilbert RLE Blobs
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-066-spiral-addressed-hilbert-key-space/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-066: leafrtp-ADR-066 - Spiral-Addressed Hilbert Key Space for Learned State
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-067-external-web-map-integration/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-067: leafrtp-ADR-067 - External Web Map Integration via `anvil-api`, `maps-api`, and Spatial Memory
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-068-adaptive-compute-governor/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-068: leafrtp-ADR-068 - Adaptive Compute Governor: Demand-Driven Backoff, Memory Backpressure, and Multi-Region Concurrency
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-069-configurable-downsampling-stride-filter/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-069: leafrtp-ADR-069 - Configurable Downsampling Stride Filter for Spatial Candidate Selection
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-070-universal-mapcanvas-bridge-biome-hazard-overlays-and-pipeline-gauges/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-070: leafrtp-ADR-070 — Universal MapCanvas Bridge, Biome-Hazard Composite Overlays, and Visual Pipeline Gauges
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-071-test-driver-and-synthetic-mca-architecture/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-071: leafrtp-ADR-071 — Test-Driver, Synthetic MCA Generator, and Dimension Benchmark Dataset
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-072-hybrid-bit-packed-and-16-bit-run-container-hazard-table/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-072: leafrtp-ADR-072 — Hybrid Bit-Packed and 16-Bit Run Container Hazard Table
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-073-declarative-scripted-actions-via-core-confinement-and-subspace-placement/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-073: leafrtp-ADR-073 - Declarative Scripted Actions via Core Confinement, Subspace Placement, and Minecraft Command Lifecycle
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-074-subspace-anchor-providers-and-near-teleport-primitives/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-074: leafrtp-ADR-074 - Subspace Anchor Providers, Near-Teleport Primitives, and External Verifier Perimeter Extraction
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-075-per-action-pre-validated-caches-and-bounded-retries/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-075: leafrtp-ADR-075 — Per-Action Pre-Validated Caches, Anvil Region Pre-Screening, and Bounded Subspace Placement Retries
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-076-declarative-command-parameters-permissions-and-defaults/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-076: leafrtp-ADR-076 - Declarative Command Parameters, Per-Parameter Permissions, and Authoritative Defaults
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-077-visual-region-creation-and-interactive-cartography-bridges/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-077: leafrtp-ADR-077 — Zero-Overhead Visual Region Creation via Ecosystem Selection Bridges and Cartography Models
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-078-superseding-adr-024-sla-and-support-tier/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-078: leafrtp-ADR-078 — Superseding ADR-024: Technical Parity and Pro as SLA & Support Tier
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-079-in-house-sql-connection-pool-and-hikaricp-retirement/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-079: leafrtp-ADR-079 — In-House SQL Connection Pool and Retirement of HikariCP
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-080-ephemeral-web-editor-and-packed-docs-integration/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-080: leafrtp-ADR-080 — Ephemeral Web Editor and In-Game Packed Docs Integration
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-081-intent-based-documentation-architecture-and-operator-routing/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-081: leafrtp-ADR-081 — Intent-Based Documentation Architecture, Operator-Centric Routing, and Documentation Lifecycle Refinement
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-082-shape-curve-helpers-and-signed-editor-channel/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-082: leafrtp-ADR-082 — Shape Curve Helpers, Curve-Space Run Layers, and the Signed Two-Way Editor Channel
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-083-addon-editor-extensions-and-protocol-negotiation/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-083: leafrtp-ADR-083 - Addon Editor Extensions: Shared Data, Addon Tabs and Protocol Negotiation
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-084-measured-cost-probe-first-gate/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-084: leafrtp-ADR-084 - Measured-Cost Probe-First Gate
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-085-purpose-gated-live-loads/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-085: leafrtp-ADR-085 - Purpose-Gated Live Loads
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-086-cost-governed-on-demand-chunk-reads/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-086: leafrtp-ADR-086 - Cost-Governed On-Demand Chunk Reads and Native Fallback Admission
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-087-release-cadence-contractual-pro-discretionary-lite/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-087: leafrtp-ADR-087 - Release Cadence: Contractual Pro Patches, Discretionary Lite Releases, One Version Line
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-088-claim-checkers-compile-against-published-apis/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-088: leafrtp-ADR-088 - Claim Checkers Compile Against Published Plugin APIs; Reflection Only Where None Exists
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-089-slope-detection-and-elevation-memory/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-089: leafrtp-ADR-089 - Slope Detection at the Landing Spot; Elevation and Slope Memory Recorded as Alternatives
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-090-mountainside-check-over-pinned-square/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-090: leafrtp-ADR-090 - Mountainside and Cliff-Edge Check over the Resident 3x3 Square
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/ADR-091-headless-player-protocol-driver-for-devstack/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-091 — Automated Headless Client for Devstack via Mineflayer
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-091-built-in-test-for-configuration-and-the-action-engine/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-091: leafrtp-ADR-091 - Built-In Test for Configuration and the Action Engine
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-092-folia-tick-region-allocation/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-092: leafrtp-ADR-092 - Folia Tick-Region Allocation: Work Placement, Probed Shares, Steering and Lending
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/leafrtp-ADR-093-consumer-attribution-for-background-refill/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-093: leafrtp-ADR-093 - Consumer Attribution for Constrained Background Refill
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/ADR-094-quality-engineering-gates/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-094 — Quality-Engineering Gates: Tiered Logic Tests, Local Static Analysis, and Changed-Line Coverage
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/ADR-102-coverage-guided-fuzz-testing-and-parser-input-hardening/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-102 — Coverage-Guided Fuzz Testing and Parser Input Hardening
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/ADR-103-multi-version-platform-adapter-deduplication/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-103 — Multi-Version Platform Adapter Deduplication and Runtime Coverage Normalization
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/ADR-108-all-mit-licensing-pro-as-support/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-108 - All-MIT Licensing; Pro as Support, Not Source
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/ADR-111-live-server-behaviour-fuzzing/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-111 — Live-Server Behaviour Fuzzing: Plugin-Agnostic Oracles, Reproduced Findings and Coverage Feedback
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/ADR-113-java-17-baseline-and-26x-support-boundary/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-113 - Java 17 Bytecode Baseline, MC 26.x+ Official Support Boundary, and Format-Adaptive Unofficial Compatibility
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/ADR-115-package-dag-disentanglement-and-decision-preservation-hypergraph/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-115 — Package DAG Disentanglement and Finite Decision-Preservation Hypergraph
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/ADR-125-whole-server-discovery-fuzzing/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-125 - Whole-Server Discovery Fuzzing: Protocol Discovery, Agentless Observation, Attribution After Detection
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/ADR-126-multi-product-monorepo-release-architecture/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-126 - Multi-Product Monorepo Release Architecture
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/ADR-130-shallow-ast-storefront-architecture-and-salience-governance/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-130 - Shallow-AST Storefront Architecture, Heading-Vector Scoping, and Document Salience Governance
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../adr/ADR-TEMPLATE/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-NNN — Title
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#purpose" class="md-nav__link">
+    <span class="md-ellipsis">
+      Purpose
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-it-does" class="md-nav__link">
+    <span class="md-ellipsis">
+      What it does
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#quick-start" class="md-nav__link">
+    <span class="md-ellipsis">
+      Quick start
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#roster" class="md-nav__link">
+    <span class="md-ellipsis">
+      Roster
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#player-churn-retention-check-leak-proof" class="md-nav__link">
+    <span class="md-ellipsis">
+      Player-churn retention check (leak proof)
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Player-churn retention check (leak proof)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-a-checkpoint-records" class="md-nav__link">
+    <span class="md-ellipsis">
+      What a checkpoint records
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#controls" class="md-nav__link">
+    <span class="md-ellipsis">
+      Controls
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#driver" class="md-nav__link">
+    <span class="md-ellipsis">
+      Driver
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#behaviour-fuzzing" class="md-nav__link">
+    <span class="md-ellipsis">
+      Behaviour fuzzing
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ramp-mode-stress-point" class="md-nav__link">
+    <span class="md-ellipsis">
+      Ramp mode (stress point)
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Ramp mode (stress point)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#stress-point" class="md-nav__link">
+    <span class="md-ellipsis">
+      Stress point
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#stamp-rampcsv-columns" class="md-nav__link">
+    <span class="md-ellipsis">
+      &lt;stamp&gt;-ramp.csv columns
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#bot-roster-bench-swarmjs" class="md-nav__link">
+    <span class="md-ellipsis">
+      Bot roster: bench-swarm.js
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#folia" class="md-nav__link">
+    <span class="md-ellipsis">
+      Folia
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Folia">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#folia-matrix-one-plugin-at-a-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      Folia matrix (one plugin at a time)
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#csv-format" class="md-nav__link">
+    <span class="md-ellipsis">
+      CSV format
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#front-page-summary" class="md-nav__link">
+    <span class="md-ellipsis">
+      Front-page summary
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#phase-aggregate-cpu-per-teleport" class="md-nav__link">
+    <span class="md-ellipsis">
+      Phase-aggregate CPU per teleport
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ticket-footprint-calibration-setup-phase" class="md-nav__link">
+    <span class="md-ellipsis">
+      Ticket-footprint calibration (setup phase)
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#folia-what-completed-the-row-and-which-tps-you-are-reading" class="md-nav__link">
+    <span class="md-ellipsis">
+      Folia: what completed the row, and which TPS you are reading
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#methodology-notes" class="md-nav__link">
+    <span class="md-ellipsis">
+      Methodology notes
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#test-consistency-protocol" class="md-nav__link">
+    <span class="md-ellipsis">
+      Test consistency protocol
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Test consistency protocol">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-pin-the-environment-set-once-never-change-mid-campaign" class="md-nav__link">
+    <span class="md-ellipsis">
+      1. Pin the environment (set once, never change mid-campaign)
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-pin-the-workload" class="md-nav__link">
+    <span class="md-ellipsis">
+      2. Pin the workload
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-reset-state-between-plugins-the-consistency-killer" class="md-nav__link">
+    <span class="md-ellipsis">
+      3. Reset state between plugins (the consistency killer)
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-warm-up-then-measure" class="md-nav__link">
+    <span class="md-ellipsis">
+      4. Warm up, then measure
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#5-repeat-and-aggregate" class="md-nav__link">
+    <span class="md-ellipsis">
+      5. Repeat and aggregate
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#6-sanity-check-before-trusting-a-column" class="md-nav__link">
+    <span class="md-ellipsis">
+      6. Sanity-check before trusting a column
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#spark-profiler-integration-optional" class="md-nav__link">
+    <span class="md-ellipsis">
+      Spark profiler integration (optional)
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#future-work-out-of-scope-for-v1" class="md-nav__link">
+    <span class="md-ellipsis">
+      Future work (out of scope for v1)
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#non-goals" class="md-nav__link">
+    <span class="md-ellipsis">
+      Non-goals
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+  
+
+
+<h1 id="stresstestrtp">StressTestRTP<a class="headerlink" href="#stresstestrtp" title="Permanent link">&para;</a></h1>
+<p>A standalone Spigot/Paper/Folia helper plugin that drives a measurable,
+repeatable stress test against any <code>/rtp</code>-style command — RTP, RTP-Pro,
+or any competitor — and writes ms-precision metrics aligned to the
+front-page comparison table.</p>
+<p>This plugin lives under <a href="https://github.com/DailyStruggle/RTP/tree/V3/helpers"><code>helpers/</code></a>, <strong>not</strong> under <code>addons/</code>. It
+does not depend on <code>rtp-api</code>, <code>rtp-core</code>, or any specific RTP plugin.
+Treats the target plugin as a black box: dispatch a configurable
+command, listen for <code>PlayerTeleportEvent</code>, record latency.</p>
+<hr />
+<h2 id="purpose">Purpose<a class="headerlink" href="#purpose" title="Permanent link">&para;</a></h2>
+<p>The RTP front-page table compares RTP / RTP-Pro across five performance
+columns. The default <code>target-commands</code> set ships the three competitors
+worth measuring on modern (1.21+ / 26.x) servers: <strong>HuskHomes</strong>,
+<strong>BetterRTP</strong>, and <strong>EzRTP</strong>, all actively maintained, independent RTP
+engines. Older entries (AsyRTP, SorekillRTP, AdvancedRTP, JakesRTP,
+EssentialsX <code>/tpr</code>) ship commented-out in <code>config.yml</code>: JakesRTP has no
+Folia support, EssentialsX's <code>/tpr</code> is self-only and tends to crash
+under high call volume, and the rest are effectively unmaintained on
+modern versions. Uncomment any of them for a one-off run after verifying
+it loads on the target build. (DonutRTP was reviewed
+and excluded — it is a GUI front-end that dispatches BetterRTP commands,
+not an independent RTP implementation; see <code>PRE_WRITEUP.md</code> section 6.)</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>This plugin's measurement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cold-start <code>/rtp</code></td>
+<td>First successful attempt's <code>latency_ms</code> after start</td>
+</tr>
+<tr>
+<td>Warm-queue <code>/rtp</code></td>
+<td>Median <code>latency_ms</code> across all successful attempts</td>
+</tr>
+<tr>
+<td>TPS under 10× burst</td>
+<td>Minimum sampled TPS during the run</td>
+</tr>
+<tr>
+<td>MSPT during eval</td>
+<td>p95 sampled MSPT during the run</td>
+</tr>
+<tr>
+<td>Memory footprint</td>
+<td>Peak heap-used MB sampled during the run</td>
+</tr>
+</tbody>
+</table>
+<p>The same JAR drives every plugin in the table. Drop the JAR onto a test
+server, change <code>target-command</code> in <code>config.yml</code>, run <code>/rtpstress start</code>,
+and read the columns straight off the generated <code>summary.txt</code>.</p>
+<hr />
+<h2 id="what-it-does">What it does<a class="headerlink" href="#what-it-does" title="Permanent link">&para;</a></h2>
+<ol>
+<li>Registers <code>/rtpstress</code> (permission <code>stresstestrtp.admin</code>, default OP).</li>
+<li>Samples TPS / MSPT / heap-used on an async timer once per server tick
+   (50 ms, configurable via <code>sample-period-ms</code>). A <code>/rtp</code> completes in tens
+   of milliseconds, so a coarser 1000 ms cadence would alias past the
+   heap-growth and MSPT spikes the pipeline produces between samples.</li>
+<li>On <code>/rtpstress start [seconds] [concurrency]</code>:</li>
+<li>Rolls a fresh CSV at <code>plugins/StressTestRTP/runs/&lt;timestamp&gt;.csv</code>.</li>
+<li>Loops at ~10 Hz: while concurrency slots are open, picks a roster
+     player, registers a <code>PlayerTeleportEvent</code> expectation, and
+     dispatches the configured command from the console sender.</li>
+<li>Each <code>PlayerTeleportEvent</code> (cause <code>COMMAND</code> / <code>PLUGIN</code> / <code>UNKNOWN</code>)
+     for an expecting player closes its attempt with <code>success=true</code>,
+     records distance, and appends a CSV row.</li>
+<li>Attempts that don't see an event within <code>attempt-timeout-ms</code> are
+     recorded as <code>TIMEOUT</code> failures.</li>
+<li>On <code>/rtpstress export</code>: writes a sibling <code>&lt;timestamp&gt;-summary.txt</code>
+   with the front-page columns prefilled.</li>
+</ol>
+<hr />
+<h2 id="quick-start">Quick start<a class="headerlink" href="#quick-start" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><span class="p">.\</span><span class="n">gradlew</span> <span class="p">:</span><span class="n">helpers</span><span class="p">:</span><span class="n">StressTestRTP</span><span class="p">:</span><span class="n">build</span>
+<span class="c"># JAR: helpers/StressTestRTP/build/libs/StressTestRTP-1.0-SNAPSHOT.jar</span>
+</code></pre></div>
+<p>Drop the JAR into the target server's <code>plugins/</code> folder alongside the
+RTP-style plugin under test. Restart the server. Then in-game:</p>
+<div class="highlight"><pre><span></span><code>/rtpstress start 60 4         # 60 s run, concurrency 4 (round-robin across targets)
+/rtpstress sequence 60 30 4   # run each target 60 s, 30 s gap, concurrency 4
+/rtpstress ramp betterrtp     # fixed-rate stages 5..320 TP/s; finds the stress point
+/rtpstress status             # rolling p50/p95/p99/min-TPS/p95-MSPT/heap
+/rtpstress burst 10           # one-shot 10× burst (TPS-burst column)
+/rtpstress export             # write &lt;timestamp&gt;-summary.txt
+/rtpstress reset-cold         # run cache-reset commands (config.yml)
+/rtpstress stop               # end the current run early
+
+# `sequence` is the recommended head-to-head methodology: each
+# target-commands entry is exercised in isolation for `perTargetSeconds`,
+# then the harness idles for `gapSeconds` so the server (and any pre-warmed
+# queue) recovers before the next plugin runs. Defaults come from
+# `sequence.per-target-seconds` / `sequence.gap-seconds` in config.yml.
+</code></pre></div>
+<p>To benchmark <strong>multiple co-installed RTP-style plugins head-to-head in a
+single run</strong>, edit <code>plugins/StressTestRTP/config.yml</code> and list each as a
+separate <code>target-commands</code> entry. Bukkit lets you address a specific
+plugin's command by prefixing the plugin name (<code>rtp:rtp</code> vs.
+<code>betterrtp:rtp</code>), so plugins that all register <code>/rtp</code> no longer collide:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">target-commands</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">label</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;rtp&quot;</span>
+<span class="w">    </span><span class="nt">command</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;rtp:rtp</span><span class="nv"> </span><span class="s">player={player}&quot;</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">label</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;betterrtp&quot;</span>
+<span class="w">    </span><span class="nt">command</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;betterrtp:rtp</span><span class="nv"> </span><span class="s">tp</span><span class="nv"> </span><span class="s">{player}&quot;</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">label</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;essentialsx&quot;</span>
+<span class="w">    </span><span class="nt">command</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;essentials:rtp</span><span class="nv"> </span><span class="s">{player}&quot;</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">label</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;asyrtp&quot;</span>
+<span class="w">    </span><span class="nt">command</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;asyrtp:wild</span><span class="nv"> </span><span class="s">{player}&quot;</span>
+</code></pre></div>
+<p>Attempts are dispatched <strong>round-robin</strong> across the list, and the CSV's
+<code>target_label</code> column lets you slice the results per plugin. The summary
+(<code>/rtpstress export</code>) prints a per-target breakdown when more than one
+label is observed.</p>
+<blockquote>
+<p><strong>RTP / RTP-Pro syntax:</strong> RTP's command parser uses <code>key=value</code>
+arguments (see <code>api/commands-api/docs/README.md</code>). Bare <code>/rtp &lt;name&gt;</code> is
+rejected as <code>invalid command</code>. Always use <code>rtp:rtp player={player}</code> for
+the in-tree plugin; only competitors typically take a positional name.</p>
+<p><strong>Per-target sender:</strong> an entry may set <code>sender: console</code> or
+<code>sender: player</code> to override the global <code>dispatch-as-player</code> for that
+target only. BetterRTP uses its console form
+(<code>betterrtp:betterrtp player {player}</code>, <code>sender: console</code>) because the
+player-dispatched form produced zero teleports on Paper 26.2.</p>
+<p><strong>Back-compat:</strong> the legacy scalar <code>target-command: "..."</code> key is
+still honoured when <code>target-commands</code> is absent (single entry, label
+<code>default</code>).</p>
+</blockquote>
+<p><code>/rtpstress reload</code> is <strong>not</strong> provided on purpose — re-running the
+test from scratch on a known-fresh server state is the only way to
+guarantee comparable cold-start numbers between competitors.</p>
+<hr />
+<h2 id="roster">Roster<a class="headerlink" href="#roster" title="Permanent link">&para;</a></h2>
+<p><code>config.yml</code> <code>roster</code> accepts:</p>
+<ul>
+<li><code>all</code> (default) — every online player except the operator who issued
+  <code>/rtpstress</code>. If only the operator is online, falls back to
+  driving the operator (the "admin-self" mode from the proposal).</li>
+<li><code>permission:&lt;node&gt;</code> — every online player with that permission.</li>
+<li><code>names:</code> — combined with a YAML list <code>roster-names: [a, b, c]</code>.</li>
+</ul>
+<p>The harness only drives players that are <strong>currently online</strong>. To
+benchmark with many players, run the offline-mode bot roster
+(<code>devstack/clients/bench-swarm.js</code>, see <em>Ramp mode</em>).</p>
+<hr />
+<h2 id="player-churn-retention-check-leak-proof">Player-churn retention check (leak proof)<a class="headerlink" href="#player-churn-retention-check-leak-proof" title="Permanent link">&para;</a></h2>
+<p>A heap-used curve cannot separate a leak from GC sawtooth. The leak check
+counts what survives a full GC instead, the same way for every plugin:</p>
+<div class="highlight"><pre><span></span><code>/rtpstress leakcheck &lt;label&gt;        # full GC + class histogram -&gt; runs/leak.csv + runs/leak-*.histo.txt
+/rtpstress leakcheck status         # busy flag, completed count, last result (for RCON polling)
+/rtpstress churn all [namePrefix]   # kick players; bench-swarm reconnects them as new sessions
+</code></pre></div>
+<ul>
+<li><code>leak.csv</code> carries churn counters (joins, quits, distinct UUIDs) and
+  post-GC heap totals only; it names no class. Class-level retention
+  comes from the <code>.histo.txt</code> files, which <code>scripts/bench_fuzz.py</code>
+  screens class by class against the control and against departures.</li>
+<li>Same-name churn (default swarm) gives each rejoin a new <code>Player</code>
+  object with the same offline UUID, which exposes <code>Player</code>-keyed
+  retention. <code>bench-swarm.js --churn-rename</code> rejoins churn-kicked bots as
+  <code>&lt;name&gt;g&lt;n&gt;</code> (new UUID), which also exposes UUID- and name-keyed
+  retention. Set <code>leak.auto-op-prefix: "bench_"</code> so renamed bots are
+  opped on join and deopped on quit.</li>
+<li>Both commands refuse to run during a measured run (<code>leakcheck ... force</code>
+  overrides): the full GC is a stop-the-world pause, and kicks inside a
+  stage would read as plugin timeouts.</li>
+<li>The harness drops its own roster <code>Player</code> references when a run stops
+  and before every checkpoint, so the harness itself cannot be charged as
+  retention.</li>
+</ul>
+<h3 id="what-a-checkpoint-records">What a checkpoint records<a class="headerlink" href="#what-a-checkpoint-records" title="Permanent link">&para;</a></h3>
+<p>Besides the <code>leak.csv</code> row and the <code>.histo.txt</code> histogram, every
+checkpoint appends long-format rows (<code>epoch_ms,label,metric,value</code>) to
+<code>runs/leak-metrics.csv</code>, so any metric can be fitted without knowing the
+plugin:</p>
+<ul>
+<li>every memory pool and buffer pool after the full GC, loaded/unloaded classes;</li>
+<li>RSS, peak RSS, swap, OS threads (<code>/proc/self/status</code>), open descriptors
+  (<code>/proc/self/fd</code>); Linux only, absent elsewhere;</li>
+<li>native memory by category (<code>nmt.*</code>) when the JVM runs with
+  <code>-XX:NativeMemoryTracking=summary</code>; otherwise <code>nmt_enabled=0</code> (NOT
+  MEASURED). The raw summary is kept as <code>.nmt.txt</code>;</li>
+<li>thread counts and <code>threadgroup.&lt;name with digits folded&gt;.&lt;STATE&gt;</code>
+  counts; the full thread dump is kept as <code>.threads.txt</code>;</li>
+<li>per plugin: pending <code>BukkitScheduler</code> tasks (not on Folia:
+  <code>plugin_tasks_measured=0</code>), registered listeners, and live instances /
+  MB of classes shipped in the plugin's own jar (<code>owned_classes</code>; bundled
+  libraries count, a class shipped by several jars counts for none; main
+  package as fallback when the jar is unreadable, <code>owned_classes=-1</code>);</li>
+<li><code>rss_minus_nmt_mb</code>: process memory the JVM does not account for
+  (native-library malloc, allocator fragmentation);</li>
+<li>workload counters: teleports, chunk loads, generated chunks, joins,
+  quits, uptime (the x-axes for slopes).</li>
+</ul>
+<p><code>/rtpstress leakcheck &lt;label&gt; dump</code> also writes a live-objects
+<code>.hprof</code> (a second multi-second pause, about the size of the live heap).</p>
+<p><code>/rtpstress leakcheck &lt;label&gt; quick</code> keeps the full GC, the histogram
+file and the <code>leak.csv</code> row, but writes a reduced metrics row: heap after
+GC, <code>histogram_ms</code>, workload counters, <code>/proc</code> RSS/threads/open
+descriptors, JVM thread counts and the per-plugin census
+(<code>checkpoint_quick=1</code>). It skips NMT, memory/buffer pools, the thread
+census and both side files (<code>.nmt.txt</code>, <code>.threads.txt</code>), so its cost is
+about one full GC; meant for short per-episode deltas.</p>
+<h3 id="controls">Controls<a class="headerlink" href="#controls" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>none</code>: no RTP plugin jar, bots idle.</li>
+<li><code>direct</code>: no RTP plugin jar, the harness teleports bots at the soak
+  rate with <code>/rtpstress tp &lt;player&gt;</code> (uniform point within
+  <code>leak.direct-radius</code>, async chunk load, highest block; Paper/Folia
+  only). Uncomment the <code>direct</code> entry in <code>target-commands</code> to use it. It
+  subtracts world, generation and landing growth that any RTP plugin
+  causes, so it is the preferred control.</li>
+</ul>
+<h3 id="driver">Driver<a class="headerlink" href="#driver" title="Permanent link">&para;</a></h3>
+<p><code>scripts/bench_leakcheck.py</code> automates the protocol over RCON: one
+restart per target with only that plugin's jar enabled (controls: none
+enabled, verified via <code>plugins</code>).</p>
+<ul>
+<li><code>--mode soak</code> (default): c00 checkpoint, then flat ramp segments at
+  <code>--rate</code> TP/s for <code>--segment-s</code> (keep it at or below
+  <code>spark.timeout-seconds</code>) for <code>--soak-hours</code>, a churn every
+  <code>--churn-every</code> segments and a checkpoint every <code>--checkpoint-every</code>,
+  then a final checkpoint. <code>--dump</code> takes a heap dump at the first and
+  last checkpoint.</li>
+<li><code>--mode cycles</code>: the earlier N x (ramp, churn, rejoin, checkpoint).</li>
+</ul>
+<p>The analysis fits a slope per metric against elapsed hours, subtracts
+the control's slope for the same metric, and flags metrics whose excess
+is beyond 3 standard errors, rising, and at least 2 % of the start value.
+It also lists classes by live-byte growth between the first and last
+histogram, net of the control's growth per hour (G1 filler objects
+excluded). <code>--analyze-only &lt;stamp&gt;</code> re-reads the server's <code>runs/</code>;
+<code>--from-checkpoint 1</code> drops a c00 that was not a cold baseline.</p>
+<p><code>scripts/heap_owner.py</code> runs Eclipse MAT headless (installed separately)
+on the two dumps: leak suspects by snapshot comparison against c00, and
+leak suspects on the final dump. It names as owner the first class in
+each suspect that a plugin's jar ships (same rule as <code>owned_classes</code>,
+<code>plugin.yml</code> <code>main</code> package as fallback), or <code>server/JDK</code> when none does.</p>
+<h3 id="behaviour-fuzzing">Behaviour fuzzing<a class="headerlink" href="#behaviour-fuzzing" title="Permanent link">&para;</a></h3>
+<p>Goals, methodology, how to read a run, and the leaks found so far:
+<a href="https://docs.leafcraft.net/mc/leafrtp/helpers/StressTestRTP/LEAK_FUZZING/"><code>LEAK_FUZZING.md</code></a>.</p>
+<p><code>scripts/bench_fuzz.py</code> looks for the player behaviour that leaks,
+without knowing the plugin. It starts <code>devstack/clients/bench-swarm.js
+--fuzz-control &lt;port&gt;</code> itself and runs short seeded <em>episodes</em>: 2-8 bots
+each run a program of <code>rtp</code>, <code>wait</code>, <code>move</code>, <code>quit</code>, <code>rejoin</code> (same or new
+name), <code>die</code> and <code>rtp2</code>, then a <code>leakcheck &lt;label&gt; quick</code> gives the exact
+post-GC count deltas and every class's instance delta. The only
+per-target input is the command (<code>direct</code> maps <code>/rtp</code> to <code>/rtpstress tp
+{self}</code>); bots get permissions from LuckPerms group <code>default</code> (<code>*</code> or
+<code>--grant</code>), reverted on exit. <code>direct</code> runs first and is the control every
+other target subtracts.</p>
+<ul>
+<li><strong>Repetitions (<code>--reps</code>, default 3):</strong> each episode's programs run
+  <code>reps</code> times with fresh bot names and a checkpoint after each;
+  <code>slope.&lt;metric&gt;</code> (live bytes, heap after GC, RSS, metaspace, loaded
+  classes, buffers, threads, fds, per-plugin tasks and listeners) is the
+  growth per repetition, so a cache that fills once scores about 0.</li>
+<li><strong>Console actions (<code>--console "rtp=rtp reload,..."</code>, opt-in):</strong>
+  allow-listed RCON commands fired at random times during about 30 % of
+  episodes (<code>--console-p</code>, <code>--console-max</code>), carried through replay,
+  shrink and the ladder.</li>
+<li><strong>Prediction:</strong> a ridge fit per count against behaviour features
+  (action counts, quits by time since the last <code>/rtp</code>, moves during a
+  pending teleport). A feature is flagged when its interval excludes 0
+  and the control's does not. Classes enter through a cumulative screen
+  net of the control, with a Bonferroni-corrected z.</li>
+<li><strong>Learning:</strong> a cross-entropy method moves the generator towards the
+  highest net leak per minute. While nothing is confirmed the search
+  stays <code>searching</code>: more novelty per stalled generation (up to
+  <code>--novelty-max</code>), restarts from fresh random points.</li>
+<li><strong>Surprises:</strong> an episode that grows a count far beyond the control is
+  replayed at once (<code>--surprise-n</code>, <code>--surprise-k</code>); a reproduction makes
+  a candidate and switches to <code>exploiting</code>. Candidates are shrunk to the
+  fewest actions that still leak.</li>
+<li><strong>Findings:</strong> every episode also runs the finding oracles (server log:
+  uncaught exceptions with a stack trace, <code>Could not pass event</code>, tick
+  stalls; permission denials). A finding has a stable signature (class,
+  owning plugin, root exception type, first frame in that plugin, digits
+  dropped). A new signature attributed to the target (<code>--names</code> /
+  <code>--jars</code>, plus <code>--plugin-packages</code>) and absent from the control is
+  replayed the first time it appears (<code>--finding-n</code>, <code>--finding-k</code>) and
+  shrunk (<code>--finding-shrink</code>).</li>
+<li><strong>Ladder and verdict:</strong> candidates climb <code>--rungs</code> (default
+  <code>4x1,12x3,48x10</code> bots x reps) by successive halving. At the top rung a
+  target <strong>fails</strong> when the count grows by at least half the prediction
+  and heap after GC beyond the control's; heap dumps are taken and
+  <code>heap_owner.py</code> runs with <code>--mat</code>. A reproduced target finding also
+  <strong>fails</strong>, with no ladder (<code>confirmed_by</code> names the oracle). <strong>PASS</strong>
+  means nothing found within budget, with the coverage reached;
+  <strong>INCONCLUSIVE</strong> is a signal that did not confirm (a candidate lost at
+  scale is micro-only; a target finding that did not reproduce is a
+  one-off).</li>
+</ul>
+<div class="highlight"><pre><span></span><code>python3 scripts/bench_fuzz.py --server-dir /mnt/threadripper-dir/26.2 --host &lt;bench&gt; \
+  --targets direct,betterrtp,rtp --seeds 1 --episodes 80 [--mat ~/mat/ParseHeapDump.sh]
+</code></pre></div>
+<p>Output goes to <code>scripts/tmp/runs/fuzz-&lt;stamp&gt;/</code>: <code>report.txt</code>, and per
+target <code>episodes.jsonl</code> (one line per episode, replayable with <code>--replay
+FILE --ep K</code>), <code>classes.jsonl</code>, <code>optimiser.jsonl</code>, <code>fit.json</code>,
+<code>surprises.jsonl</code>, <code>shrunk.jsonl</code>, <code>ladder.jsonl</code>, <code>findings.jsonl</code>,
+<code>finding-replays.jsonl</code> and <code>verdict.json</code>; the control's signatures are
+in <code>control-findings.json</code>.
+Stop any passive swarm first: the script refuses to run with non-fuzz
+players online unless <code>--allow-online</code> is set.</p>
+<hr />
+<h2 id="ramp-mode-stress-point">Ramp mode (stress point)<a class="headerlink" href="#ramp-mode-stress-point" title="Permanent link">&para;</a></h2>
+<p><code>start</code> / <code>sequence</code> are closed-loop: one attempt in flight per player
+and at most <code>default-concurrency</code> in flight overall. By Little's law the
+offered rate is then at most <code>in-flight / latency</code>, so 4 accounts against
+a ~300 ms plugin can never offer more than ~13 TP/s, and a fast plugin's
+throughput reads as the harness's ceiling, not its own. Ramp mode offers
+load <strong>open-loop at a fixed rate</strong> and finds the rate at which each
+plugin stops keeping up.</p>
+<div class="highlight"><pre><span></span><code>/rtpstress ramp &lt;target&gt; [stageSeconds]   # target = a target-commands label
+/rtpstress ramp &lt;target&gt; 120 100          # flat 100 TP/s for 120 s (rates override ramp.stages)
+/rtpstress status                         # current stage + stress point so far
+/rtpstress stop                           # ends the ramp; completed stages are on disk
+</code></pre></div>
+<ul>
+<li>Idle window (<code>ramp.idle-seconds</code>, default 30) with bots online and no
+  dispatch. Its second half is the idle baseline (CPU cores, MSPT p50)
+  applied to every stage, so the <code>net_*</code> cost-per-teleport columns in
+  <code>&lt;stamp&gt;-phases.csv</code> are filled. It runs before any teleport so a
+  plugin's post-teleport background work (queue fill, generation) is
+  billed to that plugin, not subtracted as ambient.</li>
+<li>Optional warm-up (<code>ramp.warmup-seconds</code>, default 30) at the first
+  stage's rate; no CSV rows are written for it.</li>
+<li>Each stage (<code>ramp.stages</code>, default <code>5,10,20,40,80,160,320</code> TP/s, each
+  <code>ramp.stage-seconds</code>, default 60) issues dispatch slots at exactly the
+  offered rate. Every slot goes to an idle roster player (no attempt in
+  flight, past <code>ramp.per-player-gap-ms</code>, default 0). If none is idle the
+  slot is counted as <strong><code>harness_shed</code></strong>, harness-side saturation, and is
+  not retried.</li>
+<li>Concurrency is bounded only by the roster size: still one in-flight
+  attempt per player, and <code>default-concurrency</code> is ignored.</li>
+<li>After the dispatch window the stage drains (at most
+  <code>attempt-timeout-ms</code> + 1 s), so late completions count toward the stage
+  that dispatched them. Then one row is appended to <code>&lt;stamp&gt;-ramp.csv</code>
+  and flushed before the next stage starts, so a server crash keeps
+  every completed stage. <code>ramp.gap-seconds</code> (default 5) idles between stages.</li>
+<li>Each stage is also a normal measurement phase (label
+  <code>&lt;target&gt;@ramp&lt;i&gt;-&lt;rate&gt;tps</code>), so <code>&lt;stamp&gt;-phases.csv</code> keeps its CPU,
+  chunk and GC columns per stage. One spark profile spans the ramp.</li>
+</ul>
+<h3 id="stress-point">Stress point<a class="headerlink" href="#stress-point" title="Permanent link">&para;</a></h3>
+<p>A stage <strong>passes</strong> iff all of these hold (thresholds under <code>ramp.pass</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Criterion</th>
+<th>Default</th>
+<th>CSV <code>fail_criteria</code> token</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>achieved_tps &gt;= 0.95 x offered_tps</code> (achieved = successful teleports / stage seconds)</td>
+<td><code>min-achieved-fraction: 0.95</code></td>
+<td><code>ACHIEVED_BELOW_OFFERED</code> (+ <code>HARNESS_SATURATED</code> when shed slots alone exceed the 5 % shortfall)</td>
+</tr>
+<tr>
+<td>MSPT p95 over the stage &lt;= 50 ms</td>
+<td><code>max-mspt-p95: 50.0</code></td>
+<td><code>MSPT_P95</code></td>
+</tr>
+<tr>
+<td><code>(timeouts + errors) &lt;= 1 %</code> of attempts</td>
+<td><code>max-fail-fraction: 0.01</code></td>
+<td><code>FAILURE_RATE</code></td>
+</tr>
+</tbody>
+</table>
+<p>The <strong>stress point</strong> is the highest passing stage. The ramp stops after
+<code>ramp.stop.consecutive-failures</code> (default 2) failing stages in a row; a
+pass after a single failure resets the count. It also stops if wall-clock
+TPS stays below <code>ramp.stop.low-tps-threshold</code> (default 5) for
+<code>ramp.stop.low-tps-seconds</code> (default 10) continuously. That stage is
+aborted, recorded with <code>aborted=true</code>, and fails <code>LOW_TPS_ABORT</code>. The
+end of the ramp logs one summary line and writes <code>&lt;stamp&gt;-ramp-summary.txt</code>:
+stress point stage and offered rate, plus the first failing stage and
+the criterion it failed on.</p>
+<p>A stress point whose next stage failed with <code>HARNESS_SATURATED</code> is a
+<strong>lower bound</strong>: the roster, not the plugin, ran out. Add bots and re-run.</p>
+<p><strong>Busy vs failure.</strong> Plugin-side "busy / cooldown / already teleporting"
+rejections are shed load (<code>busy_rejections</code>): they lower <code>achieved_tps</code>
+but are not failures. They are recognised only when the rejection reaches
+the <strong>console</strong> (<code>ConsoleWatcher</code> -&gt; <code>CONSOLE_FAIL:</code> reason) and matches
+<code>ramp.busy-patterns</code>. A rejection sent only to the player via chat never
+reaches the server log. It surfaces as a timeout, and therefore as a
+failure. <code>bench-swarm.js</code> counts such chat replies out-of-band
+(<code>busy_chat=</code> in its stats line) so the two can be reconciled.</p>
+<p>MSPT is the sampler's value (Paper <code>getAverageTickTime</code>, a ~100-tick
+average; wall tick time on Spigot/Folia). TPS for the abort rule and
+<code>tps_min</code> is measured by a 20-tick wall-clock timer with a staleness
+bound, not Paper's 1-minute <code>getTPS()[0]</code>, which lags a 10 s rule.</p>
+<h3 id="stamp-rampcsv-columns"><code>&lt;stamp&gt;-ramp.csv</code> columns<a class="headerlink" href="#stamp-rampcsv-columns" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code>target,stage_index,offered_tps,stage_seconds,attempts,successes,timeouts,errors,
+busy_rejections,harness_shed,achieved_tps,achieved_fraction,fail_fraction,
+latency_p50_ms,latency_p95_ms,latency_p99_ms,mspt_p50,mspt_p95,mspt_samples,
+tps_min,heap_peak_mb,roster_size,peak_in_flight,aborted,complete,verdict,fail_criteria,
+start_epoch_ms,end_epoch_ms,
+repeating_scheduled,repeating_cancelled,repeating_live_start,repeating_live_end,
+repeating_cancel_failures
+</code></pre></div>
+<p><code>repeating_*</code> count the harness's own per-player repeating tasks (the Folia
+pinned-position watch): scheduled and cancelled during the stage, the live
+count when the stage began (after the settle gap; ~0 expected, a warning is
+logged above <code>ramp.repeating-task-tolerance</code>, default 2) and when it ended,
+and <code>cancel()</code> failures. A non-zero <code>repeating_cancel_failures</code> means a
+scheduler task could not be cancelled; the task then stops itself through its
+stop flag and a hard tick bound (<code>folia.pinned-position-watch-max-ticks</code>,
+default attempt timeout + 2 s). The summary file adds
+<code>repeating_live_between_stages_max</code>, <code>repeating_live_at_end</code> and
+<code>repeating_cancel_failures</code>.</p>
+<p><code>verdict</code> is <code>PASS</code>, <code>FAIL</code>, or <code>PARTIAL</code>. <code>PARTIAL</code> (<code>complete=false</code>)
+marks a stage cut short by <code>/rtpstress stop</code>; it is kept for the record
+but never counts toward the stress point. <code>-1</code> means NOT MEASURED.</p>
+<h3 id="bot-roster-bench-swarmjs">Bot roster: <code>bench-swarm.js</code><a class="headerlink" href="#bot-roster-bench-swarmjs" title="Permanent link">&para;</a></h3>
+<p>Full clients cost too much RAM, so the roster is many lightweight
+offline-mode Mineflayer bots, split across a few Node worker processes
+(<code>--workers</code>, default one per 16 bots, at most CPUs - 1):</p>
+<div class="highlight"><pre><span></span><code><span class="nb">cd </span><span class="n">devstack</span><span class="p">/</span><span class="n">clients</span>
+<span class="n">npm</span> <span class="n">install</span>
+<span class="n">node</span> <span class="n">bench-swarm</span><span class="p">.</span><span class="n">js</span> <span class="p">-</span><span class="n">-host</span> <span class="p">&lt;</span><span class="n">bench-host</span><span class="p">&gt;</span> <span class="p">-</span><span class="n">-port</span> <span class="n">25565</span> <span class="p">-</span><span class="n">-count</span> <span class="n">64</span>
+</code></pre></div>
+<ul>
+<li>Server prerequisites: <code>online-mode=false</code> (the Linux bench server
+  already runs offline) and <code>roster: "all"</code>. The bots are named
+  <code>bench_000</code>..<code>bench_063</code> (<code>--prefix</code>, <code>--start-index</code>).</li>
+<li><strong>Connection throttle:</strong> every bot connects from one IP, and Paper
+  rejects reconnects faster than <code>bukkit.yml</code>
+  <code>settings.connection-throttle</code> (default 4000 ms). Either set it to
+  <code>-1</code> for the bench, or keep <code>--join-delay-ms</code> above it (default 4500;
+  64 bots are then online after ~5 min). All connects and reconnects go
+  through one queue spaced by this delay.</li>
+<li>Bots stay idle: no chat, no movement. They auto-respawn on death and
+  reconnect after a kick or disconnect with exponential backoff
+  (<code>--reconnect-base-ms</code> 5000 doubling to <code>--reconnect-max-ms</code> 60000).
+  Ctrl+C disconnects them cleanly.</li>
+<li>Defaults keep memory low: <code>--view-distance 2</code> (the server still sends
+  real chunks, but only min(client, server) of them; raise it to model
+  real clients' send cost), physics off (no gravity simulation;
+  teleport-confirm and position packets are still sent; use <code>--physics</code>
+  if <code>allow-flight=false</code> causes mid-air fly kicks), and a lean
+  Mineflayer plugin set (<code>--full-plugins</code> restores all).</li>
+<li><strong>Chunk decode off:</strong> each teleport makes the server send a fresh
+  chunk square, and decoding those on one Node thread saturated the
+  event loop at ramp rates. Keepalives then queued behind chunk data and
+  both sides dropped the bots ("client timed out after 60000 ms",
+  server "keepalive timeout"). The bots now receive chunks and still
+  acknowledge every chunk batch, so server send cost stays real, but do
+  not decode them (<code>--keep-world</code> restores decoding).</li>
+<li><strong>Server-side load distance:</strong> Paper loads chunks around a player by
+  the <em>server's</em> view/simulation distance, whatever the client asks.
+  During a ramp the harness caps each roster player to
+  <code>ramp.player-view-distance</code> (default 2, Paper only, 0 disables), the
+  same for every target. Without it, 64 bots at view-distance 10 meant
+  ~529 fresh chunks per landing: TPS fell below 1 and every attempt
+  timed out before any plugin was measured.</li>
+<li>A stats line every 30 s (one per worker) reports online count,
+  connects, kicks (top reasons), errors, deaths, busy chat replies and
+  process RSS.</li>
+<li>With <code>dispatch-as-player: true</code> the bots need each target's <code>/rtp</code>
+  permission, and per-player plugin cooldowns must be zero (or bypassed)
+  for the bench. Otherwise every repeat dispatch is a cooldown rejection,
+  not load.</li>
+</ul>
+<p>Ramp procedure: start the swarm, wait until <code>online=64/64</code>, run
+<code>/rtpstress ramp &lt;target&gt;</code> from the console, then repeat for each target
+with a server restart between targets so each plugin starts cold.</p>
+<hr />
+<h2 id="folia">Folia<a class="headerlink" href="#folia" title="Permanent link">&para;</a></h2>
+<p>Supported. The harness is structured to never violate Folia threading:</p>
+<ul>
+<li>Sampler runs on the async scheduler.</li>
+<li>Runner ticks on the async scheduler.</li>
+<li>Every command dispatch hops to the target player's
+  <code>EntityScheduler</code> first.</li>
+<li>The <code>PlayerTeleportEvent</code> listener is read-only at <code>MONITOR</code> priority.</li>
+</ul>
+<p>Folia detection is automatic via reflective probing of
+<code>io.papermc.paper.threadedregions.RegionizedServer</code>. The same JAR drops
+onto Spigot, Paper, and Folia unchanged.</p>
+<h3 id="folia-matrix-one-plugin-at-a-time">Folia matrix (one plugin at a time)<a class="headerlink" href="#folia-matrix-one-plugin-at-a-time" title="Permanent link">&para;</a></h3>
+<p><code>scripts/bench_matrix.py</code> runs every Folia-capable target in turn, restarting the server
+with only that target's jar enabled (<code>direct</code> = no RTP jar), and writes one table per run.
+n=1 per target per pass on one rig: compare rows only within a run. Defaults (<code>folia</code>
+profile): a paced ramp <code>5@820</code> (about 4,096 teleports), then a ladder <code>10,20,40@60</code>;
+<code>jakesrtp</code> gets one load attempt and is recorded <code>unsupported-not-loaded</code> if Folia refuses it.</p>
+<div class="highlight"><pre><span></span><code># 1. server up under a relaunch loop (Folia has no /restart; the matrix sends `stop` and the loop
+#    starts the JVM again): copy scripts/folia-start-loop.sh to the server dir as start-loop.sh and run
+#    `tmux new -s folia &#39;cd &lt;server-dir&gt; &amp;&amp; ./start-loop.sh&#39;` (detach Ctrl-b d; Ctrl-C ends it, or
+#    `touch .no-relaunch` then `stop`). Then the swarm with byte counters
+#    (the Folia dir uses game port 25677 / RCON 25685 so it can run beside the Paper dir)
+node devstack/clients/bench-swarm.js --host &lt;server&gt; --port 25677 --count 48 \
+     --stats-file /tmp/swarm-stats.jsonl --swap-stuck --churn-rename
+# 2. plan and time estimate, no RCON traffic
+python scripts/bench_matrix.py --server-dir &lt;server-dir&gt; --host &lt;server&gt; \
+     --swarm-stats /tmp/swarm-stats.jsonl --dry-run
+# 3. smoke run, then the full list (resume a stopped run with --resume &lt;out-dir&gt;)
+python scripts/bench_matrix.py ... --targets direct,rtp --round 5@60
+python scripts/bench_matrix.py ...
+</code></pre></div>
+<p>Output in <code>scripts/tmp/matrix-&lt;stamp&gt;/</code>: <code>matrix.md</code> and <code>matrix.csv</code> (long form),
+<code>manifest.csv</code> (outcome, wall window, run stamp, config hashes, swaps, live log findings),
+<code>bandwidth.csv</code>, copies of each run's ramp files and the session log. Rebuild the tables
+with <code>python scripts/bench_matrix_report.py &lt;out-dir&gt;</code>.</p>
+<ul>
+<li><strong>Bandwidth</strong> is wire bytes received by the bots (<code>socket.bytesRead</code> summed over bots,
+  compressed), sampled on the driver's clock. Net = stage bytes minus the idle rate (second
+  half of the ramp's idle window) times stage seconds, divided by successful teleports.
+  Stage windows map the server clock to the driver clock with one offset per run
+  (first stage starts <code>idle-seconds + warmup-seconds</code> after the ramp command). A stalled
+  stats file prints <code>NOT MEASURED</code>, never zero.</li>
+<li><strong>Stuck bots.</strong> <code>--swap-stuck</code> replaces a bot the server stopped teleporting while it
+  keeps teleporting the others (a plugin that locks a player out after an error, as EzRTP
+  did on Folia in <code>20261008-052141</code>): it quits and rejoins under a new name, which is a new
+  offline UUID. The swap count is recorded per run, and each swap adds one join chunk burst
+  to that stage's bandwidth. The harness refuses <code>/rtpstress churn</code> mid-run, so the swarm
+  does it.</li>
+<li><strong>Log findings.</strong> A live watcher records the first plugin problem and the watchdog and
+  async-chunk counts per run; the report scans the session log for <code>Tick region ... has not
+  responded</code>, <code>Cannot retrieve chunk asynchronously</code>, off-thread access errors and
+  exceptions attributed by package. A failure is reported as "failed on this rig, this
+  config" with its first log line.</li>
+<li><strong>Latency maximum</strong> is the slowest successful teleport dispatched inside the stage window,
+  read from the harness's per-teleport <code>&lt;stamp&gt;.csv</code> (<code>latency_ms</code>, which the run copies
+  next to the ramp files). Timed-out attempts are kept out of it and reported separately
+  as <code>latency_max_failed_attempt_ms</code> in <code>matrix.csv</code>.</li>
+<li><strong>MSPT on Folia.</strong> The harness's MSPT is a 50 ms timer on the global region, so its p95 reads
+  about 50.0 whatever the load. Set <code>ramp.pass.max-mspt-p95: 1000</code> in the Folia config so the
+  ladder is not stopped by it. The table labels the column "global timer"; read the regional
+  TPS columns for tick health.</li>
+<li><strong>Profiling</strong> (<code>--spark</code>) needs <code>spark.enabled: true</code> and a Folia thread selector in
+  <code>plugins/StressTestRTP/config.yml</code>. Folia ticks on <code>Folia Region Scheduler Thread #N</code>
+  and has no <code>Server thread</code>, so use <code>threads: "*Region Scheduler Thread*,RTP-Anvil-IO-*"</code>
+  and a <code>timeout-seconds</code> longer than the longest stage (900 for the 820 s ramp). After
+  a short run, <code>python scripts/folia_spark_check.py --server-dir &lt;server-dir&gt; --since-min 15</code>
+  decodes the new profiles and fails when they hold no region-thread samples. Set
+  <code>threads: "*"</code> once to see every thread name if it does.</li>
+</ul>
+<hr />
+<h2 id="csv-format">CSV format<a class="headerlink" href="#csv-format" title="Permanent link">&para;</a></h2>
+<p>Header (always written, one line):</p>
+<div class="highlight"><pre><span></span><code>attempt_id,player,world,target_label,dispatch_epoch_ms,teleport_epoch_ms,latency_ms,
+success,fail_reason,from_x,from_z,to_x,to_z,distance,
+tps_at_dispatch,mspt_at_dispatch,heap_used_mb_at_dispatch
+</code></pre></div>
+<p><code>target_label</code> is the <code>label</code> field of the <code>target-commands</code> entry that
+dispatched this attempt (or <code>default</code> when the legacy scalar key is in
+use). Filter the CSV by this column to compare plugins.</p>
+<p><code>fail_reason</code> is <code>TIMEOUT</code>, <code>NULL_TO</code>, or empty (success). <code>latency_ms</code>
+is <code>-1</code> for in-flight rows that the server crashed mid-write — anything
+else is a wall-clock millisecond delta from dispatch to teleport event.</p>
+<hr />
+<h2 id="front-page-summary">Front-page summary<a class="headerlink" href="#front-page-summary" title="Permanent link">&para;</a></h2>
+<p><code>/rtpstress export</code> writes a human-readable summary that mirrors the
+front-page comparison table:</p>
+<div class="highlight"><pre><span></span><code>StressTestRTP run summary
+generated: 2026-05-01T17:42:13
+target-commands: rtp=`rtp:rtp player={player}`, betterrtp=`betterrtp:rtp tp {player}`
+attempts: 184 (ok=181)
+
+--- Front-page comparison columns (all targets, combined) ---
+Cold-start /rtp:    412 ms
+Warm-queue /rtp:    38 ms  (median)
+TPS under burst:    19.84  (min observed)
+MSPT during eval:   12.40 ms (p95)
+Memory footprint:   612 MB peak
+
+--- Latency percentiles (success only, all targets) ---
+p50: 38 ms
+p95: 122 ms
+p99: 264 ms
+
+--- Per-target breakdown (success only) ---
+rtp                  n=92   cold=412 ms  p50=38 ms   p95=84 ms   p99=164 ms
+betterrtp            n=89   cold=701 ms  p50=141 ms  p95=410 ms  p99=812 ms
+
+raw csv: 20260501-174118.csv
+</code></pre></div>
+<hr />
+<h2 id="phase-aggregate-cpu-per-teleport">Phase-aggregate CPU per teleport<a class="headerlink" href="#phase-aggregate-cpu-per-teleport" title="Permanent link">&para;</a></h2>
+<p>Alongside the per-attempt CSV, each run also writes a sibling
+<code>&lt;stamp&gt;-phases.csv</code> with one row per measurement phase (one TIMED
+window, one BURST, or one SEQUENCE per-target window). Header:</p>
+<div class="highlight"><pre><span></span><code>phase_label,start_epoch_ms,end_epoch_ms,wall_ms,attempts,successes,
+process_cpu_ms,main_thread_cpu_ms,
+cpu_ms_per_attempt_total,cpu_ms_per_attempt_main
+</code></pre></div>
+<ul>
+<li><strong><code>process_cpu_ms</code></strong> — total user+system CPU charged to the JVM during
+  the phase. Includes background work (GC, async chunk loaders, other
+  plugins still ticking), so it answers <em>"what does this plugin cost
+  the box"</em>, not <em>"what does this plugin alone consume"</em>.</li>
+<li><strong><code>main_thread_cpu_ms</code></strong> — the server tick thread's CPU time only.
+  This is the most differentiating axis: a plugin that does sync chunk
+  I/O on the tick thread shows huge main-thread CPU; a properly async
+  plugin shows very little. Note that wall-clock blocking
+  (<code>.join()</code> waiting on a chunk future) is <strong>not</strong> counted as CPU —
+  that gap surfaces in MSPT instead, and the disparity between the two
+  is itself a useful diagnostic.</li>
+<li>The two <code>cpu_ms_per_attempt_*</code> columns are pre-divided convenience
+  values; <code>plot_stress.py</code> re-derives attempt-weighted means across
+  multiple runs from the raw <code>process_cpu_ms</code> / <code>main_thread_cpu_ms</code>
+  sums when summarising.</li>
+</ul>
+<p>Per-attempt CPU is intentionally <strong>not</strong> collected: the work for one
+<code>/rtp</code> is split across the tick thread, the async chunk loader, the
+safety scanner, and the entity scheduler, so per-attempt CPU cannot be
+honestly assembled on Bukkit. Phase-aggregate CPU divided by completed
+attempts is the most defensible per-teleport number.</p>
+<p><code>plot_stress.py</code> reads the phases CSV automatically when present and
+emits two extra charts (<code>cpu_per_tp_total.png</code>, <code>cpu_per_tp_main.png</code>)
+plus two extra columns in <code>summary.md</code>. If the phases CSV is missing
+(older runs, or if you only kept the per-attempt CSV) those artefacts
+are simply omitted — no breakage.</p>
+<hr />
+<h2 id="ticket-footprint-calibration-setup-phase">Ticket-footprint calibration (setup phase)<a class="headerlink" href="#ticket-footprint-calibration-setup-phase" title="Permanent link">&para;</a></h2>
+<p>Every retained-memory figure the harness reports is quoted per cached
+location, and a cached location is one <code>addPluginChunkTicket</code> call.
+Turning that into bytes needs one more number: how many chunks the
+server actually makes resident in response to a single ticket.</p>
+<p>That number is a <strong>platform decision, not a plugin one</strong>. Vanilla
+propagates ticket levels outward, so a ticket below the <code>FULL</code> threshold
+pins a neighbourhood rather than one chunk. Paper and Folia each
+reimplemented that subsystem and need not agree with vanilla or with
+each other. Assume it and every bytes-per-cached-location inference is
+off by exactly the factor assumed - in the flattering direction if you
+guess low.</p>
+<p>So it is measured, once, at plugin enable, before any teleport is
+recorded:</p>
+<ol>
+<li>Pick a chunk ~20k blocks from origin (well outside the run's
+   origin-centred teleport radius, so the probe never warms ground the
+   run then measures) that reports <code>isChunkLoaded() == false</code>.</li>
+<li>Apply exactly one <code>addPluginChunkTicket</code> on the thread owning that
+   chunk, wait for that chunk to actually report loaded (up to 400
+   ticks - on a cold start it may need generation, and on Folia a fresh
+   region thread), then count <code>ChunkLoadEvent</code>s within 7 chunks of it
+   for the settle window. A chunk that never loads is reported as NOT
+   MEASURED, not as a zero footprint.</li>
+<li>Release the ticket and count the unloads.</li>
+</ol>
+<p>If the enable-time probe raced server start-up, it is retried
+automatically at the next <code>/rtpstress start</code>, or on demand with
+<code>/rtpstress probe-footprint</code> while no run is active.</p>
+<p>Used heap and committed heap are sampled at all three boundaries -
+before the ticket, after the load settles, after the release settles -
+and collections inside the window are counted, so the reading covers
+the whole lifecycle instead of only the growth half.</p>
+<p>Counting events rather than diffing <code>World#getLoadedChunks()</code> is
+deliberate: the array form allocates a reference to every loaded chunk
+on the server, and it is not region-safe to walk on Folia. Events are
+already delivered on the owning thread, so the probe reports the same
+quantity on Spigot, Paper, and Folia.</p>
+<p>Results land in <code>ticket-footprint.txt</code> and in these phase columns:</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ticket_footprint_chunks</code></td>
+<td>chunks made resident by one ticket</td>
+</tr>
+<tr>
+<td><code>ticket_footprint_shape</code></td>
+<td><code>1x1</code> / <code>3x3</code> / <code>5x5</code>, or <code>IRREGULAR</code> / <code>NONE</code></td>
+</tr>
+<tr>
+<td><code>ticket_footprint_released</code></td>
+<td>chunks unloaded when the ticket was removed</td>
+</tr>
+<tr>
+<td><code>ticket_probe_noise_loads</code></td>
+<td>loads outside the attribution radius</td>
+</tr>
+<tr>
+<td><code>ticket_footprint_heap_bytes</code></td>
+<td>used-heap delta across the window</td>
+</tr>
+<tr>
+<td><code>ticket_footprint_bytes_per_chunk</code></td>
+<td>that delta per chunk</td>
+</tr>
+<tr>
+<td><code>ticket_footprint_heap_label</code></td>
+<td><code>UNCOLLECTED_ALLOCATION_INCLUSIVE</code>, or <code>UNATTRIBUTABLE_CONCURRENT_ALLOCATION</code> when growth exceeds 16 MiB per counted chunk (someone else allocated in the window)</td>
+</tr>
+<tr>
+<td><code>ticket_footprint_heap_used_before_bytes</code></td>
+<td>used heap before the ticket</td>
+</tr>
+<tr>
+<td><code>ticket_footprint_heap_used_after_load_bytes</code></td>
+<td>used heap once the load settled</td>
+</tr>
+<tr>
+<td><code>ticket_footprint_heap_used_after_unload_bytes</code></td>
+<td>used heap once the release settled</td>
+</tr>
+<tr>
+<td><code>ticket_footprint_heap_retained_after_unload_bytes</code></td>
+<td>growth still resident after release</td>
+</tr>
+<tr>
+<td><code>ticket_footprint_heap_reclaimed_bytes</code></td>
+<td>growth that came back on release</td>
+</tr>
+<tr>
+<td><code>ticket_footprint_committed_delta_bytes</code></td>
+<td>committed-heap change across the probe</td>
+</tr>
+<tr>
+<td><code>ticket_probe_gc_collections</code></td>
+<td>collections inside the probe window</td>
+</tr>
+<tr>
+<td><code>ticket_footprint_reclaim_label</code></td>
+<td><code>RECLAIMED_ON_UNLOAD</code> / <code>RETAINED_PENDING_COLLECTION</code> / <code>NO_NET_GROWTH</code> / <code>GC_DURING_WINDOW_UNATTRIBUTABLE</code></td>
+</tr>
+</tbody>
+</table>
+<p>Reading them:</p>
+<ul>
+<li><strong><code>ticket_footprint_chunks</code> is the multiplier.</strong> Multiply by the
+  cached-location cap under test to get the resident-chunk cost of a
+  full hot cache.</li>
+<li><strong><code>ticket_probe_noise_loads</code> decides whether you can trust it.</strong> <code>0</code>
+  means the window was quiet and the footprint is attributable to the
+  ticket. Non-zero means unrelated chunk traffic overlapped the window,
+  and the footprint is an <strong>upper bound</strong>. Probe an empty server.</li>
+<li><strong><code>ticket_footprint_released</code> is the retention check.</strong> Equal to
+  <code>ticket_footprint_chunks</code> means retention is bounded and symmetric. A
+  shortfall means the ticket did not fully release, and every residency
+  figure in the run should be read as accumulating.</li>
+<li><strong>The heap figures are upper bounds, not retained sets.</strong> No
+  collection is forced - a <code>System.gc()</code> on a server under measurement
+  would corrupt the GC columns recorded in the same run - so both
+  include transient allocation. The label says so in every row.</li>
+<li><strong><code>ticket_probe_gc_collections</code> gates the heap columns.</strong> <code>0</code> means
+  no collection ran inside the window, so the growth and the
+  post-release reading are attributable to the ticket. Non-zero sets
+  the reclaim label to <code>GC_DURING_WINDOW_UNATTRIBUTABLE</code> and no heap
+  figure from that probe should be quoted.</li>
+<li><strong><code>ticket_footprint_reclaim_label</code> is the OOM-exposure reading, and
+  the interesting one.</strong> An unload drops references; it does not free
+  bytes. <code>RETAINED_PENDING_COLLECTION</code> - growth still resident after
+  the ticket is gone, with no collection in the window - is the normal
+  Paper result and is <strong>not</strong> a leak, it is deferred reclamation. It is
+  also exactly why sizing a heap from steady-state footprint fails: a
+  burst that demands memory faster than the collector reclaims released
+  chunks can exhaust a heap the footprint figure called ample. Size
+  against headroom, not footprint. <code>RECLAIMED_ON_UNLOAD</code> means most
+  growth came back unaided; <code>NO_NET_GROWTH</code> means there was nothing to
+  reclaim.</li>
+<li><strong><code>ticket_footprint_committed_delta_bytes</code> invalidates absolute heap
+  numbers when non-zero.</strong> The JVM grew the heap for one ticket, so the
+  run is describing heap-growth policy as much as the plugin. Pin
+  <code>-Xms == -Xmx</code> before quoting any absolute figure.</li>
+</ul>
+<p><code>-1</code> and empty mean NOT MEASURED. In particular, <code>-1</code> here never means
+a one-chunk footprint.</p>
+<p>Tunable under <code>ticket-footprint-probe</code> in <code>config.yml</code>
+(<code>enabled</code>, <code>origin-distance-blocks</code>, <code>settle-ticks</code>). Raise
+<code>settle-ticks</code> on a slow disk if the count looks truncated.</p>
+<hr />
+<h2 id="folia-what-completed-the-row-and-which-tps-you-are-reading">Folia: what completed the row, and which TPS you are reading<a class="headerlink" href="#folia-what-completed-the-row-and-which-tps-you-are-reading" title="Permanent link">&para;</a></h2>
+<p>Two columns exist because Folia's numbers are otherwise easy to misread.</p>
+<p><strong><code>attribution_source</code></strong> (per attempt) names the observation that set
+<code>teleport_epoch_ms</code>: <code>PLUGIN_EVENT</code>, <code>TELEPORT_EVENT</code>, <code>POSITION_POLL</code>,
+<code>CONSOLE</code>, or <code>TIMEOUT</code>. The external channels (<code>PlayerTeleportEvent</code>,
+the pinned position poll) fire on the <em>destination</em> region's tick after
+the async chunk load and the cross-region entity handoff, so on Folia
+they read the landing 1-2 ticks (50-100 ms) after the plugin issued the
+teleport. When the plugin under test is LeafRTP, the harness registers
+for its <code>PreTeleportEvent</code> / <code>PostTeleportEvent</code> by class name (no
+compile dependency) and completes the attempt from <code>PostTeleportEvent</code>
+instead - the plugin's own completion instant. <code>plugin_latency_ms</code>
+(Post minus Pre) is the teleport call alone. Competitor arms keep the
+external channels and write <code>-1</code> there. Compare <code>latency_ms</code> across
+arms only within one <code>attribution_source</code>.</p>
+<p><strong><code>external_latency_ms</code></strong> (per attempt) is dispatch to the first
+<code>PlayerTeleportEvent</code> or position-watch sighting, recorded on every arm
+including LeafRTP's. This is the cross-plugin latency column. A LeafRTP row
+is held up to 1 s for the sighting and writes <code>-1</code> if none arrives.</p>
+<p><strong><code>fail_reason=NOT_AT_DESTINATION</code></strong>. LeafRTP fires <code>PostTeleportEvent</code>
+whether or not the platform teleport succeeded, so on Post the probe checks
+that the player is within 3 blocks (XZ) of the destination, in the same world.</p>
+<p><strong><code>landing_class</code></strong> (with <code>to_world</code>, <code>to_y</code>, <code>landing_floor/feet/head</code>) is
+the landing block column read with fixed criteria: <code>SAFE</code>, <code>LAVA</code>, <code>WATER</code>,
+<code>SUFFOCATING</code>, <code>NO_FLOOR</code>, <code>HAZARD</code>, <code>VOID</code>, or <code>UNCHECKED_*</code> when it could
+not be read without loading a chunk or crossing a region.</p>
+<p><strong><code>main_thread_cpu_scope</code></strong> (phases) is <code>main-thread</code> on Spigot/Paper and
+<code>folia-region-threads:N</code> on Folia, where <code>main_thread_cpu_ms</code> sums every
+region scheduler thread. Folia rows without this column measured one thread.</p>
+<p><strong><code>cpu_*_ms</code></strong> (phases) split <code>process_cpu_ms</code> by thread name, summed from
+per-thread CPU deltas sampled every <code>cpu-breakdown-sample-ms</code> (default
+1000) and at phase boundaries:</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Threads</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cpu_server_thread_ms</code></td>
+<td>the tick thread (<code>Server thread</code>)</td>
+</tr>
+<tr>
+<td><code>cpu_region_threads_ms</code></td>
+<td>Folia region scheduler threads</td>
+</tr>
+<tr>
+<td><code>cpu_scheduler_ms</code></td>
+<td>Bukkit async workers (<code>Craft Scheduler Thread</code>)</td>
+</tr>
+<tr>
+<td><code>cpu_scheduler_by_plugin</code></td>
+<td>the same, as <code>plugin=ms;...</code> from the name Paper gives a worker while it runs a task; <code>(idle)</code> is time between tasks</td>
+</tr>
+<tr>
+<td><code>cpu_async_scheduler_ms</code></td>
+<td>Paper/Folia <code>AsyncScheduler</code> workers</td>
+</tr>
+<tr>
+<td><code>cpu_chunk_system_ms</code></td>
+<td>chunk load, generation and region I/O workers</td>
+</tr>
+<tr>
+<td><code>cpu_network_ms</code></td>
+<td>Netty</td>
+</tr>
+<tr>
+<td><code>cpu_other_java_ms</code></td>
+<td>every other Java thread; top 8 names in <code>cpu_other_top</code></td>
+</tr>
+<tr>
+<td><code>cpu_non_java_ms</code></td>
+<td>process CPU minus all of the above: GC, JIT and VM threads, plus the last interval of any thread that exited between samples</td>
+</tr>
+<tr>
+<td><code>cpu_gc_ms</code></td>
+<td>the JVM's GC-thread CPU counter, a subset of <code>cpu_non_java_ms</code>; JDK 26+ only, <code>-1</code> otherwise</td>
+</tr>
+</tbody>
+</table>
+<p>A worker is charged to the plugin named at sample time, so a worker that
+switched plugins within one interval bills the whole interval to the later
+one. The harness's own async work appears as <code>StressTestRTP</code>. Check
+<code>cpu_other_top</code> after a run on a new platform: a large entry there is a
+thread family the name patterns in <code>CpuSampler.classify</code> do not cover yet.</p>
+<p><code>chunk-load-cost-us</code> is read per platform family (<code>-paper</code>, <code>-folia</code>, or
+the base key on Spigot) with no fallback, so <code>chunk_load_cost_ms</code> /
+<code>cpu_ms_with_chunks</code> stay empty on Paper and Folia unless their own key is
+set. On those platforms chunk-worker CPU is already in <code>process_cpu_ms</code>
+and is measured directly as <code>cpu_chunk_system_ms</code>.</p>
+<p><strong><code>chunks_sync_requested</code> / <code>chunks_sync_by_plugin</code></strong> (phases) name the
+plugin that synchronously requested each load, from the <code>ChunkLoadEvent</code>
+call stack. They are <code>-1</code> unless <code>chunks_sync_selftest</code> is <code>PASS</code> (one sync
+and one async load of a generated chunk at startup, <code>sync-load-selftest</code>).
+<code>chunks_on_tick</code> classifies by firing thread, which Paper and Folia make
+near 100% for every plugin; publish chunk counts from
+<code>chunks_inclusive_per_attempt</code>.</p>
+<p><strong><code>chunks_landing_area</code></strong>. Paper loads a player's view area after the
+teleport event, so those loads used to land on whichever attempt was in
+flight, or in background when none was, which made <code>chunks_per_attempt</code>
+depend on how long a plugin's teleports take. A load within
+<code>viewDistance + 1</code> chunks (Chebyshev) of an account's last successful
+destination is now charged to that teleport until the same account's next
+dispatch. The window is never time-based, so one account's consecutive
+teleports cannot overlap. These loads are excluded from
+<code>chunks_loaded_attributed</code> and <code>chunks_loaded_background</code>, so attributed +
+landing area + background = <code>chunks_loaded</code>. <code>chunks_per_teleport</code> is
+(attributed + landing area) / attempts.</p>
+<p><strong><code>region_tps_*</code></strong>. Folia has no server-wide TPS; <code>Server#getTPS()</code>
+throws, so the <code>tps</code> column there is a wall-clock timer on the <em>global</em>
+region, which is never where a teleport lands. It can read 20.0 while
+every player region is saturated, and the dips it does show are
+global-region hiccups. <code>RegionTpsSampler</code> reads
+<code>Server#getRegionTPS(World, cx, cz)</code> for the region each online player
+stands in, on <code>region-tps-sample-period-ms</code>, and writes:</p>
+<table>
+<thead>
+<tr>
+<th>Column</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>region_tps_5s_at_dispatch</code> (per attempt)</td>
+<td>5 s TPS of the dispatching player's region</td>
+</tr>
+<tr>
+<td><code>region_tps_scope</code> (per phase)</td>
+<td><code>FOLIA_PLAYER_REGIONS</code>, <code>SERVER_NATIVE</code> (Paper: <code>tps</code> already covers the server), or <code>GLOBAL_REGION_TIMER</code> (Folia build without the API; <code>tps</code> is global-region only)</td>
+</tr>
+<tr>
+<td><code>region_tps_samples</code></td>
+<td>player-region samples in the phase</td>
+</tr>
+<tr>
+<td><code>region_tps_5s_min</code> / <code>region_tps_5s_mean</code></td>
+<td>over those samples</td>
+</tr>
+<tr>
+<td><code>region_tps_1m_min</code></td>
+<td>lowest 1 m window seen</td>
+</tr>
+<tr>
+<td><code>region_tps_below_target_fraction</code></td>
+<td>samples at or under a fixed 19.0 TPS</td>
+</tr>
+</tbody>
+</table>
+<p>These are over player-region <em>samples</em>, not distinct regions - the API
+exposes no region id. <code>-1</code> means NOT MEASURED (off Folia, or before the
+first sample). Per-region tick durations are not in the public API; use
+the spark integration below for MSPT percentiles on Folia.</p>
+<hr />
+<h2 id="methodology-notes">Methodology notes<a class="headerlink" href="#methodology-notes" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Don't trust a single run.</strong> Fire <code>/rtpstress start</code> at least three
+  times per plugin per server-restart and report median-of-medians.</li>
+<li><strong>Pre-generate the world</strong> before benchmarking, otherwise you're
+  measuring chunk generation, not RTP.</li>
+<li><strong>Run on identical hardware and identical server JARs</strong> when
+  comparing competitors. Differences in tick budget between Paper builds
+  swamp differences between RTP plugins.</li>
+<li><strong>Disable other plugins</strong> that hook <code>PlayerTeleportEvent</code> — they can
+  add latency that the harness will attribute to the plugin under test.</li>
+</ul>
+<hr />
+<h2 id="test-consistency-protocol">Test consistency protocol<a class="headerlink" href="#test-consistency-protocol" title="Permanent link">&para;</a></h2>
+<p>The numbers are only comparable if every plugin is measured under the
+<strong>same</strong> conditions. Aliasing, JIT warm-up, cache state, and machine
+noise can each swing a result by more than the difference between two
+plugins, so pin all of them down before you trust a column. Follow this
+checklist top-to-bottom for each comparison campaign.</p>
+<h3 id="1-pin-the-environment-set-once-never-change-mid-campaign">1. Pin the environment (set once, never change mid-campaign)<a class="headerlink" href="#1-pin-the-environment-set-once-never-change-mid-campaign" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Hardware</strong>: one physical box, no other tenants. Disable CPU
+  frequency scaling / turbo where you can (a thermally throttled box
+  produces a downward MSPT/TPS drift that looks like a regression).</li>
+<li><strong>Server JAR</strong>: identical build (<code>paper-1.20.x-bNNN</code>) and identical
+  <code>server.properties</code> (<code>view-distance</code>, <code>simulation-distance</code>,
+  <code>max-tick-time</code>) for every plugin under test.</li>
+<li><strong>JVM</strong>: identical flags (<code>-Xms</code> == <code>-Xmx</code> so the heap never resizes
+  mid-run — a heap grow shows up as a false "memory footprint" spike),
+  identical Java version, identical GC. Pin <code>-Xms=-Xmx</code> even if you
+  normally don't; a resize event aliases straight into the heap series.</li>
+<li><strong>Sampler cadence</strong>: leave <code>sample-period-ms</code> at the <code>50</code> default
+  (one tick) for every plugin. Changing the cadence between plugins
+  makes the p95-MSPT and peak-heap columns incomparable.</li>
+<li><strong>World</strong>: pre-generated to a radius larger than the RTP max range,
+  and <strong>byte-for-byte identical</strong> between plugins (see section 3).</li>
+</ul>
+<h3 id="2-pin-the-workload">2. Pin the workload<a class="headerlink" href="#2-pin-the-workload" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Use <code>/rtpstress sequence &lt;perTarget&gt; &lt;gap&gt; &lt;concurrency&gt;</code> rather than
+  separate <code>start</code> runs: it exercises every <code>target-commands</code> entry
+  back-to-back with identical duration, concurrency, and roster, then
+  idles <code>gap</code> seconds so the box (and any pre-warmed queue) recovers
+  before the next plugin. One sequence run == one apples-to-apples
+  comparison.</li>
+<li>Keep <code>concurrency</code> and <code>perTarget</code> identical across campaigns. A
+  longer phase warms more JIT and fills more cache, so a 60 s phase and
+  a 600 s phase are not comparable even for the same plugin.</li>
+<li>Keep the <strong>roster size constant</strong>. RTP latency is per-player; driving
+  4 alts vs. 1 operator changes the contention profile.</li>
+</ul>
+<h3 id="3-reset-state-between-plugins-the-consistency-killer">3. Reset state between plugins (the consistency killer)<a class="headerlink" href="#3-reset-state-between-plugins-the-consistency-killer" title="Permanent link">&para;</a></h3>
+<p>Cache and queue state leaks across runs and is the single biggest
+source of irreproducible numbers:</p>
+<ul>
+<li><strong>Cold-start column</strong>: only meaningful on a freshly restarted server
+  with an empty queue. Restart the server between plugins (or at least
+  before the run you read cold-start from) — there is intentionally no
+  <code>/rtpstress reload</code>, because re-running from a known-fresh state is
+  the only way to get a comparable cold-start.</li>
+<li><strong>World reset</strong>: if a plugin mutates the world (sets spawn, places
+  blocks), restore the pre-generated world directory from a backup
+  before the next plugin so chunk-load cost is identical.</li>
+<li><strong>Cache reset</strong>: configure <code>cache-reset-commands</code> for the plugin's
+  own queue/cache-clear command and run <code>/rtpstress reset-cold</code> between
+  phases when you cannot afford a full restart. A restart is always the
+  gold standard; <code>reset-cold</code> is the fast approximation.</li>
+</ul>
+<h3 id="4-warm-up-then-measure">4. Warm up, then measure<a class="headerlink" href="#4-warm-up-then-measure" title="Permanent link">&para;</a></h3>
+<ul>
+<li>The first successful attempt after a restart is your <strong>cold-start</strong>
+  number — record it, then discard the rest of that warm-up phase.</li>
+<li>HotSpot needs a few hundred attempts to inline the hot path. Treat
+  the first warm-up phase as throwaway; read warm-queue / p95-MSPT /
+  peak-heap only from the measured phases that follow.</li>
+</ul>
+<h3 id="5-repeat-and-aggregate">5. Repeat and aggregate<a class="headerlink" href="#5-repeat-and-aggregate" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Run the <strong>whole <code>sequence</code></strong> at least three times, ideally across
+  three independent server restarts.</li>
+<li>Report <strong>median-of-medians</strong> for latency and <strong>worst-case</strong> (min TPS,
+  p95 MSPT, peak heap) — averaging away a tick spike hides exactly the
+  pathology the table is meant to expose.</li>
+<li><code>plot_stress.py</code> re-derives attempt-weighted means across multiple
+  runs; point it at all the run CSVs from a campaign rather than
+  eyeballing a single <code>summary.txt</code>.</li>
+</ul>
+<h3 id="6-sanity-check-before-trusting-a-column">6. Sanity-check before trusting a column<a class="headerlink" href="#6-sanity-check-before-trusting-a-column" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Min TPS == 20.00 and p95 MSPT well under 50 ms</strong> across the whole
+  run usually means the workload was too light to differentiate
+  plugins — raise <code>concurrency</code> until the box is actually under load.</li>
+<li><strong>A flat heap series</strong> (<code>mb_per_attempt ≈ 0</code>) means either the run
+  was too short to observe growth or the heap was reset mid-run (an
+  <code>-Xms != -Xmx</code> resize, or a forced GC). Re-check section 1.</li>
+<li><strong><code>fail_reason=TIMEOUT</code> on a large fraction of attempts</strong> means the
+  target command was rejected without firing <code>PlayerTeleportEvent</code>
+  (wrong syntax, cooldown, permission). Fix <code>target-commands</code> /
+  <code>ConsoleWatcher</code> patterns before reading any latency column — timed-out
+  attempts are not in the latency percentiles and silently bias the
+  comparison.</li>
+</ul>
+<hr />
+<h2 id="spark-profiler-integration-optional">Spark profiler integration (optional)<a class="headerlink" href="#spark-profiler-integration-optional" title="Permanent link">&para;</a></h2>
+<p>When the <a href="https://spark.lucko.me/">spark</a> profiler plugin is installed,
+StressTestRTP automatically brackets each measurement phase with
+<code>spark profiler start --timeout N [--only-ticks-over T] [--thread S]</code> /
+<code>spark profiler stop --comment &lt;target_label&gt;</code>. One profile is produced
+per <code>sequence</code> target (and one per <code>start</code> / <code>burst</code> run), and the spark
+upload's comment matches the CSV's <code>target_label</code> column so the two
+artifacts correlate 1:1.</p>
+<p>This gives you white-box "where did the time go" data (sync chunk loads,
+GC pauses, region scans) alongside the harness's black-box per-attempt
+timings. Both a spark plugin jar and the spark that Paper 1.21+ bundles
+are detected; the bundled one registers no Bukkit plugin, so the hook
+also checks for the <code>/spark</code> command. When neither is present the hook
+logs one line and no-ops — no hard dependency.</p>
+<p>Configure under <code>spark:</code> in <code>config.yml</code> (defaults: enabled, 90 s
+timeout, only-ticks-over 50 ms). Set <code>spark.enabled: false</code> if you'd
+rather drive <code>/spark profiler</code> manually.</p>
+<ul>
+<li><code>spark.threads</code> (default <code>Server thread,RTP-Anvil-IO-*</code>) is a comma list;
+  each entry becomes its own <code>--thread &lt;name&gt;</code> (names with spaces are not
+  quoted; spark re-joins them). An entry containing <code>*</code> is a wildcard and
+  adds <code>--regex</code> (exact entries are escaped), so pool threads spawned after
+  the profile starts are still sampled. <code>*</code> alone samples every thread;
+  <code>""</code> omits the flag (server thread only).</li>
+<li>With <code>save-to-file</code>, spark writes <code>plugins/spark/profile-&lt;stamp&gt;.sparkprofile</code>
+  (the log line names the folder that was found). The auto-summary polls
+  that folder every ~1 s, starting after <code>auto-summary-delay-ticks</code>, until
+  <code>spark.auto-summary-timeout-seconds</code> (default 30) have passed since the
+  stop. It accepts only a profile that is new since the stop and whose size
+  is unchanged across two polls. Spark's save can take several seconds on
+  Windows.</li>
+</ul>
+<hr />
+<h2 id="future-work-out-of-scope-for-v1">Future work (out of scope for v1)<a class="headerlink" href="#future-work-out-of-scope-for-v1" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Out-of-process bot driver</strong> (a sibling helper, e.g.
+  <code>helpers/StressTestRTPBots/</code>) — connects N protocol-level bots to
+  the test server so the roster scales past the alts the operator has.</li>
+<li><strong>Automated competitor sweep</strong> — a wrapper script that swaps
+  <code>target-command</code>, restarts the server, and concatenates summaries.</li>
+</ul>
+<p>Both follow once v1 has produced a baseline run for RTP and RTP-Pro.</p>
+<hr />
+<h2 id="non-goals">Non-goals<a class="headerlink" href="#non-goals" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>No GUI.</strong> Plain commands and plain CSV/TXT files.</li>
+<li><strong>No live charts / web dashboard.</strong> The CSV is the artifact; analysis
+  belongs in a notebook.</li>
+<li><strong>No bypass of permissions / cooldowns / economy.</strong> Those are part of
+  what's being measured.</li>
+<li><strong>No interaction with <code>rtp-api</code> or <code>rtp-core</code>.</strong> This is a black-box
+  harness by design — it must work identically against RTP and against
+  every competitor.</li>
+</ul>
+<p>If you want any of the above, fork this plugin or open a discussion
+before bolting flags onto it.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      LeafCraft Suite v3.3.3
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    <script id="__config" type="application/json">{"base": "../../..", "features": ["navigation.instant", "navigation.tracking", "navigation.tabs", "navigation.sections", "navigation.top", "toc.follow", "content.tabs.link", "content.code.copy", "search.suggest", "search.highlight"], "search": "../../../assets/javascripts/workers/search.6ce7567c.min.js", "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.525ec568.min.js"></script>
+      
+        <script src="../../../assets/javascripts/rtp-support-doctor.js"></script>
+      
+    
+  </body>
+</html>

@@ -1,0 +1,4466 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Documentation, specifications, and web editors for the LeafCraft Minecraft plugin and mod suite (LeafRTP, LeafAnvil .lca storage, LeafTreeGen, LeafSleuth, LeafConfig, LeafSleep, and LeafFuzz) on Paper, Folia, Spigot, Fabric, NeoForge, and Velocity.">
+      
+      
+        <meta name="author" content="DailyStruggle">
+      
+      
+        <link rel="canonical" href="https://docs.leafcraft.net/mc/dev/POTENTIAL_BUGS/">
+      
+      
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.5.39">
+    
+    
+      
+        <title>Potential Bugs Backlog - LeafCraft Minecraft Suite - LeafRTP, LeafAnvil, LeafTreeGen, LeafSleuth, LeafConfig, LeafSleep & LeafFuzz</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.8c3ca2c6.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.06af60db.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+    
+  <meta name="robots" content="noindex, follow">
+</head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="green" data-md-color-accent="green">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#potential-bugs-backlog" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="LeafCraft Minecraft Suite - LeafRTP, LeafAnvil, LeafTreeGen, LeafSleuth, LeafConfig, LeafSleep &amp; LeafFuzz" class="md-header__button md-logo" aria-label="LeafCraft Minecraft Suite - LeafRTP, LeafAnvil, LeafTreeGen, LeafSleuth, LeafConfig, LeafSleep & LeafFuzz" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            LeafCraft Minecraft Suite - LeafRTP, LeafAnvil, LeafTreeGen, LeafSleuth, LeafConfig, LeafSleep & LeafFuzz
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Potential Bugs Backlog
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="green" data-md-color-accent="green"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="green" data-md-color-accent="green"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      <label class="md-header__button md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+      </label>
+      <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/DailyStruggle/RTP" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.6.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
+  </div>
+  <div class="md-source__repository">
+    DailyStruggle/RTP
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+    
+  
+  Suite Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../leafrtp/" class="md-tabs__link">
+          
+  
+  LeafRTP
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../adr/" class="md-tabs__link">
+          
+  
+  Architecture decisions
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="LeafCraft Minecraft Suite - LeafRTP, LeafAnvil, LeafTreeGen, LeafSleuth, LeafConfig, LeafSleep &amp; LeafFuzz" class="md-nav__button md-logo" aria-label="LeafCraft Minecraft Suite - LeafRTP, LeafAnvil, LeafTreeGen, LeafSleuth, LeafConfig, LeafSleep & LeafFuzz" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    LeafCraft Minecraft Suite - LeafRTP, LeafAnvil, LeafTreeGen, LeafSleuth, LeafConfig, LeafSleep & LeafFuzz
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/DailyStruggle/RTP" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.6.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M439.55 236.05 244 40.45a28.87 28.87 0 0 0-40.81 0l-40.66 40.63 51.52 51.52c27.06-9.14 52.68 16.77 43.39 43.68l49.66 49.66c34.23-11.8 61.18 31 35.47 56.69-26.49 26.49-70.21-2.87-56-37.34L240.22 199v121.85c25.3 12.54 22.26 41.85 9.08 55a34.34 34.34 0 0 1-48.55 0c-17.57-17.6-11.07-46.91 11.25-56v-123c-20.8-8.51-24.6-30.74-18.64-45L142.57 101 8.45 235.14a28.86 28.86 0 0 0 0 40.81l195.61 195.6a28.86 28.86 0 0 0 40.8 0l194.69-194.69a28.86 28.86 0 0 0 0-40.81"/></svg>
+  </div>
+  <div class="md-source__repository">
+    DailyStruggle/RTP
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Suite Home
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  <span class="md-ellipsis">
+    LeafRTP
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            LeafRTP
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../leafrtp/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Overview
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_2" id="__nav_2_2_label" tabindex="0">
+            
+  
+  <span class="md-ellipsis">
+    Getting started
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_2">
+            <span class="md-nav__icon md-icon"></span>
+            Getting started
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../FOR_SERVER_ADMINS/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Server administrators
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/QUICK_START/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Quick start
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../site/intended-usage/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Intended usage
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../site/what-not-to-do/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    What NOT to do
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/PREFABS/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Prefabs
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/COMMANDS/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Commands
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/ACTIONS/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Actions & arenas
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/FAQ/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    FAQ
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/RECIPES/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Common recipes
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../site/features/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Features
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/MIGRATION/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Migration guide
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_3" id="__nav_2_3_label" tabindex="0">
+            
+  
+  <span class="md-ellipsis">
+    Operations
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_3">
+            <span class="md-nav__icon md-icon"></span>
+            Operations
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/RUNBOOK/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Runbook
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/WEB_EDITOR_GUIDE/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Web Workspace & Editor
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../HAZARDS/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Hazard register
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/ADDONS/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Addons
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/CUSTOM_ITEMS/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Custom items & menus
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/CLAIM_PLUGIN_COMPATIBILITY/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Claim compatibility
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_4" id="__nav_2_4_label" tabindex="0">
+            
+  
+  <span class="md-ellipsis">
+    Configuration
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_4">
+            <span class="md-nav__icon md-icon"></span>
+            Configuration
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/configuration/CONFIGURATION/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Overview
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/configuration/CONFIG_LIFECYCLE/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Config lifecycle
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/configuration/CORE_CONFIG/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Core (config.yml)
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/configuration/REGIONS/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Regions
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/configuration/WORLDS/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Worlds
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/configuration/SCHEMATICS/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Schematics
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/configuration/SAFETY/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Safety
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/configuration/PERFORMANCE/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Performance
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/configuration/ECONOMY/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Economy
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/configuration/EVENTS_AND_EFFECTS/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Events & effects
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/configuration/INTEGRATIONS/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Integrations
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/configuration/MESSAGES/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Messages
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/configuration/LANGUAGE/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Language
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/configuration/LOGGING/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Logging
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/configuration/METRICS/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Metrics
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/configuration/TTL/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Spatial memory TTL
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_5" id="__nav_2_5_label" tabindex="0">
+            
+  
+  <span class="md-ellipsis">
+    Proxy mode
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_5">
+            <span class="md-nav__icon md-icon"></span>
+            Proxy mode
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/proxies/INDEX/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Overview
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/proxies/CONFIGURATION/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Configuration (network.yml)
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/proxies/SINGLE_BACKEND_VERIFICATION/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Single-backend verification
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../admin/proxies/CROSS_SERVER_VERIFICATION/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Cross-server verification
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_6" id="__nav_2_6_label" tabindex="0">
+            
+  
+  <span class="md-ellipsis">
+    Developers
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_6">
+            <span class="md-nav__icon md-icon"></span>
+            Developers
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../site/why/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Why LeafRTP exists
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../site/how-it-works/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    How it works
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../site/quality-gates/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Testing and quality gates
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../site/shape-algorithms/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Shape algorithm testing & charts
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../FOR_ADDON_DEVELOPERS/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Addon developers
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ADDON_QUICKSTART/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Addon quickstart
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../FOR_CONTRIBUTORS/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Contributors
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  <span class="md-ellipsis">
+    Architecture decisions
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            Architecture decisions
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    Overview
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/ADR-000-development-workflow/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-000 - Development Workflow
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-001-archimedean-spiral-1d-mapping/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-001: leafrtp-ADR-001 — Archimedean Spiral 1D Mapping for Location Selection
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-002-h2-sqlite-over-flat-file-cache/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-002: leafrtp-ADR-002 — H2/SQLite for Spatial Memory Persistence Over Flat-File Cache
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-003-rtp-plugin-bridge-module/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-003: leafrtp-ADR-003 — rtp-plugin as a Separate Bridge Module from rtp-core
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-004-async-queue-pre-generation/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-004: leafrtp-ADR-004 — Async Queue Pre-Generation Over On-Demand Async Selection
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-005-per-user-isolated-queues/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-005: leafrtp-ADR-005 — Per-User Isolated Queues Alongside the Global Queue
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-006-memory-tracker-active-gc/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-006: leafrtp-ADR-006 — MemoryTracker as Active Task GC with WeakReference Deallocation
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-007-configurable-spatial-distributions/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-007: leafrtp-ADR-007 — Configurable Spatial Distributions: Flat, Normal, Exponential
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-008-rtp-api-separate-module/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-008: leafrtp-ADR-008 — `rtp-api` as a Separately Published Addon Interface
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-009-chunk-reservation-abstraction/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-009: leafrtp-ADR-009 — `ChunkReservation` as an Internal Chunk Ticket Abstraction
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/ADR-010-versioned-platform-adapter-submodules/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-010 — Versioned Platform Adapter Submodules
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-010-addons-as-external-gradle-projects/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-010: leafrtp-ADR-010 — Addons as External Gradle Projects Rather Than Built-In Optional Modules
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-011-stale-chunk-guard-countbound-pipes/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-011: leafrtp-ADR-011 — Stale-Chunk Guard for Count-Bound Pipes
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-012-claim-plugin-integrations-folded-into-plugin/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-012: leafrtp-ADR-012 — Claim-Plugin Integrations Folded Into `rtp-plugin`; Example Addon Retained
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-013-language-bootstrap-and-locale-aware-configparser/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-013: leafrtp-ADR-013 — Language Bootstrap and Locale-Aware ConfigParser
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-014-shape-cache-key-seed-plus-config-hash/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-014: leafrtp-ADR-014 — Region Shape Cache Key: Seed + Canonical Config Hash
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-015-login-reserve-cache/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-015: leafrtp-ADR-015 — Login Reserve Cache
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-016-rtp-lite-assembly-variant/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-016: leafrtp-ADR-016 — RTP-lite Assembly Variant
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-017-external-hook-api-surface/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-017: leafrtp-ADR-017 — Unified External-Hook API Surface
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/ADR-018-agents-md-public-release-structure/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-018 — `AGENTS.md` Public Release Structure: Thin Router + Canonical Sources
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-018-l3-backlog-cache/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-018: leafrtp-ADR-018 — L3 Backlog Cache
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-019-teleport-pipeline-latency-histogram/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-019: leafrtp-ADR-019 — Teleport Pipeline Latency Histogram: 256-Sample Wait-Free Ring, Never Reset
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-020-memory-shape-catalog/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-020: leafrtp-ADR-020 — Memory Shape Catalog and Polygon Shape
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/ADR-021-legacy-mc-and-java-support-scope/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-021 — Legacy Minecraft and Java Support Are Out of Scope
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-021-interactive-menus-book-first/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-021: leafrtp-ADR-021 — Interactive Menus via Written Book
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-022-network-mode-multi-server-multi-proxy/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-022: leafrtp-ADR-022 — Network Mode: Multi-Server, Multi-Proxy RTP
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-023-harden-rtp-config-commands/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-023: leafrtp-ADR-023 — Harden RTP Config Commands
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-024-rtpadmin-setup-wizards/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-024: leafrtp-ADR-024 — `/rtp admin setup` & Setup Wizards
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-025-rtpadmin-diagnostic-surfaces/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-025: leafrtp-ADR-025 — `/rtpadmin` Diagnostic Surfaces
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-026-cross-backend-metric-time-series-publication/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-026: leafrtp-ADR-026 — Cross-Backend Metric Time-Series Publication via `MemoryTracker` Tier Promotion
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-027-config-command-and-save-implementation/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-027: leafrtp-ADR-027 — `/rtp config` Command and Save Mechanics: Implementation Strategy
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-028-personal-queue-permission-semantics/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-028: leafrtp-ADR-028 — `rtp.personalqueue` Permission Semantics: Bucket-Only Opt-In
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-029-rtp-docs-menu-consumer/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-029: leafrtp-ADR-029 — `/rtp docs` Menu Consumer
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-030-declarative-chart-composition-bridge/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-030: leafrtp-ADR-030 - Declarative Chart Composition Bridge
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-031-menu-builders-behind-server-accessor/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-031: leafrtp-ADR-031 - Move menu page builders into `rtp-api` behind `RTPServerAccessor`
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-032-network-mode-platform-neutral-lift/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-032: leafrtp-ADR-032 - Network-mode plumbing in `rtp-core`, platform-specific via `PlayerLifecycleHook` SPI
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-033-concrete-menu-commands-supersede-tokens/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-033: leafrtp-ADR-033 - Concrete Menu Commands Supersede Token Registries
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-034-two-tier-api-extension-model/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-034: leafrtp-ADR-034 - Two-Tier API Model: Thin `rtp-api` Contract + `rtp-core` Extension API
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-035-outcome-metrics-and-cause-tagged-bad-locations/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-035: leafrtp-ADR-035 — Always-on generation outcome metrics and cause-tagged bad-location persistence
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-036-pipeline-latency-percentiles-and-slow-teleport-audit/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-036: leafrtp-ADR-036 — Pipeline Latency Percentiles and Slow-Teleport Audit
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-037-rtprunnable-self-scheduling-thread-routing/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-037: leafrtp-ADR-037 — RTPRunnable Self-Scheduling Thread Routing
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-038-pvp-combat-gate/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-038: leafrtp-ADR-038 - Optional PvP / combat-tag pre-flight gate
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-039-bare-rtp-root-action/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-039: leafrtp-ADR-039 - Pluggable bare-`/rtp` root action
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-040-platform-agnostic-addon-spi/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-040: leafrtp-ADR-040 — Platform-agnostic addon SPI
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-041-region-specific-schematic-paste/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-041: leafrtp-ADR-041 — Region-Specific Schematic
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-042-relative-ground-distance-safety-predicate/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-042: leafrtp-ADR-042 — Relative Ground-Distance Safety Predicate
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-043-emergency-platform-block-restoration-timeout/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-043: leafrtp-ADR-043 — Emergency-Platform Block-Restoration Timeout
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-044-open-core-dual-licensing/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-044: leafrtp-ADR-044 — Open-Core Dual Licensing
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-045-biome-probability-weighting/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-045: leafrtp-ADR-045 — Biome-probability weighting for location selection
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-046-biome-first-menu-and-auto-region-by-biome/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-046: leafrtp-ADR-046 — Biome-First Menu with Auto-Region Selection by Biome Availability
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-047-world-override-region-and-world-menu/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-047: leafrtp-ADR-047 — World-Override Regions and the `/rtp` World Menu
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-048-foreign-config-importer/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-048: leafrtp-ADR-048 - Foreign Config Importer
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-049-adaptive-scan-rate-and-mca-header-generation-check/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-049: leafrtp-ADR-049 — Automatic PRESCAN, Adaptive Scan Rate Control, and `.mca`-Header Generation Check
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-050-cross-server-persisted-teleport-limits/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-050: leafrtp-ADR-050 - Cross-Server Persisted Teleport Limits
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-051-claim-integrations-extracted-to-bundled-addon/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-051: leafrtp-ADR-051 - Claim-Plugin Integrations Extracted to the Bundled `LeafRTPClaimAddon`
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-052-platform-neutral-rtp-command-root/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-052: leafrtp-ADR-052 - Platform-neutral `/rtp` command root
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-053-config-organization-and-discoverability/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-053: leafrtp-ADR-053 - Config Organization and Discoverability
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-054-teleport-view-distance-clamp-and-restore/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-054: leafrtp-ADR-054: Teleport View-Distance Clamp and Steady Restore
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-055-config-default-inheritance-references/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-055: leafrtp-ADR-055 - Config Default Inheritance via `@<file>` References
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-056-operator-facing-throughput-and-cost-metrics/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-056: leafrtp-ADR-056 - Operator-Facing RTP Throughput and Cost Metrics
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-057-platform-neutral-player-move-event-spi/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-057: leafrtp-ADR-057 - Platform-Neutral Player-Move Event SPI
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-058-config-folder-consolidation/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-058: leafrtp-ADR-058 - Config Folder Consolidation
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-059-composable-cache-pipeline-stages/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-059: leafrtp-ADR-059 - Composable Cache Pipeline Stages, Domain Stage Nomenclature, and Dynamic Hot Quota Allocation
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-060-cause-based-ttl-and-staged-expiration/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-060: leafrtp-ADR-060 — Cause-Based TTL and Staged Expiration on Spatial Memory Segments
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-061-opt-in-simulation-benchmark-tier/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-061: leafrtp-ADR-061 — Opt-In Simulation Benchmark Tier
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-062-unified-blocked-biome-run-table/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-062: leafrtp-ADR-062 — Unified Blocked Biome Run Table in `MemoryShape`
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-063-cache-conscious-b-plus-tree-primitive-arrays/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-063: leafrtp-ADR-063 — Cache-Conscious B+ Tree of Primitive Array Pages for Spatial Run Memory
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-064-two-tier-probabilistic-region-routing/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-064: leafrtp-ADR-064 - Two-Tier Hierarchical Cell Routing: Probabilistic Macro-Cell Selection to Intra-Macro-Cell Manifold
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-065-layered-spiral-hilbert-rle-index/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-065: leafrtp-ADR-065 - Layered Learned-State Index: Coarse Spiral Directory over Per-Cell Hilbert RLE Blobs
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-066-spiral-addressed-hilbert-key-space/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-066: leafrtp-ADR-066 - Spiral-Addressed Hilbert Key Space for Learned State
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-067-external-web-map-integration/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-067: leafrtp-ADR-067 - External Web Map Integration via `anvil-api`, `maps-api`, and Spatial Memory
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-068-adaptive-compute-governor/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-068: leafrtp-ADR-068 - Adaptive Compute Governor: Demand-Driven Backoff, Memory Backpressure, and Multi-Region Concurrency
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-069-configurable-downsampling-stride-filter/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-069: leafrtp-ADR-069 - Configurable Downsampling Stride Filter for Spatial Candidate Selection
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-070-universal-mapcanvas-bridge-biome-hazard-overlays-and-pipeline-gauges/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-070: leafrtp-ADR-070 — Universal MapCanvas Bridge, Biome-Hazard Composite Overlays, and Visual Pipeline Gauges
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-071-test-driver-and-synthetic-mca-architecture/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-071: leafrtp-ADR-071 — Test-Driver, Synthetic MCA Generator, and Dimension Benchmark Dataset
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-072-hybrid-bit-packed-and-16-bit-run-container-hazard-table/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-072: leafrtp-ADR-072 — Hybrid Bit-Packed and 16-Bit Run Container Hazard Table
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-073-declarative-scripted-actions-via-core-confinement-and-subspace-placement/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-073: leafrtp-ADR-073 - Declarative Scripted Actions via Core Confinement, Subspace Placement, and Minecraft Command Lifecycle
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-074-subspace-anchor-providers-and-near-teleport-primitives/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-074: leafrtp-ADR-074 - Subspace Anchor Providers, Near-Teleport Primitives, and External Verifier Perimeter Extraction
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-075-per-action-pre-validated-caches-and-bounded-retries/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-075: leafrtp-ADR-075 — Per-Action Pre-Validated Caches, Anvil Region Pre-Screening, and Bounded Subspace Placement Retries
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-076-declarative-command-parameters-permissions-and-defaults/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-076: leafrtp-ADR-076 - Declarative Command Parameters, Per-Parameter Permissions, and Authoritative Defaults
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-077-visual-region-creation-and-interactive-cartography-bridges/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-077: leafrtp-ADR-077 — Zero-Overhead Visual Region Creation via Ecosystem Selection Bridges and Cartography Models
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-078-superseding-adr-024-sla-and-support-tier/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-078: leafrtp-ADR-078 — Superseding ADR-024: Technical Parity and Pro as SLA & Support Tier
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-079-in-house-sql-connection-pool-and-hikaricp-retirement/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-079: leafrtp-ADR-079 — In-House SQL Connection Pool and Retirement of HikariCP
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-080-ephemeral-web-editor-and-packed-docs-integration/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-080: leafrtp-ADR-080 — Ephemeral Web Editor and In-Game Packed Docs Integration
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-081-intent-based-documentation-architecture-and-operator-routing/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-081: leafrtp-ADR-081 — Intent-Based Documentation Architecture, Operator-Centric Routing, and Documentation Lifecycle Refinement
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-082-shape-curve-helpers-and-signed-editor-channel/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-082: leafrtp-ADR-082 — Shape Curve Helpers, Curve-Space Run Layers, and the Signed Two-Way Editor Channel
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-083-addon-editor-extensions-and-protocol-negotiation/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-083: leafrtp-ADR-083 - Addon Editor Extensions: Shared Data, Addon Tabs and Protocol Negotiation
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-084-measured-cost-probe-first-gate/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-084: leafrtp-ADR-084 - Measured-Cost Probe-First Gate
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-085-purpose-gated-live-loads/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-085: leafrtp-ADR-085 - Purpose-Gated Live Loads
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-086-cost-governed-on-demand-chunk-reads/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-086: leafrtp-ADR-086 - Cost-Governed On-Demand Chunk Reads and Native Fallback Admission
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-087-release-cadence-contractual-pro-discretionary-lite/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-087: leafrtp-ADR-087 - Release Cadence: Contractual Pro Patches, Discretionary Lite Releases, One Version Line
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-088-claim-checkers-compile-against-published-apis/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-088: leafrtp-ADR-088 - Claim Checkers Compile Against Published Plugin APIs; Reflection Only Where None Exists
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-089-slope-detection-and-elevation-memory/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-089: leafrtp-ADR-089 - Slope Detection at the Landing Spot; Elevation and Slope Memory Recorded as Alternatives
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-090-mountainside-check-over-pinned-square/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-090: leafrtp-ADR-090 - Mountainside and Cliff-Edge Check over the Resident 3x3 Square
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/ADR-091-headless-player-protocol-driver-for-devstack/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-091 — Automated Headless Client for Devstack via Mineflayer
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-091-built-in-test-for-configuration-and-the-action-engine/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-091: leafrtp-ADR-091 - Built-In Test for Configuration and the Action Engine
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-092-folia-tick-region-allocation/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-092: leafrtp-ADR-092 - Folia Tick-Region Allocation: Work Placement, Probed Shares, Steering and Lending
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/leafrtp-ADR-093-consumer-attribution-for-background-refill/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-093: leafrtp-ADR-093 - Consumer Attribution for Constrained Background Refill
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/ADR-094-quality-engineering-gates/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-094 — Quality-Engineering Gates: Tiered Logic Tests, Local Static Analysis, and Changed-Line Coverage
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/ADR-102-coverage-guided-fuzz-testing-and-parser-input-hardening/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-102 — Coverage-Guided Fuzz Testing and Parser Input Hardening
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/ADR-103-multi-version-platform-adapter-deduplication/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-103 — Multi-Version Platform Adapter Deduplication and Runtime Coverage Normalization
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/ADR-108-all-mit-licensing-pro-as-support/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-108 - All-MIT Licensing; Pro as Support, Not Source
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/ADR-111-live-server-behaviour-fuzzing/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-111 — Live-Server Behaviour Fuzzing: Plugin-Agnostic Oracles, Reproduced Findings and Coverage Feedback
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/ADR-113-java-17-baseline-and-26x-support-boundary/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-113 - Java 17 Bytecode Baseline, MC 26.x+ Official Support Boundary, and Format-Adaptive Unofficial Compatibility
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/ADR-115-package-dag-disentanglement-and-decision-preservation-hypergraph/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-115 — Package DAG Disentanglement and Finite Decision-Preservation Hypergraph
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/ADR-125-whole-server-discovery-fuzzing/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-125 - Whole-Server Discovery Fuzzing: Protocol Discovery, Agentless Observation, Attribution After Detection
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/ADR-126-multi-product-monorepo-release-architecture/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-126 - Multi-Product Monorepo Release Architecture
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/ADR-130-shallow-ast-storefront-architecture-and-salience-governance/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-130 - Shallow-AST Storefront Architecture, Heading-Vector Scoping, and Document Salience Governance
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/ADR-TEMPLATE/" class="md-nav__link">
+        
+  
+  <span class="md-ellipsis">
+    ADR-NNN — Title
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#what-this-file-is-and-is-not" class="md-nav__link">
+    <span class="md-ellipsis">
+      What this file is — and is not
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-to-add-an-entry" class="md-nav__link">
+    <span class="md-ellipsis">
+      How to add an entry
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="How to add an entry">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#template" class="md-nav__link">
+    <span class="md-ellipsis">
+      Template
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#open" class="md-nav__link">
+    <span class="md-ellipsis">
+      Open
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Open">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#2026-11-19-lcv_native_encode_superblock_rgba-lcv_layered_variance_proofc-glibc-heap-corruption-on-scaled-inputs" class="md-nav__link">
+    <span class="md-ellipsis">
+      2026-11-19 — lcv_native_encode_superblock_rgba / lcv_layered_variance_proof.c glibc heap corruption on scaled inputs
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2026-11-08-lcv_vlc_demux_open-calls-lcv_sys_index_file_superblocks-with-stale-10-argument-signature" class="md-nav__link">
+    <span class="md-ellipsis">
+      2026-11-08 — lcv_vlc_demux_open calls lcv_sys_index_file_superblocks with stale 10-argument signature
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2026-12-10-resourceleafdesk-missing-from-scriptspre_push_guardpy-private-markers" class="md-nav__link">
+    <span class="md-ellipsis">
+      2026-12-10 — resource/LeafDesk/ missing from scripts/pre_push_guard.py private markers
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2026-10-08-probe-governors-probe-time-includes-coalescer-queue-wait" class="md-nav__link">
+    <span class="md-ellipsis">
+      2026-10-08 — Probe governor's probe time includes coalescer queue wait
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2026-10-08-stresstestrtp-spark-thread-selector-matches-no-thread-saved-profiles-are-empty" class="md-nav__link">
+    <span class="md-ellipsis">
+      2026-10-08 — StressTestRTP spark thread selector matches no thread; saved profiles are empty
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2026-10-06-accumulate-repeats-used-chunks-landing-spacing-loosens-on-dense-learned-bad-area" class="md-nav__link">
+    <span class="md-ellipsis">
+      2026-10-06 — ACCUMULATE repeats used chunks; landing spacing loosens on dense learned bad area
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2026-10-06-weekly-jazzer-job-fuzzes-one-anvil-target-for-2-s-and-passes" class="md-nav__link">
+    <span class="md-ellipsis">
+      2026-10-06 — Weekly Jazzer job fuzzes one Anvil target for 2 s and passes
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2026-10-18-web-editor-paints-whole-walk-path-squares-red-when-hazard-runs-exceed-the-cap" class="md-nav__link">
+    <span class="md-ellipsis">
+      2026-10-18 - Web editor paints whole walk-path squares red when hazard runs exceed the cap
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2026-10-14-folia-arrival-platform-writes-blocks-in-one-unbudgeted-destination-region-task" class="md-nav__link">
+    <span class="md-ellipsis">
+      2026-10-14 - Folia arrival platform writes blocks in one unbudgeted destination-region task
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2026-11-14-mixinserializablechunkdata-skips-zerobitshellevictor-attachment-on-cold-read-chunks" class="md-nav__link">
+    <span class="md-ellipsis">
+      2026-11-14 - MixinSerializableChunkData skips ZeroBitShellEvictor attachment on cold-read chunks
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2026-10-14-locationgeneratorjoinsafely-waits-on-work-queued-to-the-same-pool" class="md-nav__link">
+    <span class="md-ellipsis">
+      2026-10-14 - LocationGenerator.joinSafely waits on work queued to the same pool
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2026-11-04-leaffuzz-detect-rebrandedstolen-jars-and-zip-path-vs-bytecode-this_class-mismatches-in-batch-triage" class="md-nav__link">
+    <span class="md-ellipsis">
+      2026-11-04 - LeafFuzz: Detect rebranded/stolen JARs and ZIP-path vs bytecode this_class mismatches in batch triage
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2026-11-07-evaluate_causal_rules_on_sources-omits-bodyless-spi-interface-methods-from-causal-chains" class="md-nav__link">
+    <span class="md-ellipsis">
+      2026-11-07 - evaluate_causal_rules_on_sources omits bodyless SPI interface methods from causal chains
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2026-11-14-untracked-non-lca-classes-in-anvil-api-pull-jacocotestcoverageverification-branch-ratio-to-076-077" class="md-nav__link">
+    <span class="md-ellipsis">
+      2026-11-14 - Untracked non-Lca* classes in :anvil-api pull jacocoTestCoverageVerification branch ratio to 0.76 (&lt; 0.77)
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2026-11-14-concurrent-recorddirtyvoxel-burst-during-victim-write-back-leaves-dirtychunklrucache-above-maxdirtychunks-in-lcaaimd3dslabcachetest" class="md-nav__link">
+    <span class="md-ellipsis">
+      2026-11-14 - Concurrent recordDirtyVoxel burst during victim write-back leaves DirtyChunkLruCache above maxDirtyChunks in LcaAimd3dSlabCacheTest
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2026-11-15-pre-staged-psi-incompatible-collection-key-s-002-double-release-and-process_note-lint-hits-block-pre_commitpy" class="md-nav__link">
+    <span class="md-ellipsis">
+      2026-11-15 - Pre-staged PSI-INCOMPATIBLE-COLLECTION-KEY, S-002-DOUBLE-RELEASE, and PROCESS_NOTE lint hits block pre_commit.py
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2026-11-16-test_adr126_release_workflows_and_support_bot_manifest-still-asserts-leafsleuth-is-absent-from-discord-support-bot-manifest" class="md-nav__link">
+    <span class="md-ellipsis">
+      2026-11-16 - test_adr126_release_workflows_and_support_bot_manifest still asserts leafsleuth: is absent from discord-support-bot manifest
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2026-12-11-wave2adrcompletiontestbackpressurepacesgenerationratewithoutshrinkingsenddistance-flakes-when-test-jvm-heap-85" class="md-nav__link">
+    <span class="md-ellipsis">
+      2026-12-11 - Wave2AdrCompletionTest#backpressurePacesGenerationRateWithoutShrinkingSendDistance flakes when test JVM heap &gt;= 85%
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+  
+  
+
+
+<h1 id="potential-bugs-backlog">Potential Bugs Backlog<a class="headerlink" href="#potential-bugs-backlog" title="Permanent link">&para;</a></h1>
+<p>A queue of incidental discoveries — suspected bugs, latent races, missing validations, stale comments — that were spotted while working on an <strong>unrelated</strong> task and deliberately <strong>not</strong> fixed in-line, per the <em>Stay-On-Task Policy</em> in <a href="https://docs.leafcraft.net/mc/"><code>.junie/AGENTS.md</code></a>.</p>
+<p>This file is a backlog, not a tracker. Promote an entry to a Linear issue (<code>RTP-&lt;n&gt;</code>, see <em>Issue Tracking (Linear)</em> in <a href="https://docs.leafcraft.net/mc/"><code>.junie/AGENTS.md</code></a>) or fold it into a future task's <code>Effective Issue</code> when it is ready to be worked on. Once filed, the entry keeps its technical detail and gains a <code>**Linear:**</code> line; Linear owns its status from then on. Once an entry is resolved, <strong>delete it</strong> — this file does not maintain a resolved-bug archive.</p>
+<h2 id="what-this-file-is-and-is-not">What this file is — and is not<a class="headerlink" href="#what-this-file-is-and-is-not" title="Permanent link">&para;</a></h2>
+<p><strong>Yes:</strong> "I was doing X, I noticed Y looks broken, Y is <em>not</em> part of X, and I am walking away from Y. Recording it here so a future task can pick it up."</p>
+<p><strong>No</strong> — do not use this file for any of:</p>
+<ul>
+<li>Work you are doing or just finished as part of the current task. Use the <code>&lt;UPDATE&gt;</code> checklist, the <code>submit</code> summary, the commit message, and <code>CHANGELOG.md</code> for user-visible changes.</li>
+<li>A diary of your own fix attempts, build outputs, packaging chains, or per-session follow-ups. If you opened the entry and resolved it in the same session, <strong>delete the entry</strong> — it never belonged here. Do not annotate it with <code>**Resolved:**</code> / <code>**Follow-up:**</code> bullets.</li>
+<li>Durable engineering lore or repro recipes → <a href="https://docs.leafcraft.net/mc/dev/LESSONS_LEARNED/"><code>LESSONS_LEARNED.md</code></a>.</li>
+<li>Roadmap items or deferred design → the relevant plan doc or an ADR.</li>
+<li>Session resumption state → your <code>&lt;UPDATE&gt;</code> checklist or <code>docs/dev/scratch/CHECKLIST-&lt;slug&gt;.md</code>.</li>
+<li>Test failures or CI noise from the current change → fix them or escalate; not here.</li>
+</ul>
+<p>A correct entry describes <strong>someone else's future problem</strong> that the current task is choosing not to solve. If you catch yourself writing a multi-paragraph resolution log on an entry you authored this session, that is the misuse signature — remove the entry instead.</p>
+<h2 id="how-to-add-an-entry">How to add an entry<a class="headerlink" href="#how-to-add-an-entry" title="Permanent link">&para;</a></h2>
+<p>Append to the <em>Open</em> section below using the template. Keep entries short — one paragraph each. If a deeper analysis is warranted, link to a separate doc rather than inlining it here.</p>
+<p>Entries in the <em>Open</em> section are ordered by <strong>priority</strong> (highest first): runtime crashes and safety/thread-safety hazards first, then correctness/maintainability and operator-facing config issues, then performance, and finally cosmetic / log-noise / test-noise findings. When adding a new entry, insert it at the position matching its severity rather than strictly by date.</p>
+<h3 id="template">Template<a class="headerlink" href="#template" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><span class="gu">### YYYY-MM-DD — &lt;short title&gt;</span>
+
+<span class="k">-</span><span class="w"> </span><span class="gs">**Severity:**</span> Critical | High | Medium | Low | Cosmetic
+<span class="k">-</span><span class="w"> </span><span class="gs">**Status:**</span> Open | Triaged | Under Investigation | In Progress | Blocked
+<span class="k">-</span><span class="w"> </span><span class="gs">**Discovered during:**</span> &lt;issue ref / short task description&gt;
+<span class="k">-</span><span class="w"> </span><span class="gs">**Location:**</span> <span class="sb">`&lt;path/to/File.java&gt;`</span> line &lt;N&gt; (or symbol name)
+<span class="k">-</span><span class="w"> </span><span class="gs">**Symptom / hypothesis:**</span> &lt;one or two sentences&gt;
+<span class="k">-</span><span class="w"> </span><span class="gs">**Impact:**</span> &lt;user-visible effect, best guess&gt;
+<span class="k">-</span><span class="w"> </span><span class="gs">**Suggested next step:**</span> &lt;minimal investigation or fix sketch&gt;
+<span class="k">-</span><span class="w"> </span><span class="gs">**Linear:**</span> RTP-&lt;n&gt; (add only once filed; omit before)
+</code></pre></div>
+<h2 id="open">Open<a class="headerlink" href="#open" title="Permanent link">&para;</a></h2>
+<h3 id="2026-11-19-lcv_native_encode_superblock_rgba-lcv_layered_variance_proofc-glibc-heap-corruption-on-scaled-inputs">2026-11-19 — <code>lcv_native_encode_superblock_rgba</code> / <code>lcv_layered_variance_proof.c</code> glibc heap corruption on scaled inputs<a class="headerlink" href="#2026-11-19-lcv_native_encode_superblock_rgba-lcv_layered_variance_proofc-glibc-heap-corruption-on-scaled-inputs" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Severity:</strong> High</li>
+<li><strong>Status:</strong> Open</li>
+<li><strong>Discovered during:</strong> <code>leaf-video-ADR-005</code> blind-wire evaluation (<code>2026-11-15 03-20-47.mp4 @60s</code>)</li>
+<li><strong>Location:</strong> <code>resource/LeafVideo/native/lcv_accel.c</code> (<code>lcv_native_encode_superblock_rgba</code>) and <code>resource/LeafVideo/native/lcv_layered_variance_proof.c</code></li>
+<li><strong>Symptom / hypothesis:</strong> Probing scaled inputs via <code>lcv_native_encode_superblock_rgba</code> (and <code>lcv_layered_variance_proof.c</code>) triggers glibc heap corruption (<code>free(): invalid next size</code> / <code>corrupted size vs. prev_size</code>) on <code>2026-11-15 03-20-47.mp4 @60s</code>, whereas <code>lcv_native_encode_superblock_rgba16</code> succeeds cleanly on the same input.</li>
+<li><strong>Impact:</strong> Native crash / memory corruption on affected 8-bit <code>RGBA</code> superblock encodes; prerequisite blocker before promoting <code>leaf-video-ADR-005</code> native encoder paths into production.</li>
+<li><strong>Suggested next step:</strong> Reproduce under ASan/UBSan (<code>-fsanitize=address,undefined</code>) on <code>2026-11-15 03-20-47.mp4 @60s</code> to pinpoint the out-of-bounds write or buffer sizing mismatch in <code>lcv_native_encode_superblock_rgba</code> vs. <code>lcv_native_encode_superblock_rgba16</code>.</li>
+</ul>
+<h3 id="2026-11-08-lcv_vlc_demux_open-calls-lcv_sys_index_file_superblocks-with-stale-10-argument-signature">2026-11-08 — <code>lcv_vlc_demux_open</code> calls <code>lcv_sys_index_file_superblocks</code> with stale 10-argument signature<a class="headerlink" href="#2026-11-08-lcv_vlc_demux_open-calls-lcv_sys_index_file_superblocks-with-stale-10-argument-signature" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Severity:</strong> High</li>
+<li><strong>Status:</strong> Open</li>
+<li><strong>Discovered during:</strong> <code>:leaf-video</code> ADR/LICENSE/build portability cleanup (<code>:leaf-video:compileAndRunNativeGate1</code>)</li>
+<li><strong>Location:</strong> <code>resource/LeafVideo/native/lcv_codec_system_plugins.c</code> <code>lcv_vlc_demux_open</code> (line 1781) vs. <code>lcv_sys_index_file_superblocks</code> (line 235)</li>
+<li><strong>Symptom / hypothesis:</strong> <code>lcv_sys_index_file_superblocks</code> was refactored to take 7 arguments <code>(FILE *fp, uint64_t file_size, uint64_t *out_offsets, size_t *out_lengths, uint8_t *out_k_vals, uint8_t *out_first_hdr64, size_t max_sbs)</code> (as used by <code>lcv_probe_stream_file</code> and <code>lcv_decode_file_frame_rgba8</code>), but <code>lcv_vlc_demux_open</code> still passes 10 arguments <code>(psz_file, &amp;sb_offs, &amp;sb_lens, &amp;sb_ks, &amp;sb_count, &amp;w, &amp;h, &amp;fps, &amp;fps_num, &amp;fps_den)</code>.</li>
+<li><strong>Impact:</strong> Native compilation of <code>resource/LeafVideo/native/lcv_codec_system_plugins.c</code> fails in <code>:leaf-video:compileAndRunNativeGate1</code> and <code>:resource:LeafVideo:compileNativeAccel</code>.</li>
+<li><strong>Suggested next step:</strong> In <code>lcv_vlc_demux_open</code>, open <code>psz_file</code> with <code>fopen(psz_file, "rb")</code>, determine <code>file_size</code> via <code>fseeko</code>/<code>ftello</code>, allocate <code>sb_offs</code>/<code>sb_lens</code>/<code>sb_ks</code> up to <code>LCV_MAX_SCAN_SUPERBLOCKS</code>, call the 7-argument <code>lcv_sys_index_file_superblocks(fp, (uint64_t)fsz, sb_offs, sb_lens, sb_ks, hdr0, LCV_MAX_SCAN_SUPERBLOCKS)</code>, and parse <code>w</code>, <code>h</code>, <code>fps_num</code>, <code>fps_den</code> from <code>hdr0</code> + <code>lcv_sys_resolve_tracks_or_obs_fps</code>.</li>
+</ul>
+<h3 id="2026-12-10-resourceleafdesk-missing-from-scriptspre_push_guardpy-private-markers">2026-12-10 — <code>resource/LeafDesk/</code> missing from <code>scripts/pre_push_guard.py</code> private markers<a class="headerlink" href="#2026-12-10-resourceleafdesk-missing-from-scriptspre_push_guardpy-private-markers" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Severity:</strong> Medium</li>
+<li><strong>Status:</strong> Open</li>
+<li><strong>Discovered during:</strong> Maven-mode public product export validation (<code>LeafAnvil</code> projection)</li>
+<li><strong>Location:</strong> <code>scripts/pre_push_guard.py</code> (<code>PRIVATE_PATH_PREFIXES</code> and <code>PRIVATE_GRADLE_MARKERS</code>) vs. <code>settings.gradle</code> line 568 (<code>include 'resource:LeafDesk'</code>)</li>
+<li><strong>Symptom / hypothesis:</strong> <code>resource/LeafDesk</code> is a private resource included in <code>settings.gradle</code>, but <code>scripts/pre_push_guard.py</code> does not yet list <code>"resource/LeafDesk/"</code> in <code>PRIVATE_PATH_PREFIXES</code> or <code>"resource:LeafDesk"</code> in <code>PRIVATE_GRADLE_MARKERS</code>. <code>sync_public_oss_pr.py</code> now strips non-target <code>resource:&lt;Other&gt;</code> includes structurally, so projected repos do not include it, but <code>pre_push_guard.py</code> itself will not flag an accidental commit touching <code>resource/LeafDesk/</code>.</li>
+<li><strong>Impact:</strong> Missing defense-in-depth leak audit coverage for <code>resource/LeafDesk/</code> in <code>pre_push_guard.py</code>.</li>
+<li><strong>Suggested next step:</strong> Add <code>"resource/LeafDesk/"</code> to <code>PRIVATE_PATH_PREFIXES</code> and <code>"resource:LeafDesk"</code> / <code>"resource/LeafDesk"</code> to <code>PRIVATE_GRADLE_MARKERS</code> in <code>scripts/pre_push_guard.py</code>, with a corresponding assertion in <code>scripts/tests/test_sync_public_oss_pr.py</code>.</li>
+</ul>
+<h3 id="2026-10-08-probe-governors-probe-time-includes-coalescer-queue-wait">2026-10-08 — Probe governor's probe time includes coalescer queue wait<a class="headerlink" href="#2026-10-08-probe-governors-probe-time-includes-coalescer-queue-wait" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Severity:</strong> Medium</li>
+<li><strong>Status:</strong> In Progress</li>
+<li><strong>Discovered during:</strong> stress run <code>20261008-170548</code> (<code>[RTP][probe-gov]</code> lines: <code>Tp = 10.2 ms</code> vs <code>Tf|direct = 8.5 ms</code> at <code>p = 0.073</code>)</li>
+<li><strong>Location:</strong> <code>rtp-core/.../selection/region/ProbeFirstGovernor.java</code> (sample recording) and the probe call sites in <code>PregenTask</code> / <code>QueueTask</code></li>
+<li><strong>Symptom / hypothesis:</strong> <code>Tp</code> is measured from dispatch to result, so a probe parked in the per-region-file coalescer counts idle wait as cost. In skip mode the 1-in-32 trial probes rarely join a group and each pays a full open, so the losing option is sampled at its worst (ADR-109 measurement section).</li>
+<li><strong>Impact:</strong> The fill path can settle on skipping the probe for the wrong reason on fresh worlds, where same-file grouping is worth the most.</li>
+<li><strong>Suggested next step:</strong> Fix pending bench verification: probes carry their drain's per-chunk share and <code>groupSize</code> (<code>ColumnProbe</code> / <code>ChunkColumnProbe.groupSize()</code>); <code>ProbeFirstGovernor</code> fits <code>Tp(g) = perChunk + open/g</code> and evaluates it at the default-probing group size; SKIP-mode trials run up to 8 candidates of one region file (<code>binKey</code>); <code>ScanTask</code> completion resets the region's governors (reload already did). Covered by <code>ProbeFirstGovernorTest.groupedTrialsJudgedAtDefaultGroupSize</code>. Remove this entry once a fresh-world stress run shows <code>[RTP][probe-gov]</code> <code>Tp</code> near the PROBE-mode value while in SKIP (and a flip back where <code>p</code> warrants it).</li>
+</ul>
+<h3 id="2026-10-08-stresstestrtp-spark-thread-selector-matches-no-thread-saved-profiles-are-empty">2026-10-08 — StressTestRTP spark thread selector matches no thread; saved profiles are empty<a class="headerlink" href="#2026-10-08-stresstestrtp-spark-thread-selector-matches-no-thread-saved-profiles-are-empty" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Severity:</strong> Medium</li>
+<li><strong>Status:</strong> In Progress</li>
+<li><strong>Discovered during:</strong> Linux A/B stress runs <code>20261009-005522</code> and <code>20261009-010359</code> (spark async mode, "save complete" logged)</li>
+<li><strong>Location:</strong> <code>helpers/StressTestRTP/.../SparkHook.java</code> <code>buildStartCommand</code> (~175-178); default <code>spark.threads: "Server thread,RTP-Anvil-IO"</code> in <code>config.yml</code></li>
+<li><strong>Symptom / hypothesis:</strong> The comma list is appended as a single <code>--thread Server thread,RTP-Anvil-IO</code>. Spark re-joins space-split tokens (the space is harmless) but takes the whole comma list as one name, so no thread matches. The <code>.sparkprofile</code> holds only server metadata (config, plugins, datapacks) and no thread samples. The pool threads are named <code>RTP-Anvil-IO-&lt;n&gt;</code>, so an exact name would not match them either.</li>
+<li><strong>Impact:</strong> Every profiled run since the selector default was added has produced no samples; <code>thread_cpu_top</code> in the summary is empty. Runs remain valid as unprofiled benchmarks.</li>
+<li><strong>Suggested next step:</strong> Fix pending bench verification: <code>buildStartCommand</code> emits one <code>--thread</code> per entry (unquoted; quotes would become part of the name) and adds <code>--regex</code> when an entry has a <code>*</code> glob, since spark resolves exact names to thread IDs once at start and would miss pool threads spawned later. Default is now <code>Server thread,RTP-Anvil-IO-*</code>; covered by <code>SparkHookTest</code>. Remove this entry once a saved profile shows non-zero thread nodes for both threads.</li>
+</ul>
+<h3 id="2026-10-06-accumulate-repeats-used-chunks-landing-spacing-loosens-on-dense-learned-bad-area">2026-10-06 — ACCUMULATE repeats used chunks; landing spacing loosens on dense learned bad area<a class="headerlink" href="#2026-10-06-accumulate-repeats-used-chunks-landing-spacing-loosens-on-dense-learned-bad-area" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Severity:</strong> Medium</li>
+<li><strong>Status:</strong> Triaged</li>
+<li><strong>Discovered during:</strong> cross-plugin destination chart for the Paper 26.2 stress run <code>20261006-135938</code></li>
+<li><strong>Location:</strong> <code>MemoryShape.resolve</code> (ACCUMULATE good-index remap; uniquePlacements gated on <code>expand</code>); <code>AbstractDualLayerShape.selectL3Candidate</code> / <code>keyForCounter</code> (BINNED_AMORTIZED)</li>
+<li><strong>Symptom / hypothesis:</strong> In teleport order, 79 of LeafRTP's 4,096 landings fell within 256 blocks of one of the previous 64 (35 by the same player), against about 69 for a random scatter. Modelled by <code>ConsecutiveLandingSpacingSimTest</code> on the shipped default circle (P=32, S=1024 now that the stride cap is the full bin, ADR-088). The raw draw order keeps spacing: no lane holds two keys under 256 blocks apart, and there are 0 back-to-back pairs under 256 blocks per 4,096 draws (uniform 0.88). Per 4,096 landings with ~40% synthetic bad terrain (uniform: back-to-back 1.13, 64-lookback 64.1, repeats 3.94):</li>
+<li><strong>Spacing holds under rejection and cache mixing:</strong> cold-only ACCUMULATE gives back-to-back 0.06 and 64-lookback 50.0; FAST/COLD interleaving gives 0.06 and 54.4. The remap offset between two nearby picks is only the rejections learned between them, a few Hilbert steps, so the P-chunk lattice is nudged, not lost; the exact stride residue (0.5% kept) is stricter than spacing. FAST and COLD share one <code>rand()</code> stream, so mixing adds no repeats (3.56 against 4.44 cold-only). The 64-lookback metric is not a lane promise: windows of 16-64 draws change lane.</li>
+<li><strong>Repeats under ACCUMULATE (known limit):</strong> every merged rejection renumbers good indices, so a used chunk can reappear at an undrawn index; with <code>expand: false</code> landings are never marked, so repeats sit at the uniform rate (4.44 vs 3.94, about 0.1% of landings). REROLL never renumbers. Marking landings is gated on <code>expand</code> on purpose: without expand the range never grows back, so uniquePlacements marks drain the good domain until search tasks pile up without finding a location (<code>MemoryShape.resolve</code>).</li>
+<li><strong>Dense learned bad area (open, not simulated):</strong> where scan or pregen has learned large bad regions, the offset difference between nearby picks approaches a full bin (1,024) and in-bin spacing falls back toward uniform.</li>
+<li><strong>BINNED_AMORTIZED (open):</strong> this non-default backlog runs its own counter, stride rule (capped at 256, no phase windows) and per-draw phase, so it collides with the main ordering and comes out worse than uniform (1.19x).</li>
+<li>No model reproduces the stress run's excess over uniform (79 vs ~69); real terrain clustering is the likely cause.</li>
+<li><strong>Impact:</strong> With <code>expand: false</code>, consecutive players can land on a chunk an earlier player used, about as often as with random picks. Back-to-back spacing holds on typical terrain and loosens where learned bad area is dense. Disclosed in <code>docs/admin/configuration/REGIONS.md</code> (<em>Spacing, repeats and worst case by mode</em>); FRONT_PAGE.md links there.</li>
+<li><strong>Suggested next step:</strong> Keep the repeat limit documented; both obvious fixes are ruled out. Physical-order lanes need per-lane occupancy state instead of run tables (the encoding that failed earlier performance tests, and it breaks C8), and marking landings without <code>expand</code> exhausts the region. Any future fix must consume no good area and keep the run encoding. Route BINNED_AMORTIZED through the main counter and phase windows. Flip the <code>dups &gt; 0</code> pin in <code>ConsecutiveLandingSpacingSimTest.terrainRejectionKeepsBackToBackSpacing</code> only with such a fix.</li>
+<li><strong>Linear:</strong> RTP-2</li>
+</ul>
+<h3 id="2026-10-06-weekly-jazzer-job-fuzzes-one-anvil-target-for-2-s-and-passes">2026-10-06 — Weekly Jazzer job fuzzes one Anvil target for 2 s and passes<a class="headerlink" href="#2026-10-06-weekly-jazzer-job-fuzzes-one-anvil-target-for-2-s-and-passes" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Severity:</strong> Medium</li>
+<li><strong>Status:</strong> In Progress</li>
+<li><strong>Discovered during:</strong> v3.3.0 pre-release audit (Jazzer fuzz targets)</li>
+<li><strong>Location:</strong> <code>.github/workflows/fuzzing.yml</code>; <code>api/anvil-api/src/test/.../AnvilRegionFuzzTest.java</code> and its <code>AnvilRegionFuzzTestInputs/</code> seeds; root <code>build.gradle</code> <code>tasks.withType(Test)</code></li>
+<li><strong>Symptom / hypothesis:</strong> Jazzer 0.30.0 fuzzes one <code>@FuzzTest</code> per run, the old workflow set a property the forked test JVM never saw, and a cached <code>:anvil-api:test</code> result could skip fuzzing entirely.</li>
+<li><strong>Impact:</strong> The fuzzing badge gave false assurance until the workflow ran each target for its configured duration.</li>
+<li><strong>Suggested next step:</strong> Fix pending the first scheduled CI run: the workflow runs one job per <code>@FuzzTest</code> method with <code>JAZZER_MAX_DURATION</code>, the root <code>Test</code> config declares the Jazzer env vars as inputs and disables up-to-date checks in fuzz mode, and <code>fuzzReadChunkView</code> / <code>fuzzReadColumnProbe</code> carry real-region seeds (local 15 s runs of both passed). Remaining: seeds for the LZ4 and NBT targets (needs extracted payloads); crash reproducers go under <code>&lt;Class&gt;Inputs/</code>. Remove this entry once a CI run shows all five jobs fuzzing for the set duration.</li>
+<li><strong>Linear:</strong> RTP-21</li>
+</ul>
+<h3 id="2026-10-18-web-editor-paints-whole-walk-path-squares-red-when-hazard-runs-exceed-the-cap">2026-10-18 - Web editor paints whole walk-path squares red when hazard runs exceed the cap<a class="headerlink" href="#2026-10-18-web-editor-paints-whole-walk-path-squares-red-when-hazard-runs-exceed-the-cap" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Severity:</strong> Medium</li>
+<li><strong>Status:</strong> Open</li>
+<li><strong>Discovered during:</strong> user report of solid red squares on the walk path (SQUARE region, radius 830c, centerRadius 121, P=16, Paper 26.2)</li>
+<li><strong>Location:</strong> <code>rtp-core/.../commands/editor/EditorCurveModel.java</code> <code>MAX_HAZARD_RUN_BYTES</code>; <code>EditorSessionManager.generateVisualizationPayload</code> (<code>hazardRunsSkipped: "hazard-cap"</code>); <code>EditorLiveFeed</code> / <code>HazardTiles</code>; <code>docs/editor/index.html</code> <code>pathHazardSampler</code></li>
+<li><strong>Symptom / hypothesis:</strong> 100,140 bad runs exceed the 256 KiB cap, so the page colours the path from the export-time 2D grid (128x128 cells, about 13 chunks each); one bad chunk turns a whole cell red, and live hazard updates stop. Curve, scan data and <code>ScanTask</code> checked and ruled out; at 512c the exact runs fit and the render is correct.</li>
+<li><strong>Impact:</strong> Misleading solid-red blocks in the editor on large regions; display only, selection unaffected.</li>
+<li><strong>Suggested next step:</strong> Ship hazard runs coarse to fine like biomes (<code>BiomeBinCodec</code> levels 32/4/1, finer levels bin by bin via a level field on <code>hazard-delta</code>, bad share per stretch). Stopgap: raise the cap to about 1 MiB.</li>
+<li><strong>Linear:</strong> RTP-72</li>
+</ul>
+<h3 id="2026-10-14-folia-arrival-platform-writes-blocks-in-one-unbudgeted-destination-region-task">2026-10-14 - Folia arrival platform writes blocks in one unbudgeted destination-region task<a class="headerlink" href="#2026-10-14-folia-arrival-platform-writes-blocks-in-one-unbudgeted-destination-region-task" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Severity:</strong> Medium</li>
+<li><strong>Status:</strong> Open</li>
+<li><strong>Discovered during:</strong> dividing Folia region-thread work per region (ADR-112)</li>
+<li><strong>Location:</strong> <code>platforms/folia/folia-common/.../entity/FoliaRTPPlayer.java</code> <code>teleportAsync(...).thenCompose</code> (~188-228); <code>FoliaRTPWorld#platform</code> (~1029-1105)</li>
+<li><strong>Symptom / hypothesis:</strong> After <code>teleportAsync</code> completes on the destination region, the emergency platform is built inline with nested <code>runTask</code> per chunk and <code>setType</code> loops sized by <code>platformRadius</code>. It is player-facing, so the new per-region budget only charges it.</li>
+<li><strong>Impact:</strong> Many simultaneous arrivals in one region with large platforms can still extend that region's tick.</li>
+<li><strong>Suggested next step:</strong> Measure with the stress harness; if it shows, split block writes across ticks per chunk or cap writes per tick.</li>
+<li><strong>Linear:</strong> RTP-93</li>
+</ul>
+<h3 id="2026-11-14-mixinserializablechunkdata-skips-zerobitshellevictor-attachment-on-cold-read-chunks">2026-11-14 - <code>MixinSerializableChunkData</code> skips <code>ZeroBitShellEvictor</code> attachment on cold-read chunks<a class="headerlink" href="#2026-11-14-mixinserializablechunkdata-skips-zerobitshellevictor-attachment-on-cold-read-chunks" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Severity:</strong> Medium</li>
+<li><strong>Status:</strong> Open</li>
+<li><strong>Discovered during:</strong> live <code>.mca</code> vs <code>.lca</code> multi-platform server &amp; bot benchmark (<code>scripts/bench_lca_vs_mca_live.py</code>)</li>
+<li><strong>Location:</strong> <code>resource/LeafAnvil/leafanvil-{fabric,neoforge}/src/main/java/net/leaf/anvil/{fabric,neoforge}/mixin/MixinSerializableChunkData.java</code> lines 137–165</li>
+<li><strong>Symptom / hypothesis:</strong> <code>MixinSerializableChunkData#leafanvil$onReadReturn</code> records chunk-level <code>beginColdChunkFrame</code> without attaching <code>LcaSectionBacking[]</code>, so <code>-Dleafanvil.memory.serverEvictZeroBitShell=true</code> sees <code>lca_section_backing_count == 0</code> on cold-read chunks and leaves <code>SimpleBitStorage</code> <code>long[]</code> arrays resident.</li>
+<li><strong>Impact:</strong> Opt-in <code>serverEvictZeroBitShell=true</code> on Fabric/NeoForge does not reclaim <code>SimpleBitStorage</code> <code>long[]</code> on cold-read chunks.</li>
+<li><strong>Suggested next step:</strong> Wire cold-shell eviction in <code>MixinSerializableChunkData</code> / <code>FabricLeafAnvilMod</code> when <code>serverEvictZeroBitShell</code> is enabled.</li>
+</ul>
+<h3 id="2026-10-14-locationgeneratorjoinsafely-waits-on-work-queued-to-the-same-pool">2026-10-14 - LocationGenerator.joinSafely waits on work queued to the same pool<a class="headerlink" href="#2026-10-14-locationgeneratorjoinsafely-waits-on-work-queued-to-the-same-pool" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Severity:</strong> Low</li>
+<li><strong>Status:</strong> Open</li>
+<li><strong>Discovered during:</strong> bounding the Fabric/NeoForge async pools</li>
+<li><strong>Location:</strong> <code>rtp-core/.../selection/region/LocationGenerator.java</code> <code>joinSafely</code></li>
+<li><strong>Symptom / hypothesis:</strong> Blocks a pool thread on a future whose work is submitted to the same bounded pool. Only tests call it today, and it has a timeout.</li>
+<li><strong>Impact:</strong> None in production; a future production caller could stall a bounded pool until the timeout.</li>
+<li><strong>Suggested next step:</strong> Remove it or make callers compose the future instead of joining.</li>
+</ul>
+<h3 id="2026-11-04-leaffuzz-detect-rebrandedstolen-jars-and-zip-path-vs-bytecode-this_class-mismatches-in-batch-triage">2026-11-04 - LeafFuzz: Detect rebranded/stolen JARs and ZIP-path vs bytecode this_class mismatches in batch triage<a class="headerlink" href="#2026-11-04-leaffuzz-detect-rebrandedstolen-jars-and-zip-path-vs-bytecode-this_class-mismatches-in-batch-triage" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Severity:</strong> Low</li>
+<li><strong>Status:</strong> Open</li>
+<li><strong>Discovered during:</strong> empirical 453-JAR Modrinth batch triage validation (<code>Dynamics GUI-1.0.jar</code>, <code>ItemTeleporter (1).jar</code>)</li>
+<li><strong>Location:</strong> <code>api/bytecode-api/src/main/java/io/github/dailystruggle/bytecode/JarConfigScanner.java</code>; <code>api/bytecode-api/src/main/java/io/github/dailystruggle/bytecode/BytecodeCausalGraphScanner.java</code>; <code>resource/LeafFuzz/leaffuzz-common/src/main/java/net/leaf/fuzz/common/cli/LeafFuzzBatchTriageRunner.java</code></li>
+<li><strong>Symptom / hypothesis:</strong> <code>JarConfigScanner</code> only checks whether the ZIP entry path for a declared <code>main:</code> class exists (<code>mainClassPresent</code>) and does not verify whether <code>.class</code> entries' compiled <code>this_class</code> constant-pool headers match their ZIP entry paths or whether embedded <code>META-INF/maven/&lt;groupId&gt;/&lt;artifactId&gt;/pom.properties</code> metadata conflicts with <code>plugin.yml</code> / <code>paper-plugin.yml</code> / <code>fabric.mod.json</code> identity.</li>
+<li><strong>Impact:</strong> If an uploader renames a package directory inside a <code>.jar</code> and updates <code>plugin.yml</code> <code>main:</code> to match the renamed folder without recompiling the <code>.class</code> files, <code>mainClassPresent</code> passes even though the JVM throws <code>NoClassDefFoundError: ... (wrong name: ...)</code> on startup; uncompiled YAML rebrands over another author's build are also not surfaced as a dedicated triage finding.</li>
+<li><strong>Suggested next step:</strong> Investigate three static signals in <code>:bytecode-api</code> and <code>LeafFuzzBatchTriageRunner</code>: (1) deterministic ZIP entry path vs. <code>ParsedClass#binaryClassName()</code> (<code>this_class</code>) mismatch check (<code>0%</code> false-positive rate, catches <code>wrong name</code> <code>NoClassDefFoundError</code>), (2) <code>META-INF/maven/.../pom.properties</code> (<code>groupId</code>/<code>artifactId</code>) vs. descriptor <code>name</code>/<code>author</code>/<code>main</code> package mismatch, and (3) normalized structural bytecode fingerprinting (<code>class hierarchy + field descriptor multiset + method opcode skeletons</code>) for recompiled clones.</li>
+<li><strong>Linear:</strong> RTP-104</li>
+</ul>
+<h3 id="2026-11-07-evaluate_causal_rules_on_sources-omits-bodyless-spi-interface-methods-from-causal-chains">2026-11-07 - evaluate_causal_rules_on_sources omits bodyless SPI interface methods from causal chains<a class="headerlink" href="#2026-11-07-evaluate_causal_rules_on_sources-omits-bodyless-spi-interface-methods-from-causal-chains" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Severity:</strong> Low</li>
+<li><strong>Status:</strong> Open</li>
+<li><strong>Discovered during:</strong> running <code>scripts/tests/test_repo_ast.py</code> (<code>test_causal_chaining_scanner_and_declarative_rules</code>)</li>
+<li><strong>Location:</strong> <code>scripts/repo_ast.py</code> <code>evaluate_causal_rules_on_sources</code> (~12924-13015); <code>corpus-atlas/build_doc_index.py</code> <code>extract_java_method_shorthand_cards</code></li>
+<li><strong>Symptom / hypothesis:</strong> <code>extract_java_method_shorthand_cards</code> only extracts method scopes with <code>{ ... }</code> bodies, so abstract SPI interface declarations (<code>byte[] loadSector(String path);</code> in <code>SectorLoaderSPI</code>) are not added to <code>method_nodes</code> in <code>evaluate_causal_rules_on_sources</code>. As a result, <code>CAUSAL-MAIN-IO</code> resolves the 2-hop chain <code>['TeleportController#onCommand', 'DiskSectorLoader#loadSector']</code> via <code>short_method_lookup</code> instead of the 3-hop SPI bridge chain <code>['TeleportController#onCommand', 'SectorLoaderSPI#loadSector', 'DiskSectorLoader#loadSector']</code>.</li>
+<li><strong>Impact:</strong> Causal chains across pure interfaces omit the intermediate <code>SPI#method</code> hop in <code>test_causal_chaining_scanner_and_declarative_rules</code>.</li>
+<li><strong>Suggested next step:</strong> Synthesize stub <code>method_nodes</code> entries for bodyless <code>interface</code> method declarations in <code>evaluate_causal_rules_on_sources</code> (or <code>_extract_java_method_scopes</code>) so the <code>Closed-World SPI Dynamic Dispatch Bridge</code> connects <code>Caller -&gt; SPI#method -&gt; Impl#method</code>.</li>
+</ul>
+<h3 id="2026-11-14-untracked-non-lca-classes-in-anvil-api-pull-jacocotestcoverageverification-branch-ratio-to-076-077">2026-11-14 - Untracked non-<code>Lca*</code> classes in <code>:anvil-api</code> pull <code>jacocoTestCoverageVerification</code> branch ratio to <code>0.76</code> (<code>&lt; 0.77</code>)<a class="headerlink" href="#2026-11-14-untracked-non-lca-classes-in-anvil-api-pull-jacocotestcoverageverification-branch-ratio-to-076-077" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Severity:</strong> Low</li>
+<li><strong>Status:</strong> Open</li>
+<li><strong>Discovered during:</strong> <code>LcaSectionBacking</code> cold <code>baseFrame</code> fast-path verification (<code>python3 scripts/agent-gate.py --finalize --scoped :anvil-api</code>)</li>
+<li><strong>Location:</strong> <code>build.gradle</code> lines 394–398 (<code>coverageFloors[':anvil-api']</code>); <code>api/anvil-api/src/main/java/io/github/dailystruggle/anvil/{RawChunkFrameSnapshot,CompiledGpuStampAtlas,RegionSimilarityAuditor,StructureTemplateNbtLoader}.java</code></li>
+<li><strong>Symptom / hypothesis:</strong> <code>coverageFloors[':anvil-api']</code> excludes <code>io/github/dailystruggle/anvil/Lca*</code>, so newly added untracked non-<code>Lca*</code> classes in <code>api/anvil-api</code> are evaluated against the <code>0.77</code> branch floor and currently aggregate to <code>0.76</code>, failing <code>:anvil-api:jacocoTestCoverageVerification</code> by <code>0.01</code>.</li>
+<li><strong>Impact:</strong> <code>:anvil-api:check</code> fails at <code>jacocoTestCoverageVerification</code> even when all <code>:anvil-api:test</code> suites pass.</li>
+<li><strong>Suggested next step:</strong> Add branch-covering unit assertions for <code>RawChunkFrameSnapshot</code> (<code>equals</code>/<code>hashCode</code>/guard branches) and the new stamp/auditor helpers in <code>:anvil-api</code> tests so non-<code>Lca*</code> branch coverage clears <code>&gt;= 0.77</code>.</li>
+</ul>
+<h3 id="2026-11-14-concurrent-recorddirtyvoxel-burst-during-victim-write-back-leaves-dirtychunklrucache-above-maxdirtychunks-in-lcaaimd3dslabcachetest">2026-11-14 - Concurrent <code>recordDirtyVoxel</code> burst during victim write-back leaves <code>DirtyChunkLruCache</code> above <code>maxDirtyChunks</code> in <code>LcaAimd3dSlabCacheTest</code><a class="headerlink" href="#2026-11-14-concurrent-recorddirtyvoxel-burst-during-victim-write-back-leaves-dirtychunklrucache-above-maxdirtychunks-in-lcaaimd3dslabcachetest" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Severity:</strong> Low</li>
+<li><strong>Status:</strong> Open</li>
+<li><strong>Discovered during:</strong> <code>:resource:LeafAnvil:leafanvil-common:test</code> verification for <code>LeafAnvilWorldConverter</code> pacing</li>
+<li><strong>Location:</strong> <code>resource/LeafAnvil/leafanvil-common/src/main/java/net/leaf/anvil/common/LcaInMemoryChunkCoordinator.java</code>; <code>resource/LeafAnvil/leafanvil-common/src/test/java/net/leaf/anvil/common/LcaAimd3dSlabCacheTest.java</code> line 326</li>
+<li><strong>Symptom / hypothesis:</strong> Under the 4-thread <code>64</code>-iteration <code>recordDirtyVoxel</code> + <code>touchDirtyChunkLru</code> burst in untracked <code>LcaAimd3dSlabCacheTest#dirtyLruAimdVictimEvictionConcurrentThreadSafetyAndUnloadPurge</code>, chunks re-dirtied while an asynchronous victim flush is already in flight remain in <code>DirtyChunkLruCache</code> after <code>awaitPendingBackgroundCompactions(5_000L)</code> without scheduling a follow-up eviction pass, leaving <code>dirtyChunkCount() &gt; maxDirtyChunks</code> (<code>2</code>).</li>
+<li><strong>Impact:</strong> <code>:resource:LeafAnvil:leafanvil-common:test</code> fails on <code>LcaAimd3dSlabCacheTest</code> line 326 when all 4 columns stay hot concurrently.</li>
+<li><strong>Suggested next step:</strong> Re-check <code>dirtyChunkCount() &gt; maxDirtyChunks</code> when an async victim compaction finishes in <code>LcaInMemoryChunkCoordinator</code> and schedule the next lowest-AIMD/LRU victim if capacity is still exceeded.</li>
+</ul>
+<h3 id="2026-11-15-pre-staged-psi-incompatible-collection-key-s-002-double-release-and-process_note-lint-hits-block-pre_commitpy">2026-11-15 - Pre-staged <code>PSI-INCOMPATIBLE-COLLECTION-KEY</code>, <code>S-002-DOUBLE-RELEASE</code>, and <code>PROCESS_NOTE</code> lint hits block <code>pre_commit.py</code><a class="headerlink" href="#2026-11-15-pre-staged-psi-incompatible-collection-key-s-002-double-release-and-process_note-lint-hits-block-pre_commitpy" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Severity:</strong> Low</li>
+<li><strong>Status:</strong> Open</li>
+<li><strong>Discovered during:</strong> <code>LeafGen</code> / <code>LeafAnvil</code> cave sky-light and <code>PlacedFeature</code> parity verification (<code>python3 scripts/agent-gate.py --finalize</code>)</li>
+<li><strong>Location:</strong> <code>api/anvil-api/src/main/java/io/github/dailystruggle/anvil/CompiledGpuStampAtlas.java</code> line 120; <code>resource/LeafAnvil/leafanvil-common/src/main/java/net/leaf/anvil/common/LeafAnvilWorldConverter.java</code> line 997; <code>resource/LeafGen/leafgen-common/src/main/java/net/leaf/gen/common/LeafGenChunkStatusInterceptor.java</code> line 10559; <code>resource/LeafGen/leafgen-common/src/main/java/net/leaf/gen/common/LeafGenBenchmarkHarness.java</code> lines 25 and 571</li>
+<li><strong>Symptom / hypothesis:</strong> Pre-staged code from earlier sessions triggers <code>PSI-INCOMPATIBLE-COLLECTION-KEY</code> (<code>decMap.containsKey(stamp)</code> with <code>LcaStructureStamp</code> on <code>IdentityHashMap&lt;LcaDecoratorStamp, ...&gt;</code> and <code>LIVE_TREE_ANCHOR_CACHE.containsKey(k)</code> with <code>SwappedWorldgenKernel</code> on <code>ConcurrentHashMap&lt;Long, Integer&gt;</code>), <code>S-002-DOUBLE-RELEASE</code> (<code>inFlightGate.release()</code> inside <code>dispatchBoundedWave()</code>), and two <code>"Step 1"</code> Javadoc <code>PROCESS_NOTE</code> strings in <code>LeafGenBenchmarkHarness</code>.</li>
+<li><strong>Impact:</strong> <code>scripts/pre_commit.py --check</code> exits <code>1</code> on those pre-staged files even when newly edited methods have zero violations.</li>
+<li><strong>Suggested next step:</strong> Key <code>LIVE_TREE_ANCHOR_CACHE</code> / <code>decMap</code> with matching types, remove the duplicate <code>inFlightGate.release()</code> path in <code>LeafAnvilWorldConverter#dispatchBoundedWave</code>, and replace <code>"Step 1"</code> with <code>"Stage 1"</code> in <code>LeafGenBenchmarkHarness</code>.</li>
+</ul>
+<h3 id="2026-11-16-test_adr126_release_workflows_and_support_bot_manifest-still-asserts-leafsleuth-is-absent-from-discord-support-bot-manifest">2026-11-16 - <code>test_adr126_release_workflows_and_support_bot_manifest</code> still asserts <code>leafsleuth:</code> is absent from <code>discord-support-bot</code> manifest<a class="headerlink" href="#2026-11-16-test_adr126_release_workflows_and_support_bot_manifest-still-asserts-leafsleuth-is-absent-from-discord-support-bot-manifest" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Severity:</strong> Low</li>
+<li><strong>Status:</strong> Open</li>
+<li><strong>Discovered during:</strong> <code>FRONT_PAGE.md</code> DRY cleanup (<code>python3 -m unittest discover -s scripts/tests -p "test_build_front_pages.py"</code>)</li>
+<li><strong>Location:</strong> <code>scripts/tests/test_build_front_pages.py</code> line 569 (<code>test_adr126_release_workflows_and_support_bot_manifest</code>)</li>
+<li><strong>Symptom / hypothesis:</strong> After <code>leafsleuth</code> was promoted to a published product in <code>discord-support-bot</code> and <code>.github/workflows/release-sleuth.yml</code>, <code>test_adr126_release_workflows_and_support_bot_manifest</code> still asserts <code>assertNotIn("  leafsleuth:", manifest)</code>.</li>
+<li><strong>Impact:</strong> Running <code>scripts/tests/test_build_front_pages.py</code> fails 1 of 57 tests on that outdated negative assertion while <code>build_front_pages.py --all</code> passes cleanly.</li>
+<li><strong>Suggested next step:</strong> Update <code>test_adr126_release_workflows_and_support_bot_manifest</code> in <code>scripts/tests/test_build_front_pages.py</code> to expect <code>leafsleuth:</code> alongside the other published products.</li>
+</ul>
+<h3 id="2026-12-11-wave2adrcompletiontestbackpressurepacesgenerationratewithoutshrinkingsenddistance-flakes-when-test-jvm-heap-85">2026-12-11 - <code>Wave2AdrCompletionTest#backpressurePacesGenerationRateWithoutShrinkingSendDistance</code> flakes when test JVM heap &gt;= 85%<a class="headerlink" href="#2026-12-11-wave2adrcompletiontestbackpressurepacesgenerationratewithoutshrinkingsenddistance-flakes-when-test-jvm-heap-85" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Severity:</strong> Low</li>
+<li><strong>Status:</strong> Open</li>
+<li><strong>Discovered during:</strong> <code>GoldLeafTestSuite</code> verification after streaming default promotion</li>
+<li><strong>Location:</strong> <code>GoldLeaf/folia-server/src/test/java/dev/leafcraft/goldleaf/Wave2AdrCompletionTest.java</code> lines 73–99</li>
+<li><strong>Symptom / hypothesis:</strong> <code>backpressurePacesGenerationRateWithoutShrinkingSendDistance</code> evaluates <code>AdaptiveChunkGenBackpressure.DEFAULT</code> against live test-JVM heap occupancy; if prior tests in the same JUnit worker temporarily push live heap <code>&gt;= 0.85</code> (<code>chunkGenHeapHardRatio</code>), <code>evaluateOrDefault</code> legitimately returns <code>0L</code>, tripping <code>assertTrue(pacedMaxGens &gt;= 1L &amp;&amp; pacedMaxGens &lt; 16L)</code>.</li>
+<li><strong>Impact:</strong> Occasional non-deterministic failure in <code>GoldLeafTestSuite</code> under heavy JUnit JVM heap usage (passes cleanly on fresh <code>--rerun-tasks</code> run).</li>
+<li><strong>Suggested next step:</strong> Construct an isolated <code>AdaptiveChunkGenBackpressure</code> with a deterministic heap-occupancy supplier (e.g., <code>() -&gt; 0.50D</code>) or test against the deterministic constructor instead of live <code>Runtime</code> heap in <code>Wave2AdrCompletionTest</code>.</li>
+</ul>
+<!-- Append new entries above this comment, ordered by priority (highest severity first). Resolved entries are deleted, not archived. -->
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      LeafCraft Suite v3.3.3
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    <script id="__config" type="application/json">{"base": "../..", "features": ["navigation.instant", "navigation.tracking", "navigation.tabs", "navigation.sections", "navigation.top", "toc.follow", "content.tabs.link", "content.code.copy", "search.suggest", "search.highlight"], "search": "../../assets/javascripts/workers/search.6ce7567c.min.js", "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.525ec568.min.js"></script>
+      
+        <script src="../../assets/javascripts/rtp-support-doctor.js"></script>
+      
+    
+  </body>
+</html>
