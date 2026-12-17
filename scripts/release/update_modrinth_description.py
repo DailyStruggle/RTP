@@ -35,6 +35,26 @@ def read_description(file_path: str) -> str:
     return content.strip()
 
 
+USER_AGENT = "DailyStruggle/RTP-Release-Pipeline (github.com/dailystruggle/RTP)"
+
+
+def fetch_current_description(project_id: str) -> str | None:
+    url = f"https://api.modrinth.com/v2/project/{project_id}"
+    req = urllib.request.Request(
+        url,
+        headers={"User-Agent": USER_AGENT},
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            current = data.get("body")
+            return current.strip() if isinstance(current, str) else None
+    except (urllib.error.HTTPError, urllib.error.URLError, ValueError) as e:
+        print(f"::warning::Could not fetch current Modrinth description for '{project_id}' ({e}); proceeding with PATCH.")
+        return None
+
+
 def update_modrinth(project_id: str, body: str, token: str, dry_run: bool = False) -> None:
     url = f"https://api.modrinth.com/v2/project/{project_id}"
     payload = json.dumps({"body": body}).encode("utf-8")
@@ -45,13 +65,18 @@ def update_modrinth(project_id: str, body: str, token: str, dry_run: bool = Fals
         print(f"[DRY-RUN] Headers: Authorization: Bearer ***, Content-Type: application/json")
         return
 
+    current = fetch_current_description(project_id)
+    if current is not None and current == body:
+        print(f"::notice::Modrinth project '{project_id}' description is already up to date; skipping redundant PATCH.")
+        return
+
     req = urllib.request.Request(
         url,
         data=payload,
         headers={
             "Authorization": token,
             "Content-Type": "application/json",
-            "User-Agent": "DailyStruggle/RTP-Release-Pipeline (github.com/dailystruggle/RTP)",
+            "User-Agent": USER_AGENT,
         },
         method="PATCH",
     )

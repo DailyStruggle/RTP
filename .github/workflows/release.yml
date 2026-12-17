@@ -3,15 +3,13 @@ name: Release LeafRTP to Modrinth, Hangar and GitHub Releases (markdown sites)
 # Owns the public/free release side: publishes the default LeafRTP jar to
 # Modrinth, Hangar, and GitHub Releases.
 #
-# Release cadence (ADR-117):
+# Release cadence (leafrtp-ADR-087, formerly ADR-117):
 #   - Both editions share one version line (`version` in gradle.properties).
-#   - Pro (release-bbb.yml) ships on PR merge and creates the git tag; it also
-#     carries patch releases owed to paying customers under the support terms.
-#   - Free (default LeafRTP) ships when the maintainer chooses to publish a
-#     version, with no holding period. It may skip patch versions; it never
-#     carries code that no Pro release has shipped.
-#   - Triggered on demand via `workflow_dispatch`, from the commit that was
-#     released (pass `--ref <branch-or-tag>`).
+#   - Both Pro (`release-bbb.yml`) and Free default (`release.yml`) ship
+#     automatically in parallel when a SemVer release PR (`X.Y.Z`, `vX.Y.Z`,
+#     or `VX.Y.Z`) is merged into V3, V2, or V1.
+#   - Manual `workflow_dispatch` is retained for re-runs or ad-hoc releases
+#     from a released commit (pass `--ref <branch-or-tag>`).
 #
 # Publishes the default free jar (`LeafRTP-<version>.jar`) to the Modrinth
 # project `leafrtp` (https://modrinth.com/plugin/leafrtp, addressed by its
@@ -27,6 +25,12 @@ name: Release LeafRTP to Modrinth, Hangar and GitHub Releases (markdown sites)
 # top of CHANGELOG.md.
 
 on:
+  pull_request:
+    types: [closed]
+    branches:
+      - V3
+      - V2
+      - V1
   workflow_dispatch:
     inputs:
       version:
@@ -35,12 +39,212 @@ on:
         type: string
 
 jobs:
-  release:
+  gate:
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.merged == true &&
+       contains(github.head_ref, '.') &&
+       (startsWith(github.head_ref, 'v') || startsWith(github.head_ref, 'V') ||
+        startsWith(github.head_ref, '0') || startsWith(github.head_ref, '1') ||
+        startsWith(github.head_ref, '2') || startsWith(github.head_ref, '3') ||
+        startsWith(github.head_ref, '4') || startsWith(github.head_ref, '5') ||
+        startsWith(github.head_ref, '6') || startsWith(github.head_ref, '7') ||
+        startsWith(github.head_ref, '8') || startsWith(github.head_ref, '9')))
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
+    outputs:
+      should_build: ${{ steps.channels.outputs.should_build || 'false' }}
+      version: ${{ steps.resolve.outputs.version }}
+      tag: ${{ steps.resolve.outputs.tag }}
+      need_tag: ${{ steps.channels.outputs.need_tag || 'false' }}
+      need_github: ${{ steps.channels.outputs.need_github || 'false' }}
+      need_modrinth: ${{ steps.channels.outputs.need_modrinth || 'false' }}
+      need_hangar: ${{ steps.channels.outputs.need_hangar || 'false' }}
+    steps:
+      - name: Validate release trigger and resolve version
+        id: resolve
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_REF: ${{ github.head_ref }}
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            # Only merged PRs from strict SemVer release branches (X.Y.Z, vX.Y.Z,
+            # or X.Y.Z-{alpha,beta,rc}[.<n>]) may trigger a public release. Never fall
+            # back to gradle.properties on pull_request merges (non-SemVer branches
+            # like 26.4, 1.21-compat, or 1.21.5-compat must skip cleanly).
+            if [[ "$HEAD_REF" =~ ^[vV]?([0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)([.-][0-9]+)*)?)$ ]]; then
+              VERSION="${BASH_REMATCH[1]}"
+              echo "should_check=true" >> "$GITHUB_OUTPUT"
+              echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+              echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
+              echo "Matched release PR branch '${HEAD_REF}' -> version=${VERSION}, tag=v${VERSION}"
+            else
+              echo "should_check=false" >> "$GITHUB_OUTPUT"
+              echo "::notice::Merged branch '${HEAD_REF}' is not a SemVer release branch; skipping LeafRTP public release."
+            fi
+          else
+            if [ -n "$INPUT_VERSION" ]; then
+              VERSION="$INPUT_VERSION"
+            else
+              # Fallback to gradle.properties is strictly restricted to manual workflow_dispatch.
+              VERSION=$(curl -fsSL \
+                -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+                -H "Accept: application/vnd.github.raw+json" \
+                "https://api.github.com/repos/${GITHUB_REPOSITORY}/contents/gradle.properties?ref=${GITHUB_SHA}" \
+                | grep -E '^version=' | cut -d '=' -f 2 | tr -d '[:space:]')
+            fi
+            if [ -z "$VERSION" ]; then
+              echo "::error::Could not determine release version."
+              exit 1
+            fi
+            if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)([.-][0-9]+)*)?$ ]]; then
+              echo "::error::Invalid release version format: ${VERSION}"
+              exit 1
+            fi
+            echo "should_check=true" >> "$GITHUB_OUTPUT"
+            echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+            echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
+            echo "Resolved workflow_dispatch version=${VERSION}, tag=v${VERSION}"
+          fi
+
+      - name: Check already-published channels
+        id: channels
+        if: steps.resolve.outputs.should_check == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          VERSION: ${{ steps.resolve.outputs.version }}
+          TAG: ${{ steps.resolve.outputs.tag }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import pathlib
+          import urllib.error
+          import urllib.parse
+          import urllib.request
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          token = os.environ["GITHUB_TOKEN"]
+          version = os.environ["VERSION"]
+          tag = os.environ["TAG"]
+          ua = "DailyStruggle/RTP-Release-Pipeline (github.com/dailystruggle/RTP)"
+          gh_headers = {
+              "Authorization": f"Bearer {token}",
+              "Accept": "application/vnd.github+json",
+              "User-Agent": ua,
+          }
+
+          def check_tag() -> bool:
+              url = f"https://api.github.com/repos/{repo}/git/ref/tags/{urllib.parse.quote(tag, safe='')}"
+              req = urllib.request.Request(url, headers=gh_headers, method="GET")
+              try:
+                  with urllib.request.urlopen(req, timeout=20) as resp:
+                      if resp.status == 200:
+                          print(f"::notice::Git tag {tag} already exists — skipping ensure-tag job.")
+                          return False
+              except urllib.error.HTTPError as e:
+                  if e.code == 404:
+                      return True
+                  print(f"::warning::GitHub tag check for {tag} returned HTTP {e.code}; treating tag as missing.")
+              except Exception as e:
+                  print(f"::warning::GitHub tag check for {tag} failed ({e}); treating tag as missing.")
+              return True
+
+          def check_github_release() -> bool:
+              url = f"https://api.github.com/repos/{repo}/releases/tags/{urllib.parse.quote(tag, safe='')}"
+              req = urllib.request.Request(url, headers=gh_headers, method="GET")
+              try:
+                  with urllib.request.urlopen(req, timeout=20) as resp:
+                      data = json.loads(resp.read().decode("utf-8"))
+                      assets = data.get("assets") or []
+                      has_jar = any((a.get("name") or "").endswith(".jar") for a in assets)
+                      if not data.get("draft") and has_jar:
+                          print(f"::notice::GitHub Release {tag} is already published with jar asset — skipping publish-github job.")
+                          return False
+                      return True
+              except urllib.error.HTTPError as e:
+                  if e.code == 404:
+                      return True
+                  print(f"::warning::GitHub Release check for {tag} returned HTTP {e.code}; treating as unpublished.")
+              except Exception as e:
+                  print(f"::warning::GitHub Release check for {tag} failed ({e}); treating as unpublished.")
+              return True
+
+          def check_modrinth() -> bool:
+              url = "https://api.modrinth.com/v2/project/TZNIQSHX/version"
+              req = urllib.request.Request(url, headers={"User-Agent": ua}, method="GET")
+              try:
+                  with urllib.request.urlopen(req, timeout=20) as resp:
+                      versions = json.loads(resp.read().decode("utf-8"))
+                      if any(v.get("version_number") == version for v in versions):
+                          print(f"::notice::Modrinth project TZNIQSHX already has version {version} — skipping publish-modrinth job.")
+                          return False
+                      return True
+              except Exception as e:
+                  print(f"::warning::Modrinth version check for {version} failed ({e}); treating as unpublished.")
+              return True
+
+          def check_hangar() -> bool:
+              url = f"https://hangar.papermc.io/api/v1/projects/LeafRTP/versions/{urllib.parse.quote(version, safe='')}"
+              req = urllib.request.Request(url, headers={"User-Agent": ua}, method="GET")
+              try:
+                  with urllib.request.urlopen(req, timeout=20) as resp:
+                      if resp.status == 200:
+                          print(f"::notice::Hangar project LeafRTP already has version {version} — skipping publish-hangar job.")
+                          return False
+              except urllib.error.HTTPError as e:
+                  if e.code == 404:
+                      return True
+                  print(f"::warning::Hangar version check for {version} returned HTTP {e.code}; treating as unpublished.")
+              except Exception as e:
+                  print(f"::warning::Hangar version check for {version} failed ({e}); treating as unpublished.")
+              return True
+
+          need_tag = check_tag()
+          need_github = check_github_release()
+          need_modrinth = check_modrinth()
+          need_hangar = check_hangar()
+          should_build = need_github or need_modrinth or need_hangar
+
+          print(
+              f"Channel status for {version} ({tag}): "
+              f"need_tag={need_tag}, need_github={need_github}, "
+              f"need_modrinth={need_modrinth}, need_hangar={need_hangar}, "
+              f"should_build={should_build}"
+          )
+          if not should_build and not need_tag:
+              print(f"::notice::LeafRTP {version} is already published on GitHub Releases, Modrinth, and Hangar (and tag {tag} exists); skipping build and all publish jobs.")
+
+          def flag(val: bool) -> str:
+              return "true" if val else "false"
+
+          with pathlib.Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as fh:
+              fh.write(f"need_tag={flag(need_tag)}\n")
+              fh.write(f"need_github={flag(need_github)}\n")
+              fh.write(f"need_modrinth={flag(need_modrinth)}\n")
+              fh.write(f"need_hangar={flag(need_hangar)}\n")
+              fh.write(f"should_build={flag(should_build)}\n")
+          PY
+
+  build:
+    needs: gate
+    if: needs.gate.outputs.should_build == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
       id-token: write
       attestations: write
+    outputs:
+      jar_name: ${{ steps.bundle.outputs.jar_name }}
+      sbom_file: ${{ steps.bundle.outputs.sbom_file }}
+      evidence_file: ${{ steps.bundle.outputs.evidence_file }}
 
     steps:
       - name: Checkout
@@ -50,14 +254,21 @@ jobs:
 
       - name: Validate required release secrets
         env:
+          NEED_MODRINTH: ${{ needs.gate.outputs.need_modrinth }}
+          NEED_HANGAR: ${{ needs.gate.outputs.need_hangar }}
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
           HANGAR_TOKEN: ${{ secrets.HANGAR_TOKEN }}
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
         run: |
-          if [ -z "$MODRINTH_TOKEN" ]; then
+          if [ -z "$SIGNING_KEY" ]; then
+            echo "::error::Missing required secret SIGNING_KEY; the release jar would ship unsigned."
+            exit 1
+          fi
+          if [ "$NEED_MODRINTH" = "true" ] && [ -z "$MODRINTH_TOKEN" ]; then
             echo "::error::Missing required secret MODRINTH_TOKEN"
             exit 1
           fi
-          if [ -z "$HANGAR_TOKEN" ]; then
+          if [ "$NEED_HANGAR" = "true" ] && [ -z "$HANGAR_TOKEN" ]; then
             echo "::error::Missing required secret HANGAR_TOKEN"
             exit 1
           fi
@@ -70,38 +281,11 @@ jobs:
       - name: Build front pages
         run: python3 scripts/release/build_front_pages.py
 
-      # This workflow owns the tag: derive the version from the merged version
-      # branch name (v3.2.3 -> 3.2.3) or the workflow_dispatch input, falling
-      # back to gradle.properties. The tag is created later, after the build.
-      - name: Determine release version
-        id: version
-        env:
-          HEAD_REF: ${{ github.head_ref }}
-          INPUT_VERSION: ${{ github.event.inputs.version }}
-        run: |
-          if [ -n "$INPUT_VERSION" ]; then
-            VERSION="$INPUT_VERSION"
-          elif [[ "$HEAD_REF" =~ ^[vV]([0-9]+\.[0-9]+.*)$ ]]; then
-            VERSION="${BASH_REMATCH[1]}"
-          else
-            VERSION=$(grep -E '^version=' gradle.properties | cut -d '=' -f 2 | tr -d '[:space:]')
-          fi
-          if [ -z "$VERSION" ]; then
-            echo "::error::Could not determine release version."
-            exit 1
-          fi
-          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9]+)*$ ]]; then
-            echo "::error::Invalid release version format: ${VERSION}"
-            exit 1
-          fi
-          echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "Releasing LeafRTP version: ${VERSION} (tag v${VERSION})"
-
-      - name: Set up JDK and ensure shared Gradle dependency cache
+      - name: Set up JDK 21 and 25 and ensure shared Gradle dependency cache
         uses: ./.github/actions/setup-gradle-deps
         with:
           mode: ensure
+          warm-reduced-jdk21: 'false'
 
       # Per AGENTS.md `Final Full Build`: prefer the full multi-module build
       # over a scoped `:rtp-plugin:remapLiteJar` so cross-module compile breaks
@@ -194,7 +378,7 @@ jobs:
       - name: Extract release notes from CHANGELOG.md
         id: notes
         env:
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ needs.gate.outputs.version }}
         run: |
           # Extract the section for this version from the shared CHANGELOG.md.
           # Heading shape:
@@ -243,13 +427,71 @@ jobs:
         with:
           subject-path: ${{ steps.artifact.outputs.lite_jar }}
 
-      # release-bbb.yml normally pushes the tag when Pro ships; this step only
-      # creates it if missing (e.g. Pro was uploaded by hand), since the GitHub
-      # Release below needs it.
+      - name: Stage release deliverables bundle
+        id: bundle
+        env:
+          LITE_JAR: ${{ steps.artifact.outputs.lite_jar }}
+          SBOM_FILE: ${{ steps.artifact.outputs.sbom_file }}
+          EVIDENCE_FILE: ${{ steps.evidence.outputs.evidence_file }}
+        run: |
+          rm -rf release-bundle
+          mkdir -p release-bundle
+          JAR_NAME=$(basename "$LITE_JAR")
+          cp "$LITE_JAR" "release-bundle/${JAR_NAME}"
+          cp "${LITE_JAR}.sha256" "release-bundle/${JAR_NAME}.sha256"
+          cp "${LITE_JAR}.sha512" "release-bundle/${JAR_NAME}.sha512"
+          cp "${LITE_JAR}.asc" "release-bundle/${JAR_NAME}.asc"
+          cp release-notes.md release-bundle/release-notes.md
+          cp scripts/release/generated/FRONT_PAGE_MODRINTH.md release-bundle/FRONT_PAGE_MODRINTH.md
+          cp scripts/release/generated/FRONT_PAGE_HANGAR.md release-bundle/FRONT_PAGE_HANGAR.md
+          echo "jar_name=${JAR_NAME}" >> "$GITHUB_OUTPUT"
+
+          if [ -n "$SBOM_FILE" ] && [ -f "$SBOM_FILE" ]; then
+            cp "$SBOM_FILE" release-bundle/bom.json
+            echo "sbom_file=release-bundle/bom.json" >> "$GITHUB_OUTPUT"
+          else
+            echo "sbom_file=" >> "$GITHUB_OUTPUT"
+          fi
+
+          if [ -n "$EVIDENCE_FILE" ] && [ -f "$EVIDENCE_FILE" ]; then
+            cp "$EVIDENCE_FILE" release-bundle/acceptance-evidence.zip
+            echo "evidence_file=release-bundle/acceptance-evidence.zip" >> "$GITHUB_OUTPUT"
+          else
+            echo "evidence_file=" >> "$GITHUB_OUTPUT"
+          fi
+          ls -la release-bundle/
+
+      - name: Upload release deliverables bundle
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: leafrtp-release-bundle-${{ needs.gate.outputs.version }}
+          path: release-bundle/
+          retention-days: 7
+          if-no-files-found: error
+
+  # Both release.yml and release-bbb.yml run in parallel on PR merge and
+  # ensure the `v<version>` tag exists idempotently before GitHub Release
+  # creation. Skipped automatically when the tag already exists on origin.
+  ensure-tag:
+    needs: [gate, build]
+    if: >
+      always() &&
+      needs.gate.result == 'success' &&
+      needs.gate.outputs.need_tag == 'true' &&
+      (needs.build.result == 'success' || needs.build.result == 'skipped')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+
       - name: Create and push Git tag
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ steps.version.outputs.tag }}
+          TAG: ${{ needs.gate.outputs.tag }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -261,39 +503,87 @@ jobs:
           else
             echo "Creating and pushing tag ${TAG}..."
             git tag -a "$TAG" -m "Release ${TAG}"
-            git push origin "$TAG"
+            if ! git push origin "$TAG"; then
+              REMOTE_TAG_SHA=$(git ls-remote --tags origin "refs/tags/${TAG}^{}" | awk '{print $1}')
+              if [ -z "$REMOTE_TAG_SHA" ]; then
+                REMOTE_TAG_SHA=$(git ls-remote --tags origin "refs/tags/${TAG}" | awk '{print $1}')
+              fi
+              LOCAL_HEAD_SHA=$(git rev-parse HEAD)
+              if [ -n "$REMOTE_TAG_SHA" ] && [ "$REMOTE_TAG_SHA" = "$LOCAL_HEAD_SHA" ]; then
+                echo "Tag ${TAG} was concurrently created by sibling release workflow at ${LOCAL_HEAD_SHA}; continuing."
+              else
+                echo "::error::Failed to push tag ${TAG} (remote=${REMOTE_TAG_SHA:-missing}, local=${LOCAL_HEAD_SHA})."
+                exit 1
+              fi
+            fi
           fi
+
+  publish-github:
+    needs: [gate, build, ensure-tag]
+    if: >
+      always() &&
+      needs.gate.result == 'success' &&
+      needs.gate.outputs.need_github == 'true' &&
+      needs.build.result == 'success' &&
+      (needs.ensure-tag.result == 'success' || needs.ensure-tag.result == 'skipped')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download release deliverables bundle
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: leafrtp-release-bundle-${{ needs.gate.outputs.version }}
+          path: release-bundle
 
       - name: Publish GitHub Release (Items 37, 39, 42)
         uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
         with:
-          tag_name: ${{ steps.version.outputs.tag }}
-          name: LeafRTP ${{ steps.version.outputs.version }}
-          body_path: release-notes.md
-          prerelease: ${{ contains(steps.version.outputs.version, 'beta') || contains(steps.version.outputs.version, 'alpha') }}
+          tag_name: ${{ needs.gate.outputs.tag }}
+          name: LeafRTP ${{ needs.gate.outputs.version }}
+          body_path: release-bundle/release-notes.md
+          prerelease: ${{ contains(needs.gate.outputs.version, 'beta') || contains(needs.gate.outputs.version, 'alpha') }}
           # ADR-126: LeafRTP owns the repository-wide /releases/latest pointer on
           # DailyStruggle/RTP; nested plugin workflows set make_latest: false.
-          make_latest: ${{ !(contains(steps.version.outputs.version, 'beta') || contains(steps.version.outputs.version, 'alpha')) }}
+          make_latest: ${{ !(contains(needs.gate.outputs.version, 'beta') || contains(needs.gate.outputs.version, 'alpha')) }}
           files: |
-            ${{ steps.artifact.outputs.lite_jar }}
-            ${{ steps.artifact.outputs.lite_jar }}.sha256
-            ${{ steps.artifact.outputs.lite_jar }}.sha512
-            ${{ steps.artifact.outputs.lite_asc }}
-            ${{ steps.evidence.outputs.evidence_file }}
-            resource/LeafRTP/rtp-plugin/build/reports/bom.json
+            release-bundle/${{ needs.build.outputs.jar_name }}
+            release-bundle/${{ needs.build.outputs.jar_name }}.sha256
+            release-bundle/${{ needs.build.outputs.jar_name }}.sha512
+            release-bundle/${{ needs.build.outputs.jar_name }}.asc
+            ${{ needs.build.outputs.evidence_file }}
+            ${{ needs.build.outputs.sbom_file }}
+
+  publish-modrinth:
+    needs: [gate, build]
+    if: needs.gate.outputs.need_modrinth == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 1
+
+      - name: Download release deliverables bundle
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: leafrtp-release-bundle-${{ needs.gate.outputs.version }}
+          path: release-bundle
 
       - name: Publish to Modrinth
         uses: Kir-Antipov/mc-publish@52307b03863581dec6b652b83e597aec02ebb075 # v3.3
         with:
           modrinth-id: TZNIQSHX
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
-          files: ${{ steps.artifact.outputs.lite_jar }}
-          name: LeafRTP ${{ steps.version.outputs.version }}
-          version: ${{ steps.version.outputs.version }}
+          files: release-bundle/${{ needs.build.outputs.jar_name }}
+          name: LeafRTP ${{ needs.gate.outputs.version }}
+          version: ${{ needs.gate.outputs.version }}
           # Mark beta/alpha versions correctly so they do not surface as
           # "latest stable" in admin filters.
-          version-type: ${{ contains(steps.version.outputs.version, 'beta') && 'beta' || contains(steps.version.outputs.version, 'alpha') && 'alpha' || 'release' }}
-          changelog-file: release-notes.md
+          version-type: ${{ contains(needs.gate.outputs.version, 'beta') && 'beta' || contains(needs.gate.outputs.version, 'alpha') && 'alpha' || 'release' }}
+          changelog-file: release-bundle/release-notes.md
           loaders: |
             paper
             folia
@@ -350,46 +640,89 @@ jobs:
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
         run: |
           python3 scripts/release/update_modrinth_description.py --project-id TZNIQSHX \
-            --source-file scripts/release/generated/FRONT_PAGE_MODRINTH.md
+            --source-file release-bundle/FRONT_PAGE_MODRINTH.md
 
-      # Hangar (https://hangar.papermc.io/leaf26/LeafRTP) hosts the free default
-      # LeafRTP jar only; Pro is neither published nor advertised there. mc-publish supports
-      # only CurseForge/Modrinth/GitHub, so Hangar is published directly against
-      # its REST API via a stdlib script. The script targets the Paper platform
-      # (covers Bukkit/Spigot/Paper/Folia) and filters the MC version list to
-      # what Hangar recognizes. It fails closed on any API error (S-004).
+  # Hangar (https://hangar.papermc.io/leaf26/LeafRTP) hosts the free default
+  # LeafRTP jar only; Pro is neither published nor advertised there. mc-publish supports
+  # only CurseForge/Modrinth/GitHub, so Hangar is published directly against
+  # its REST API via a stdlib script. The script targets the Paper platform
+  # (covers Bukkit/Spigot/Paper/Folia) and filters the MC version list to
+  # what Hangar recognizes. It fails closed on any API error (S-004).
+  publish-hangar:
+    needs: [gate, build]
+    if: needs.gate.outputs.need_hangar == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 1
+
+      - name: Download release deliverables bundle
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: leafrtp-release-bundle-${{ needs.gate.outputs.version }}
+          path: release-bundle
+
       - name: Publish version to Hangar
         env:
           HANGAR_TOKEN: ${{ secrets.HANGAR_TOKEN }}
-          FILE: ${{ steps.artifact.outputs.lite_jar }}
-          VERSION: ${{ steps.version.outputs.version }}
-          VERSION_TYPE: ${{ contains(steps.version.outputs.version, 'beta') && 'beta' || contains(steps.version.outputs.version, 'alpha') && 'alpha' || 'release' }}
+          FILE: release-bundle/${{ needs.build.outputs.jar_name }}
+          VERSION: ${{ needs.gate.outputs.version }}
+          VERSION_TYPE: ${{ contains(needs.gate.outputs.version, 'beta') && 'beta' || contains(needs.gate.outputs.version, 'alpha') && 'alpha' || 'release' }}
         run: |
           python3 scripts/release/publish_hangar_version.py \
             --project LeafRTP \
             --file "$FILE" \
             --version "$VERSION" \
             --version-type "$VERSION_TYPE" \
-            --changelog-file release-notes.md
+            --changelog-file release-bundle/release-notes.md
 
       - name: Update Hangar project description
         env:
           HANGAR_TOKEN: ${{ secrets.HANGAR_TOKEN }}
         run: |
           python3 scripts/release/update_hangar_description.py --project LeafRTP \
-            --source-file scripts/release/generated/FRONT_PAGE_HANGAR.md
+            --source-file release-bundle/FRONT_PAGE_HANGAR.md
 
-      # Optional fast-publish hook (Option A) to post the release notes + LeafRTP jar
-      # into the locked `🌿 LeafRTP Releases` thread in `#releases` and update the
-      # `[plugin-status:leafrtp]` status card in place. If DISCORD_BOT_TOKEN /
-      # DISCORD_GUILD_ID are not set in repository secrets, Option B in
-      # `discord_support_bot.py` captures the GitHub/Modrinth release automatically.
+  # Optional fast-publish hook (Option A) to post the release notes + LeafRTP jar
+  # into the locked `🌿 LeafRTP Releases` thread in `#releases` and update the
+  # `[plugin-status:leafrtp]` status card in place. Skipped automatically when no
+  # public release channel published in this run; if DISCORD_BOT_TOKEN /
+  # DISCORD_GUILD_ID are not set, Option B in `discord_support_bot.py` captures
+  # the GitHub/Modrinth release automatically.
+  publish-discord:
+    needs: [gate, build, publish-github, publish-modrinth, publish-hangar]
+    if: >
+      always() &&
+      needs.gate.result == 'success' &&
+      needs.build.result == 'success' &&
+      (needs.publish-github.result == 'success' ||
+       needs.publish-modrinth.result == 'success' ||
+       needs.publish-hangar.result == 'success')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 1
+
+      - name: Download release deliverables bundle
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: leafrtp-release-bundle-${{ needs.gate.outputs.version }}
+          path: release-bundle
+
       - name: Publish release jar and status update to Discord (#releases)
         env:
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
           DISCORD_GUILD_ID: ${{ secrets.DISCORD_GUILD_ID }}
-          VERSION: ${{ steps.version.outputs.version }}
-          LITE_JAR: ${{ steps.artifact.outputs.lite_jar }}
+          VERSION: ${{ needs.gate.outputs.version }}
+          LITE_JAR: release-bundle/${{ needs.build.outputs.jar_name }}
         run: |
           if [ -z "$DISCORD_BOT_TOKEN" ] || [ -z "$DISCORD_GUILD_ID" ]; then
             echo "DISCORD_BOT_TOKEN / DISCORD_GUILD_ID not set; deferring #releases post to discord_support_bot.py Option B poller."
@@ -400,4 +733,4 @@ jobs:
             --project leafrtp \
             --release-version "$VERSION" \
             --release-jar "$LITE_JAR" \
-            --release-notes-file release-notes.md
+            --release-notes-file release-bundle/release-notes.md

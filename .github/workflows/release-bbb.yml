@@ -3,12 +3,11 @@ name: Release LeafRTP to BuiltByBit (BBCode sites)
 # Owns the commercial/Pro release side: publishes LeafRTP Pro to BuiltByBit
 # and creates the `v<version>` git release tag upon PR merge.
 #
-# Release cadence (ADR-117):
+# Release cadence (leafrtp-ADR-087, formerly ADR-117):
 #   - Both editions share one version line (`version` in gradle.properties).
-#   - LeafRTP Pro ships on PR merge (or manual workflow_dispatch), including
-#     patch releases owed to paying customers under the support terms.
-#   - LeafRTP (free default) ships when the maintainer chooses, via `release.yml`
-#     (workflow_dispatch), with no holding period. It may skip patch versions.
+#   - LeafRTP Pro (`release-bbb.yml`) and LeafRTP free default (`release.yml`)
+#     both ship automatically in parallel on SemVer PR merge (or manual
+#     workflow_dispatch), with idempotent `v<version>` tag creation.
 #
 # Automates the BuiltByBit side on PR merge:
 #   - Creates and pushes the `v<version>` Git tag.
@@ -31,7 +30,8 @@ name: Release LeafRTP to BuiltByBit (BBCode sites)
 #   - CycloneDX Software Bill of Materials (bom.json)
 #
 # The default free LeafRTP jar, Modrinth publish, Hangar publish, and the public
-# GitHub Release are handled separately on demand by release.yml.
+# GitHub Release are handled in parallel on SemVer PR merge (and on demand via
+# workflow_dispatch) by release.yml.
 #
 # Required repository secrets:
 #   Either:
@@ -75,16 +75,21 @@ jobs:
     permissions:
       contents: read
     outputs:
-      should_release: ${{ steps.check.outputs.should_release }}
-      version: ${{ steps.check.outputs.version }}
-      tag: ${{ steps.check.outputs.tag }}
+      should_release: ${{ steps.channels.outputs.need_bbb || 'false' }}
+      need_bbb: ${{ steps.channels.outputs.need_bbb || 'false' }}
+      need_tag: ${{ steps.channels.outputs.need_tag || 'false' }}
+      version: ${{ steps.resolve.outputs.version }}
+      tag: ${{ steps.resolve.outputs.tag }}
     steps:
-      - name: Validate release trigger and version
-        id: check
+      - name: Validate release trigger and resolve version
+        id: resolve
         env:
           EVENT_NAME: ${{ github.event_name }}
           HEAD_REF: ${{ github.head_ref }}
           INPUT_VERSION: ${{ github.event.inputs.version }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.sha }}
         run: |
           if [ "$EVENT_NAME" = "pull_request" ]; then
             # Only merged PRs from strict SemVer release branches (X.Y.Z, vX.Y.Z,
@@ -93,32 +98,205 @@ jobs:
             # like 26.4, 1.21-compat, or 1.21.5-compat must skip cleanly).
             if [[ "$HEAD_REF" =~ ^[vV]?([0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)([.-][0-9]+)*)?)$ ]]; then
               VERSION="${BASH_REMATCH[1]}"
-              echo "should_release=true" >> "$GITHUB_OUTPUT"
+              echo "should_check=true" >> "$GITHUB_OUTPUT"
               echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
               echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
               echo "Matched release PR branch '${HEAD_REF}' -> version=${VERSION}, tag=v${VERSION}"
             else
-              echo "should_release=false" >> "$GITHUB_OUTPUT"
+              echo "should_check=false" >> "$GITHUB_OUTPUT"
               echo "::notice::Merged branch '${HEAD_REF}' is not a SemVer release branch; skipping BuiltByBit Pro release."
             fi
           else
             if [ -n "$INPUT_VERSION" ]; then
-              if [[ ! "$INPUT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)([.-][0-9]+)*)?$ ]]; then
-                echo "::error::Invalid release version format: ${INPUT_VERSION}"
-                exit 1
-              fi
-              echo "version=${INPUT_VERSION}" >> "$GITHUB_OUTPUT"
-              echo "tag=v${INPUT_VERSION}" >> "$GITHUB_OUTPUT"
+              VERSION="$INPUT_VERSION"
+            else
+              # Fallback to gradle.properties is strictly restricted to manual workflow_dispatch.
+              VERSION=$(curl -fsSL \
+                -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+                -H "Accept: application/vnd.github.raw+json" \
+                "https://api.github.com/repos/${GITHUB_REPOSITORY}/contents/gradle.properties?ref=${GITHUB_SHA}" \
+                | grep -E '^version=' | cut -d '=' -f 2 | tr -d '[:space:]')
             fi
-            echo "should_release=true" >> "$GITHUB_OUTPUT"
+            if [ -z "$VERSION" ]; then
+              echo "::error::Could not determine release version."
+              exit 1
+            fi
+            if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)([.-][0-9]+)*)?$ ]]; then
+              echo "::error::Invalid release version format: ${VERSION}"
+              exit 1
+            fi
+            echo "should_check=true" >> "$GITHUB_OUTPUT"
+            echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+            echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
+            echo "Resolved workflow_dispatch version=${VERSION}, tag=v${VERSION}"
           fi
+
+      - name: Check already-published Pro version and Git tag
+        id: channels
+        if: steps.resolve.outputs.should_check == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          BBB_API_TOKEN: ${{ secrets.BBB_API_TOKEN }}
+          BBB_CLIENT_ID: ${{ secrets.BBB_CLIENT_ID }}
+          BBB_CLIENT_SECRET: ${{ secrets.BBB_CLIENT_SECRET }}
+          RESOURCE_ID: "105418"
+          VERSION: ${{ steps.resolve.outputs.version }}
+          TAG: ${{ steps.resolve.outputs.tag }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import pathlib
+          import urllib.error
+          import urllib.parse
+          import urllib.request
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          gh_token = os.environ["GITHUB_TOKEN"]
+          bbb_token = os.environ.get("BBB_API_TOKEN", "")
+          bbb_cid = os.environ.get("BBB_CLIENT_ID", "")
+          bbb_csec = os.environ.get("BBB_CLIENT_SECRET", "")
+          resource_id = os.environ["RESOURCE_ID"]
+          version = os.environ["VERSION"]
+          tag = os.environ["TAG"]
+          ua = "DailyStruggle/RTP-Release-Pipeline (github.com/dailystruggle/RTP)"
+
+          def normalize_ver(v: str) -> str:
+              return (v or "").strip().lstrip("vV")
+
+          def check_tag() -> bool:
+              url = f"https://api.github.com/repos/{repo}/git/ref/tags/{urllib.parse.quote(tag, safe='')}"
+              req = urllib.request.Request(
+                  url,
+                  headers={
+                      "Authorization": f"Bearer {gh_token}",
+                      "Accept": "application/vnd.github+json",
+                      "User-Agent": ua,
+                  },
+                  method="GET",
+              )
+              try:
+                  with urllib.request.urlopen(req, timeout=20) as resp:
+                      if resp.status == 200:
+                          print(f"::notice::Git tag {tag} already exists — skipping ensure-tag job.")
+                          return False
+              except urllib.error.HTTPError as e:
+                  if e.code == 404:
+                      return True
+                  print(f"::warning::GitHub tag check for {tag} returned HTTP {e.code}; treating tag as missing.")
+              except Exception as e:
+                  print(f"::warning::GitHub tag check for {tag} failed ({e}); treating tag as missing.")
+              return True
+
+          def resolve_bbb_auth() -> tuple[str | None, bool]:
+              if bbb_token:
+                  return f"Private {bbb_token}", True
+              if bbb_cid and bbb_csec:
+                  body = urllib.parse.urlencode({
+                      "grant_type": "client_credentials",
+                      "client_id": bbb_cid,
+                      "client_secret": bbb_csec,
+                  }).encode("utf-8")
+                  req = urllib.request.Request(
+                      "https://api.builtbybit.com/oauth2/token",
+                      data=body,
+                      headers={"Content-Type": "application/x-www-form-urlencoded", "User-Agent": ua},
+                      method="POST",
+                  )
+                  try:
+                      with urllib.request.urlopen(req, timeout=20) as resp:
+                          data = json.loads(resp.read().decode("utf-8"))
+                          access = data.get("access_token")
+                          if access:
+                              return f"Bearer {access}", False
+                  except Exception as e:
+                      print(f"::warning::BuiltByBit OAuth2 token lookup in gate failed ({e}); treating Pro {version} as unpublished.")
+              return None, False
+
+          def check_bbb() -> bool:
+              auth, is_private = resolve_bbb_auth()
+              if not auth:
+                  print("::warning::BuiltByBit credentials unavailable in gate; deferring check to release job.")
+                  return True
+
+              target = normalize_ver(version)
+              headers = {"Authorization": auth, "Accept": "application/json", "User-Agent": ua}
+
+              # Prefer V2 creator versions endpoint (paginated).
+              v2_failed = False
+              page = 1
+              while page <= 20:
+                  url = f"https://api.builtbybit.com/v2/resources/creator/versions?resource_ids={resource_id}&page={page}&per_page=100"
+                  req = urllib.request.Request(url, headers=headers, method="GET")
+                  try:
+                      with urllib.request.urlopen(req, timeout=20) as resp:
+                          payload = json.loads(resp.read().decode("utf-8"))
+                  except urllib.error.HTTPError as e:
+                      print(f"::warning::BuiltByBit V2 version check returned HTTP {e.code}.")
+                      v2_failed = True
+                      break
+                  except Exception as e:
+                      print(f"::warning::BuiltByBit V2 version check failed ({e}).")
+                      v2_failed = True
+                      break
+
+                  if payload.get("result") != "success":
+                      print(f"::warning::BuiltByBit V2 version check returned unexpected result: {payload.get('result')}")
+                      v2_failed = True
+                      break
+
+                  data = payload.get("data") or {}
+                  versions = data.get("versions") or []
+                  for entry in versions:
+                      if normalize_ver(str(entry.get("version_string", ""))) == target:
+                          print(f"::notice::BuiltByBit resource {resource_id} already has version {version} — skipping redundant Pro release job.")
+                          return False
+
+                  stats = data.get("stats") or {}
+                  max_page = int(stats.get("max_page") or 1)
+                  if page >= max_page or not versions:
+                      return True
+                  page += 1
+
+              # Optional V1 fallback for Private tokens if V2 lacked read scope.
+              if v2_failed and is_private:
+                  url = f"https://api.builtbybit.com/v1/resources/{resource_id}/versions"
+                  req = urllib.request.Request(url, headers=headers, method="GET")
+                  try:
+                      with urllib.request.urlopen(req, timeout=20) as resp:
+                          payload = json.loads(resp.read().decode("utf-8"))
+                          if payload.get("result") == "success":
+                              for entry in payload.get("data") or []:
+                                  if normalize_ver(str(entry.get("name", ""))) == target:
+                                      print(f"::notice::BuiltByBit resource {resource_id} already has version {version} (V1) — skipping redundant Pro release job.")
+                                      return False
+                              return True
+                  except Exception as e:
+                      print(f"::warning::BuiltByBit V1 version check fallback failed ({e}); treating as unpublished.")
+
+              return True
+
+          need_bbb = check_bbb()
+          need_tag = check_tag()
+          print(f"Pro channel status for {version} ({tag}): need_bbb={need_bbb}, need_tag={need_tag}")
+          if not need_bbb and not need_tag:
+              print(f"::notice::LeafRTP Pro {version} is already published on BuiltByBit and tag {tag} exists; skipping build and all jobs.")
+
+          def flag(val: bool) -> str:
+              return "true" if val else "false"
+
+          with pathlib.Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as fh:
+              fh.write(f"need_bbb={flag(need_bbb)}\n")
+              fh.write(f"need_tag={flag(need_tag)}\n")
+          PY
 
   release:
     needs: gate
-    if: needs.gate.outputs.should_release == 'true'
+    if: needs.gate.outputs.need_bbb == 'true'
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
       id-token: write
       attestations: write
 
@@ -144,39 +322,6 @@ jobs:
             exit 1
           fi
 
-      # Owns the Git release tag when Pro is published on PR merge.
-      # If the tag already exists (e.g. from manual workflow_dispatch), it is preserved.
-      - name: Determine release version
-        id: version
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          GATE_VERSION: ${{ needs.gate.outputs.version }}
-        run: |
-          if [ -n "$GATE_VERSION" ]; then
-            VERSION="$GATE_VERSION"
-          elif [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            # Fallback to gradle.properties is strictly restricted to manual workflow_dispatch.
-            VERSION=$(grep -E '^version=' gradle.properties | cut -d '=' -f 2 | tr -d '[:space:]')
-          else
-            echo "::error::Refusing gradle.properties fallback outside workflow_dispatch (event=${EVENT_NAME})."
-            exit 1
-          fi
-
-          if [ -z "$VERSION" ]; then
-            echo "::error::Could not determine release version."
-            exit 1
-          fi
-
-          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)([.-][0-9]+)*)?$ ]]; then
-            echo "::error::Invalid release version format: ${VERSION}"
-            exit 1
-          fi
-
-          TAG="v${VERSION}"
-          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "Prepared release version: ${VERSION} with tag: ${TAG}"
-
       - name: Set up JDK 21 and 25 and ensure shared Gradle dependency cache
         uses: ./.github/actions/setup-gradle-deps
         with:
@@ -185,7 +330,7 @@ jobs:
 
       # Full multi-module build for verification; only the Pro jar is published
       # from this workflow (to BuiltByBit). The default free LeafRTP jar is built,
-      # published, and attested by release.yml on the tag this workflow pushes after publishing.
+      # published, and attested in parallel by release.yml.
       - name: Build Pro jar + Checksums + SBOM + Signing
         env:
           ORG_GRADLE_PROJECT_signingKey: ${{ secrets.SIGNING_KEY }}
@@ -222,7 +367,7 @@ jobs:
       - name: Extract release notes from CHANGELOG.md
         id: notes
         env:
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ needs.gate.outputs.version }}
         run: |
           # Pro release notes: the full section for this version. The public
           # Modrinth, Hangar, and GitHub Release notes are produced by release.yml.
@@ -256,7 +401,7 @@ jobs:
           BBB_CLIENT_ID: ${{ secrets.BBB_CLIENT_ID }}
           BBB_CLIENT_SECRET: ${{ secrets.BBB_CLIENT_SECRET }}
           RESOURCE_ID: "105418"
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ needs.gate.outputs.version }}
           PRO_JAR: ${{ steps.artifacts.outputs.pro_jar }}
         run: |
           AUTH_HEADER=""
@@ -332,27 +477,9 @@ jobs:
 
           echo "Successfully published LeafRTP Pro ${VERSION} to BuiltByBit!"
 
-      - name: Create and push Git tag
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ steps.version.outputs.tag }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          # Look up refs/tags/ only: a branch with the tag's name (e.g. v3.3.0)
-          # must not count as an existing tag.
-          if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null \
-            || [ -n "$(git ls-remote --tags origin "refs/tags/${TAG}")" ]; then
-            echo "Tag ${TAG} already exists locally or remotely. Skipping tag creation."
-          else
-            echo "Creating and pushing tag ${TAG}..."
-            git tag -a "$TAG" -m "Release ${TAG}"
-            git push origin "$TAG"
-          fi
-
       # Modrinth, Hangar, and the public GitHub Release are intentionally NOT
-      # handled here: release.yml owns them and is dispatched manually for the
-      # versions published to the free channels (ADR-117). Keeping them out of this workflow keeps
+      # handled here: release.yml owns them and triggers in parallel on SemVer
+      # PR merge (plus manual workflow_dispatch). Keeping them out of this workflow keeps
       # each site's publish in exactly one place (no Modrinth version collision,
       # no duplicate GitHub Release).
 
@@ -376,3 +503,49 @@ jobs:
             ${{ steps.artifacts.outputs.sbom_file }}
           if-no-files-found: warn
           retention-days: 90
+
+  ensure-tag:
+    needs: [gate, release]
+    if: >
+      always() &&
+      needs.gate.result == 'success' &&
+      needs.gate.outputs.need_tag == 'true' &&
+      (needs.release.result == 'success' || needs.release.result == 'skipped')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+
+      - name: Create and push Git tag
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.gate.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          # Look up refs/tags/ only: a branch with the tag's name (e.g. v3.3.0)
+          # must not count as an existing tag.
+          if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null \
+            || [ -n "$(git ls-remote --tags origin "refs/tags/${TAG}")" ]; then
+            echo "Tag ${TAG} already exists locally or remotely. Skipping tag creation."
+          else
+            echo "Creating and pushing tag ${TAG}..."
+            git tag -a "$TAG" -m "Release ${TAG}"
+            if ! git push origin "$TAG"; then
+              REMOTE_TAG_SHA=$(git ls-remote --tags origin "refs/tags/${TAG}^{}" | awk '{print $1}')
+              if [ -z "$REMOTE_TAG_SHA" ]; then
+                REMOTE_TAG_SHA=$(git ls-remote --tags origin "refs/tags/${TAG}" | awk '{print $1}')
+              fi
+              LOCAL_HEAD_SHA=$(git rev-parse HEAD)
+              if [ -n "$REMOTE_TAG_SHA" ] && [ "$REMOTE_TAG_SHA" = "$LOCAL_HEAD_SHA" ]; then
+                echo "Tag ${TAG} was concurrently created by sibling release workflow at ${LOCAL_HEAD_SHA}; continuing."
+              else
+                echo "::error::Failed to push tag ${TAG} (remote=${REMOTE_TAG_SHA:-missing}, local=${LOCAL_HEAD_SHA})."
+                exit 1
+              fi
+            fi
+          fi

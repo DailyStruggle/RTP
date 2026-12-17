@@ -74,6 +74,23 @@ def authenticate(api_key: str) -> str:
     return jwt
 
 
+def fetch_current_description(project: str) -> str | None:
+    url = f"{API_BASE}/pages/main/{urllib.parse.quote(project, safe='')}"
+    req = urllib.request.Request(
+        url,
+        headers={"User-Agent": USER_AGENT},
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            content = resp.read().decode("utf-8")
+            content = re.sub(r"^<!--[\s\S]*?-->\s*", "", content)
+            return content.strip()
+    except (urllib.error.HTTPError, urllib.error.URLError) as e:
+        print(f"::warning::Could not fetch current Hangar main page for '{project}' ({e}); proceeding with PATCH.")
+        return None
+
+
 def update_hangar(project: str, body: str, jwt: str, dry_run: bool = False) -> None:
     url = f"{API_BASE}/pages/editmain/{urllib.parse.quote(project, safe='')}"
     payload = json.dumps({"content": body}).encode("utf-8")
@@ -127,6 +144,11 @@ def main() -> None:
 
     if args.dry_run:
         update_hangar(args.project, body, "", dry_run=True)
+        return
+
+    current = fetch_current_description(args.project)
+    if current is not None and current == body:
+        print(f"::notice::Hangar project '{args.project}' main page is already up to date; skipping redundant PATCH.")
         return
 
     jwt = authenticate(token or "")

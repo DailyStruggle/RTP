@@ -84,6 +84,25 @@ def authenticate(api_key: str) -> str:
     return jwt
 
 
+def version_exists(project: str, version: str) -> bool:
+    url = (
+        f"{API_BASE}/projects/{urllib.parse.quote(project, safe='')}"
+        f"/versions/{urllib.parse.quote(version, safe='')}"
+    )
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT}, method="GET")
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            return resp.status == 200
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return False
+        print(f"::warning::Hangar version-exists check for '{project}' {version} returned HTTP {e.code}; proceeding with upload.")
+        return False
+    except urllib.error.URLError as e:
+        print(f"::warning::Network error checking Hangar version '{project}' {version} ({e.reason}); proceeding with upload.")
+        return False
+
+
 def valid_platform_versions(project: str = DEFAULT_PROJECT) -> list:
     candidates = candidate_versions_for_project(project)
     url = f"{API_BASE}/platforms/{PLATFORM}/versions"
@@ -168,6 +187,10 @@ def main() -> None:
     if not token and not args.dry_run:
         print("::error::HANGAR_TOKEN environment variable not set.", file=sys.stderr)
         sys.exit(1)
+
+    if not args.dry_run and version_exists(args.project, args.version):
+        print(f"::notice::Hangar project '{args.project}' already has version {args.version}; skipping redundant upload.")
+        return
 
     versions = valid_platform_versions(args.project) if not args.dry_run else candidate_versions_for_project(args.project)
 
