@@ -4776,16 +4776,16 @@ dependencies {
 <p>Per <strong><a href="https://docs.leafcraft.net/mc/adr/leafrtp-ADR-087-release-cadence-contractual-pro-discretionary-lite/">leafrtp-ADR-087</a></strong>, both jars share one version line (<code>version</code> in <code>gradle.properties</code>) and are built from the same commit. The editions differ in obligation, not in timing:</p>
 <ol>
 <li><strong>LeafRTP (Free Default — Modrinth, Hangar, GitHub Releases):</strong></li>
-<li><strong>Trigger:</strong> Manual trigger via <code>.github/workflows/release.yml</code> (<code>workflow_dispatch</code>), run from the released commit: <code>gh workflow run release.yml --ref &lt;branch-or-tag&gt;</code>.</li>
-<li><strong>Cadence:</strong> Whenever the maintainer chooses to publish a version; there is no holding period. The free channel may skip patch versions, and never ships a version or commit that no Pro release has shipped.</li>
+<li><strong>Trigger:</strong> Automated on merging a strict SemVer release PR into <code>V3</code>/<code>V2</code>/<code>V1</code> (in parallel with <code>release-bbb.yml</code>), or manual <code>workflow_dispatch</code> via <code>.github/workflows/release.yml</code> (<code>gh workflow run release.yml --ref &lt;branch-or-tag&gt;</code>).</li>
+<li><strong>Cadence:</strong> Ships automatically alongside Pro on every SemVer release PR merge with no holding period.</li>
 <li>
-<p><strong>Actions:</strong> Builds <code>LeafRTP-&lt;version&gt;.jar</code> (the default artifact), attaches signatures and SBOM, creates the public GitHub Release (with <code>make_latest: true</code> for stable releases), and publishes to Modrinth and Hangar.</p>
+<p><strong>Actions:</strong> Checks GitHub tag/Release, Modrinth, and Hangar in <code>gate</code> and skips <code>build</code> and any per-channel publish job (<code>ensure-tag</code>, <code>publish-github</code>, <code>publish-modrinth</code>, <code>publish-hangar</code>, <code>publish-discord</code>) that would publish a redundant update; for unpublished channels, builds <code>LeafRTP-&lt;version&gt;.jar</code> (the default artifact), attaches signatures and SBOM, creates the public GitHub Release (with <code>make_latest: true</code> for stable releases), publishes to Modrinth and Hangar, and skips unchanged description PATCHes.</p>
 </li>
 <li>
 <p><strong>LeafRTP Pro (Extra Priority Support — BuiltByBit):</strong></p>
 </li>
-<li><strong>Trigger:</strong> Automated on merging a release PR into <code>V3</code>/<code>V2</code>/<code>V1</code> (or manual <code>workflow_dispatch</code>) via <code>.github/workflows/release-bbb.yml</code>.</li>
-<li><strong>Actions:</strong> Tags the repository with <code>v&lt;version&gt;</code>, builds <code>LeafRTP-Pro-&lt;version&gt;.jar</code>, generates SBOM and signatures, and publishes immediately to BuiltByBit.</li>
+<li><strong>Trigger:</strong> Automated on merging a strict SemVer release PR into <code>V3</code>/<code>V2</code>/<code>V1</code> (or manual <code>workflow_dispatch</code>) via <code>.github/workflows/release-bbb.yml</code>.</li>
+<li><strong>Actions:</strong> Checks BuiltByBit resource <code>105418</code> and Git tag <code>v&lt;version&gt;</code> in <code>gate</code> and skips <code>release</code> and/or <code>ensure-tag</code> when already published; otherwise builds <code>LeafRTP-Pro-&lt;version&gt;.jar</code>, generates SBOM and signatures, publishes immediately to BuiltByBit, and ensures tag <code>v&lt;version&gt;</code> exists idempotently.</li>
 <li><strong>Scope:</strong> Every release, including patch releases cut to resolve a paying customer's reported problem under the support terms.</li>
 </ol>
 <hr />
