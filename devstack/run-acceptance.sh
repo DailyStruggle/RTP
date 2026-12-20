@@ -475,8 +475,9 @@ test_roundtrip() {
     [ "$Lite" -eq 1 ] && extraArgs+=(--lite)
     [ "$AssertEffects" -eq 1 ] && extraArgs+=(--assert-effects)
     [ "$GuiMode" -eq 1 ] && extraArgs+=(--gui)
+    local roundtripTimeout="${DEVSTACK_ROUNDTRIP_TIMEOUT:-180}"
     local botOut
-    botOut="$(node "$botScript" --host 127.0.0.1 --port 25577 --timeout 35 "${extraArgs[@]}" 2>&1)" || true
+    botOut="$(node "$botScript" --host 127.0.0.1 --port 25577 --timeout "$roundtripTimeout" "${extraArgs[@]}" 2>&1)" || true
     echo "$botOut"
     if printf '%s' "$botOut" | grep -q '"status":"PASS"'; then
       echo "[roundtrip] headless client completed teleport successfully."

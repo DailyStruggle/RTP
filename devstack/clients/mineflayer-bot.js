@@ -11,6 +11,7 @@ const {
   parseRequiredEffects,
   summarizeTelemetry
 } = require('./effect-assertions');
+const { LandingTracker } = require('./landing-tracker');
 
 const args = process.argv.slice(2);
 function getArg(flag, defaultValue) {
@@ -78,20 +79,26 @@ let windowOpenTime = 0;
 let clickedSlot = null;
 let clickedItemName = null;
 let windowOpenLatencyMs = null;
-let initialPosition = null;
 let transferDetected = false;
 let transferDetails = null;
+const landingTracker = new LandingTracker();
 
 // Listen for server transfer / configuration phase transitions
 bot._client.on('transfer', (packet) => {
   transferDetected = true;
   transferDetails = { packet: 'transfer', host: packet?.host, port: packet?.port, timestamp: Date.now() };
+  if (stage === 'AWAITING_TELEPORT') {
+    landingTracker.onTransferStart();
+  }
   console.log(`[bot] Detected ClientboundTransferPacket to ${packet?.host}:${packet?.port}`);
 });
 
 bot._client.on('start_configuration', () => {
   transferDetected = true;
   transferDetails = { packet: 'start_configuration', timestamp: Date.now() };
+  if (stage === 'AWAITING_TELEPORT') {
+    landingTracker.onTransferStart();
+  }
   console.log(`[bot] Detected start_configuration packet (proxy server transfer in-progress)`);
 });
 
@@ -148,7 +155,7 @@ bot._client.on('open_book', (packet) => {
 });
 
 function triggerRtpAction() {
-  initialPosition = { ...bot.entity.position };
+  landingTracker.arm(bot.entity.position);
   if (isGuiMode) {
     const srvDesc = targetServer ? `on ${targetServer}` : 'from lobby';
     console.log(`[bot] Ready to trigger RTP GUI ${srvDesc}. Sending bare /rtp`);
@@ -420,6 +427,7 @@ bot.on('windowOpen', async (window) => {
     setTimeout(async () => {
       try {
         console.log(`[bot] Clicking window slot ${clickedSlot}...`);
+        landingTracker.arm(bot.entity.position);
         rtpStartTime = Date.now();
         stage = 'AWAITING_TELEPORT';
         if (typeof bot.clickWindow === 'function') {
@@ -499,27 +507,25 @@ function finalizeLanding(pos, duration, distSq) {
 
 function evaluateLanding(pos) {
   const duration = Date.now() - rtpStartTime;
+  const verdict = landingTracker.evaluatePosition(pos);
+  if (verdict.action === 'rebased') {
+    console.log(`[bot] Destination server spawn observed at (${pos.x.toFixed(2)}, ${pos.y.toFixed(2)}, ${pos.z.toFixed(2)}) after ${duration}ms; rebased origin and awaiting RTP teleport...`);
+    return;
+  }
   console.log(`[bot] Position update observed at (${pos.x.toFixed(2)}, ${pos.y.toFixed(2)}, ${pos.z.toFixed(2)}) after ${duration}ms (transferDetected: ${transferDetected})`);
 
-  if (initialPosition) {
-    const dx = pos.x - initialPosition.x;
-    const dz = pos.z - initialPosition.z;
-    const distSq = dx * dx + dz * dz;
+  if (verdict.action === 'landed') {
+    stage = 'LANDING_SETTLE';
+    if (assertTransfer && !transferDetected) {
+      console.warn(`[bot] WARN: Coordinate displacement observed but server transfer packet was not flagged prior to landing. Verifying arrival displacement.`);
+    }
 
-    // A cross-server or in-region RTP jumps significant distance (e.g. > 100 blocks)
-    if (distSq > 100 * 100 && pos.y >= 0) {
-      stage = 'LANDING_SETTLE';
-      if (assertTransfer && !transferDetected) {
-        console.warn(`[bot] WARN: Coordinate displacement observed but server transfer packet was not flagged prior to landing. Verifying arrival displacement.`);
-      }
-
-      const landedPos = { x: pos.x, y: pos.y, z: pos.z };
-      if (effectsSettleMs > 0) {
-        console.log(`[bot] Waiting ${effectsSettleMs}ms for post-teleport effect packets to settle...`);
-        setTimeout(() => finalizeLanding(landedPos, duration, distSq), effectsSettleMs);
-      } else {
-        finalizeLanding(landedPos, duration, distSq);
-      }
+    const landedPos = { x: pos.x, y: pos.y, z: pos.z };
+    if (effectsSettleMs > 0) {
+      console.log(`[bot] Waiting ${effectsSettleMs}ms for post-teleport effect packets to settle...`);
+      setTimeout(() => finalizeLanding(landedPos, duration, verdict.distSq), effectsSettleMs);
+    } else {
+      finalizeLanding(landedPos, duration, verdict.distSq);
     }
   }
 }

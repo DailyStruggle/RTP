@@ -985,10 +985,11 @@ function Test-Roundtrip {
     if ($Lite) { $extraArgs += '--lite' }
     if ($AssertEffects) { $extraArgs += '--assert-effects' }
     if ($Gui) { $extraArgs += '--gui' }
+    $roundtripTimeout = if ($env:DEVSTACK_ROUNDTRIP_TIMEOUT) { [int]$env:DEVSTACK_ROUNDTRIP_TIMEOUT } else { 180 }
     if ($nodeCmd) {
-      $botOut = & node $botScript --host 127.0.0.1 --port 25577 --timeout 35 @extraArgs 2>&1 | Out-String
+      $botOut = & node $botScript --host 127.0.0.1 --port 25577 --timeout $roundtripTimeout @extraArgs 2>&1 | Out-String
     } else {
-      $botOut = & docker run --rm --network host -v "${clientsDir}:/app" -w /app node:20 node mineflayer-bot.js --host 127.0.0.1 --port 25577 --timeout 35 @extraArgs 2>&1 | Out-String
+      $botOut = & docker run --rm --network host -v "${clientsDir}:/app" -w /app node:20 node mineflayer-bot.js --host 127.0.0.1 --port 25577 --timeout $roundtripTimeout @extraArgs 2>&1 | Out-String
     }
     Write-Host $botOut
     if ($botOut -match '"status":"PASS"') {

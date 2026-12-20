@@ -85,10 +85,10 @@ jobs:
         run: |
           npm ci --ignore-scripts
 
-      - name: Run effect packet assertion unit tests
+      - name: Run devstack client unit tests
         working-directory: devstack/clients
         run: |
-          node --test effect-assertions.test.js
+          node --test effect-assertions.test.js landing-tracker.test.js
 
       - name: Run devstack acceptance harness
         id: acceptance
