@@ -31,11 +31,11 @@ requirePermission: false
 # Region to redirect to if no permission
 override: "default"
 # Max pre-calculated safe locations
-cacheCap: 50
+cacheCap: 10
 # L3 backlog cache capacity; unverified candidates pre-filtered by anvil one .mca-bin per pulse. 0 disables L3.
 backlogCacheCap: 1000
-# Max chunks kept loaded for zero-latency
-activeChunkCap: 10
+# Max chunks kept loaded for zero-latency (bounded for 4-vCPU 8-JVM devstack CI runners)
+activeChunkCap: 2
 # Economy cost override for this region
 price: 0.0
 # Precision for bad-location tracking (1-5)

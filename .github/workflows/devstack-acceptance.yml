@@ -95,6 +95,7 @@ jobs:
         env:
           WAIT_SECONDS: ${{ github.event.inputs.wait_seconds || '420' }}
           SCENARIO: ${{ github.event.inputs.scenario || 'all' }}
+          DEVSTACK_ROUNDTRIP_TIMEOUT: 300
           # Size the 8-JVM stack to fit inside ubuntu-latest (16 GiB RAM):
           # 2x256M proxies + 2x1280M lobbies + 4x2560M backends = 3.3 GiB init / 13.0 GiB max.
           DEVSTACK_PROXY_MEMORY: 256M

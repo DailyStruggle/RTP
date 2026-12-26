@@ -24,9 +24,9 @@ vert:
 
 requirePermission: false
 override: "default"
-cacheCap: 50
+cacheCap: 10
 backlogCacheCap: 1000
-activeChunkCap: 10
+activeChunkCap: 2
 price: 0.0
 spatialResolution: 3
 
